@@ -1,5 +1,5 @@
 // ManagerManager のルールが新規リソースの画面に効くかのスモーク。smoke.js から呼ばれる。これだけを流すとき:
-//   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-managermanager.js
+//   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke-managermanager.js
 // mm_default() で公開日の値を省略すると今の日時、指定するとその値が入り、
 // mm_inherit() で親の値が入り、そのとおりに保存されること、開き直した画面では利用者が変えた欄だけを初期値・親の値に戻さないことを確かめる
 const { config, sql, appExec, login, waitForIdle } = require('./lib');

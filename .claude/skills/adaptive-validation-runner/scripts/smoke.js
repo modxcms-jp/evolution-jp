@@ -7,6 +7,7 @@ const {
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
 const { checkRestore } = require('./smoke-restore');
+const { checkManagerManager } = require('./smoke-managermanager');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -247,6 +248,9 @@ function check(name, ok, detail = '') {
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
         await checkCache(check);
+
+        // ManagerManager のルール
+        await checkManagerManager(browser, check);
 
         // 2-99. アップデート前のスナップショットのリストア
         await checkRestore(browser, check);
