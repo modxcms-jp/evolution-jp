@@ -3,8 +3,8 @@
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
 // 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる。
 // あわせて、大分類の切り替えと検索（PC とスマートフォンの幅、remember_last_tab が 0 のとき）と、「既定値に戻す」、
-// ダッシュボードに重ねたモーダルでの開閉・保存・未保存の確認を確かめる
-const { config, sql, appExec, login, openSystemSettings, waitForIdle, refreshCache } = require('./lib');
+// ダッシュボードに重ねたモーダルでの開閉・保存・未保存の確認・ブラウザの「戻る」と、同時の編集を確かめる
+const { config, sql, appExec, login, openSystemSettings, passwordHash, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
 const PLUGIN_ID = 99977;
@@ -443,17 +443,6 @@ async function checkModal(page, check) {
             && pending && category === 'settingsTabMail' && row('emailsender') === restore[1][1],
             JSON.stringify({ reason, rejected, typed, pending, category }));
 
-        await page.fill('#evoShellModalBody [name="emailsender"]', restore[1][1]);
-        sql(`UPDATE ${t('system_settings')} SET setting_value='smoke other' WHERE setting_name='site_name'`);
-        await refreshCache(await page.context().newPage());
-        await saveModal(page);
-        const conflict = await page.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 5000 }).catch(() => '');
-        await answer(page, true);
-        const kept = row('site_name');
-        const hashRows = sql(`SELECT COUNT(*) FROM ${t('system_settings')} WHERE setting_name='settings_hash'`);
-        check('システム設定: 開いたあとにほかで設定が変わっていれば、保存を断って上書きしない',
-            conflict !== '' && kept === 'smoke other' && hashRows === '0', JSON.stringify({ conflict, kept, hashRows }));
-
         await page.evaluate(() => { EvoShell.closeModal({ reloadMain: false }); window.documentDirty = false; });
         await openSystemSettings(page);
         const direct = await modalState(page);
@@ -498,6 +487,306 @@ async function checkResetTemplate(page, check) {
     }
 }
 
+// 別の利用者が同時に設定を変えたとき。相手が変えた項目は今の値で出し直し、ほかの入力は残す
+async function checkConflict(browser, page, check) {
+    const keys = ['site_name', 'site_slogan', 'smtppw', 'api_public_tvs', 'tinymce7_body_class', 'smoke_set_text'];
+    const table = t('system_settings');
+    const backup = t('smoke_settings_conflict');
+    sql(`DROP TABLE IF EXISTS ${backup}; CREATE TABLE ${backup} AS SELECT * FROM ${table}`);
+    sql(`DELETE FROM ${t('manager_users')} WHERE username='smoke_other'; DELETE FROM ${t('user_attributes')} WHERE email='smoke_other@example.com'`);
+    sql(`INSERT INTO ${t('manager_users')} (username, password) VALUES ('smoke_other', '${passwordHash(config.adminPassword)}');
+        INSERT INTO ${t('user_attributes')} (internalKey, fullname, role, email) VALUES (LAST_INSERT_ID(), 'smoke other', 1, 'smoke_other@example.com')`);
+    const row = name => sql(`SELECT setting_value FROM ${table} WHERE setting_name='${name}'`);
+    let other = null;
+    const field = (p, key) => p.locator(`#evoShellModalBody [name="${key}"]`);
+    // 入力はどの大分類でも、欄を表示せずに入れる（input と change は出す）
+    const type = (p, key, value) => field(p, key).evaluate((el, v) => {
+        el.value = v;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
+    const save = async p => {
+        await Promise.all([
+            p.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
+            p.click(SAVE),
+        ]);
+        await waitForIdle(p);
+        await p.waitForSelector('#evoShellModalBody #settingsScreen[data-reset-ready]');
+        const message = await p.locator('dialog.evo-dialog[open] .evo-dialog-message').textContent({ timeout: 3000 }).catch(() => '');
+        if (message) {
+            await p.click('dialog.evo-dialog[open] .evo-dialog-ok');
+        }
+        return message;
+    };
+    try {
+        other = await login(browser, 'smoke_other');
+        await openSystemSettings(page);
+        const original = await field(page, 'site_slogan').inputValue();
+
+        // 1. 別々の項目を変えた
+        await openSystemSettings(other);
+        await type(page, 'site_name', 'smoke mine');
+        await type(other, 'site_slogan', 'smoke theirs');
+        const first = await save(other);
+        const refused = await save(page);
+        const shown = [await field(page, 'site_name').inputValue(), await field(page, 'site_slogan').inputValue()];
+        const slogan = await page.evaluate(() => document.querySelector('[data-field="site_slogan"] [data-field-part="title"]').textContent.trim());
+        const name = await page.evaluate(() => document.querySelector('[data-field="site_name"] [data-field-part="title"]').textContent.trim());
+        check('システム設定: 別々の項目を変えたとき、相手の項目の名前を知らせて今の値を出し、自分の入力は残す',
+            first === '' && refused.includes(`・${slogan}`) && !refused.includes(`・${name}`) && shown.join() === 'smoke mine,smoke theirs'
+            && row('site_slogan') === 'smoke theirs' && row('site_name') !== 'smoke mine', JSON.stringify({ first, refused, shown }));
+        const again = await save(page);
+        check('システム設定: 知らせのあとの保存で、両方の変更が残る',
+            again === '' && row('site_name') === 'smoke mine' && row('site_slogan') === 'smoke theirs',
+            JSON.stringify({ again, name: row('site_name'), slogan: row('site_slogan') }));
+
+        // 続けて保存しても、自分の保存では知らせない。パスと大きさ（保存のときに形が変わる値）も変わったと扱わない
+        await type(page, 'upload_maxsize', '3');
+        await type(page, 'export_dir', '[(base_path)]temp/export');
+        const own = [await save(page), await save(page), await save(page)];
+        check('システム設定: 自分が続けて保存しても、ほかで変わったと知らせない', own.join('') === '', JSON.stringify(own));
+
+        // 2. 同じ項目を変えた。入力の誤りが同時にあれば、両方の理由を出す
+        await openSystemSettings(other);
+        await openSystemSettings(page);
+        await type(page, 'site_slogan', 'smoke mine slogan');
+        await type(page, 'emailsender', 'smoke-bad');
+        await type(other, 'site_slogan', 'smoke theirs slogan');
+        await save(other);
+        const both = await save(page);
+        const kept = [await field(page, 'site_slogan').inputValue(), await field(page, 'emailsender').inputValue()];
+        const sender = await page.evaluate(() => document.querySelector('[data-field="emailsender"] [data-field-part="title"]').textContent.trim());
+        check('システム設定: 同じ項目を変えたときは今の値を出し、入力の誤りの理由も一緒に出す',
+            both.includes(`・${slogan}`) && both.includes(sender) && kept.join() === 'smoke theirs slogan,smoke-bad'
+            && row('site_slogan') === 'smoke theirs slogan', JSON.stringify({ both, kept }));
+
+        // 3. パスワード・複数のチェックボックス・プラグインの欄
+        sql(`REPLACE INTO ${table} (setting_name, setting_value) VALUES ('smtppw', '')`);
+        await openSystemSettings(page);
+        await openSystemSettings(other);
+        await type(other, 'smtppw', 'SmokeSecret1');
+        await type(other, 'smoke_set_text', 'theirs plugin');
+        await type(other, 'tinymce7_body_id', 'smoke-theirs-id');
+        await save(other);
+        const theirPassword = row('smtppw');
+        const checkbox = page.locator('#evoShellModalBody [name="api_public_tvs[]"]').first();
+        const hasCheckbox = await checkbox.count() > 0;
+        if (hasCheckbox) {
+            await checkbox.evaluate(el => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); });
+        }
+        await type(page, 'tinymce7_body_class', 'smoke-body');
+        await type(page, 'smtppw', 'MineSecret1');
+        const secret = await save(page);
+        const html = await page.locator('#evoShellModalBody').innerHTML();
+        const state = {
+            body: await field(page, 'tinymce7_body_class').inputValue(),
+            theirs: await field(page, 'tinymce7_body_id').inputValue(),
+            checked: hasCheckbox ? await checkbox.isChecked() : null,
+            password: await field(page, 'smtppw').inputValue(),
+        };
+        const resave = await save(page);
+        check('システム設定: パスワードは名前だけを知らせて値を出さず、ほかの入力を残し、保存し直しても相手の値を消さない',
+            secret.includes('・') && !secret.includes('SmokeSecret1') && !html.includes('SmokeSecret1') && !html.includes('MineSecret1')
+            && !html.includes(theirPassword) && state.body === 'smoke-body' && state.checked !== false && /^\*+$/.test(state.password)
+            && resave === '' && theirPassword !== '' && row('smtppw') === theirPassword && row('tinymce7_body_class') === 'smoke-body'
+            && (!hasCheckbox || row('api_public_tvs') !== ''),
+            JSON.stringify({ secret, state, resave, kept: row('smtppw') === theirPassword }));
+        check('システム設定: プラグインの欄は設定キーで知らせ、evo()->config を読んで描く欄（TinyMCE 7）は今の値を出す',
+            secret.includes('・smoke_set_text') && secret.includes('・tinymce7_body_id') && state.theirs === 'smoke-theirs-id',
+            JSON.stringify({ secret, state }));
+
+        // 控えが残っていないとき（ログインし直したなど）は、入力を残して知らせる
+        await openSystemSettings(page);
+        await type(page, 'site_name', 'smoke unknown');
+        await page.locator('#evoShellModalBody [name="settings_snapshot"]').evaluate(el => { el.value = 'lost'; });
+        const lost = await save(page);
+        const left = await field(page, 'site_name').inputValue();
+        const retried = await save(page);
+        check('システム設定: 表示したときの値を確かめられないときは、入力を残して知らせ、もう一度の保存は通る',
+            lost !== '' && !lost.includes('・') && left === 'smoke unknown' && retried === '' && row('site_name') === 'smoke unknown',
+            JSON.stringify({ lost, left, retried }));
+
+        // 2 つのタブは、それぞれの表示で比べる
+        const tab = await page.context().newPage();
+        await openSystemSettings(page);
+        await openSystemSettings(tab);
+        await type(tab, 'site_name', 'smoke tab');
+        const tabSaved = await save(tab);
+        const tabRefused = await save(page);
+        check('システム設定: 同じ利用者の 2 つのタブでも、古い表示の保存は断る', tabSaved === '' && tabRefused !== '' && row('site_name') === 'smoke tab',
+            JSON.stringify({ tabSaved, tabRefused }));
+        await tab.close();
+        await type(page, 'site_slogan', original);
+    } finally {
+        if (other) {
+            await other.context().close();
+        }
+        sql(`DELETE FROM ${table}; INSERT INTO ${table} SELECT * FROM ${backup}; DROP TABLE ${backup}`);
+        sql(`DELETE FROM ${t('manager_users')} WHERE username='smoke_other'; DELETE FROM ${t('user_attributes')} WHERE email='smoke_other@example.com'`);
+        await refreshCache(await page.context().newPage());
+    }
+}
+
+// ブラウザの「戻る」は、背後の画面を変えずに設定のモーダルを閉じる
+async function checkHistory(page, check) {
+    const state = () => page.evaluate(() => {
+        const overlay = document.getElementById('evoShellModalOverlay');
+        const draft = document.querySelector('#mainPane [name="pagetitle"]');
+        return {
+            open: !!overlay && !overlay.classList.contains('hidden'),
+            confirm: document.querySelectorAll('dialog.evo-dialog-confirm[open]').length,
+            value: document.querySelector('#evoShellModalBody [name="site_name"]')?.value ?? null,
+            url: location.search,
+            draft: draft ? draft.value : null,
+            length: history.length,
+            entry: Boolean(history.state && history.state.evoModal),
+        };
+    });
+    const settle = async () => {
+        await page.waitForTimeout(700);
+        await waitForIdle(page);
+    };
+    const move = async delta => {
+        await page.evaluate(delta => history.go(delta), delta);
+        await settle();
+    };
+    const opened = () => page.waitForSelector('#evoShellModalBody #settingsScreen[data-reset-ready]').then(settle);
+    const openMenu = async () => {
+        await page.evaluate(() => document.querySelector('a[href="index.php?a=17"]').click());
+        await opened();
+    };
+    const type = value => page.evaluate(value => {
+        const input = document.querySelector('#evoShellModalBody [name="site_name"]');
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }, value);
+    const answer = async ok => {
+        await page.click(`dialog.evo-dialog-confirm[open] .evo-dialog-${ok ? 'ok' : 'cancel'}`);
+        await settle();
+    };
+    const screen = async url => {
+        await page.evaluate(url => EvoShell.navigate(url), url);
+        await page.waitForURL(new RegExp(url.replace(/[.?&=]/g, '\\$&')));
+        await settle();
+    };
+
+    for (const [width, height] of [[1280, 820], [375, 720]]) {
+        const where = width < 640 ? '（スマートフォンの幅）' : '';
+        await page.setViewportSize({ width, height });
+        await page.goto(config.manager + 'index.php?a=2');
+        await waitForIdle(page);
+        await screen('index.php?a=75');
+        await screen('index.php?a=27&id=1');
+        await page.fill('#mainPane [name="pagetitle"]', 'smoke draft');
+
+        await openMenu();
+        const pushed = await state();
+        await move(-1);
+        const back = await state();
+        await move(1);
+        await opened().catch(() => {});
+        const forward = await state();
+        check(`システム設定: 「戻る」でモーダルを閉じ、背後と書きかけは変えない。「進む」で開き直す${where}`,
+            pushed.open && pushed.entry && !back.open && back.url === '?a=27&id=1' && back.draft === 'smoke draft' && !back.confirm
+            && forward.open && forward.entry && forward.url === '?a=27&id=1' && forward.draft === 'smoke draft' && forward.length === pushed.length,
+            JSON.stringify({ pushed, back, forward }));
+
+        await type('smoke back');
+        await move(-1);
+        const asked = await state();
+        await move(-1);
+        const twice = await state();
+        await answer(false);
+        const stayed = await state();
+        await move(-1);
+        await answer(true);
+        const discarded = await state();
+        check(`システム設定: 未保存で「戻る」と確認を出し、やめると入力も履歴もそのまま。確認中の「戻る」でも壊れない${where}`,
+            asked.open && asked.confirm === 1 && asked.entry && twice.open && twice.confirm === 1 && twice.entry && twice.url === '?a=27&id=1'
+            && !stayed.confirm && stayed.open && stayed.value === 'smoke back' && stayed.entry && stayed.length === pushed.length
+            && !discarded.open && !discarded.entry && discarded.url === '?a=27&id=1' && discarded.draft === 'smoke draft',
+            JSON.stringify({ asked, twice, stayed, discarded }));
+
+        // 閉じ方のどれでも、積んだ履歴は残らない（次の「戻る」で、すぐ前の画面へ移る）
+        const closers = {
+            '×': () => page.click('.evo-modal-close'),
+            Esc: () => page.keyboard.press('Escape'),
+            背景: width < 640 ? null : () => page.mouse.click(5, 300),
+            キャンセル: () => page.click('#evoShellModalFooter li:not(.primary) a'),
+        };
+        const left = {};
+        for (const [name, close] of Object.entries(closers)) {
+            if (!close) {
+                continue;
+            }
+            await openMenu();
+            await close();
+            await settle();
+            const closed = await state();
+            left[name] = !closed.open && !closed.entry && closed.url === '?a=27&id=1' && closed.draft === 'smoke draft';
+        }
+        await openMenu();
+        await page.click(SAVE);
+        await settle();
+        await opened();
+        await page.click(SAVE);
+        await settle();
+        await opened();
+        const savedTwice = await state();
+        await page.click('.evo-modal-close');
+        await settle();
+        await page.evaluate(() => { window.documentDirty = false; });
+        await move(-1);
+        const previous = await state();
+        check(`システム設定: 保存を繰り返しても履歴は増えず、閉じたあとの「戻る」は 1 回で前の画面へ移る${where}`,
+            Object.values(left).every(Boolean) && savedTwice.open && savedTwice.length === pushed.length && previous.url === '?a=75' && !previous.open,
+            JSON.stringify({ left, savedTwice, previous }));
+
+        // モーダルの中のリンク
+        await openMenu();
+        await page.evaluate(() => document.querySelector('.settings-content').insertAdjacentHTML('afterbegin', '<a id="smokeLink" href="index.php?a=76">x</a>'));
+        await page.click('#smokeLink');
+        await page.waitForURL(/a=76/);
+        await settle();
+        const linked = await state();
+        await move(-1);
+        const beforeLink = await state();
+        check(`システム設定: モーダルの中のリンクで移ったあとも、「戻る」は 1 回で前の画面へ移る${where}`,
+            !linked.open && linked.url === '?a=76' && beforeLink.url === '?a=75' && !beforeLink.open, JSON.stringify({ linked, beforeLink }));
+
+        // URL を直接開いたとき
+        await page.goto(config.manager + 'index.php?a=75');
+        await waitForIdle(page);
+        await openSystemSettings(page);
+        await settle();
+        const direct = await state();
+        await move(-1);
+        const dashboard = await state();
+        const cards = await page.locator('#mainPane .dashboard').count();
+        await move(-1);
+        const outside = await state();
+        check(`システム設定: URL を直接開いたモーダルは「戻る」でダッシュボードを残して閉じ、次の「戻る」で前のページへ移る${where}`,
+            direct.open && direct.url === '?open=settings' && !dashboard.open && dashboard.url === '' && cards === 1
+            && outside.url === '?a=75' && !outside.open, JSON.stringify({ direct, dashboard, outside }));
+
+        // モーダルを開いたまま再読み込みしても、履歴を増やさず開き直す
+        await screen('index.php?a=76');
+        await openMenu();
+        const before = await state();
+        // Playwright の Firefox の reload() は、履歴の項目を積み直すので、画面から読み直す
+        await Promise.all([page.waitForEvent('load'), page.evaluate(() => { setTimeout(() => location.reload(), 0); })]);
+        await opened();
+        const reloaded = await state();
+        await page.click('.evo-modal-close');
+        await settle();
+        const closedAfter = await state();
+        check(`システム設定: 開いたまま再読み込みすると開き直し、履歴は増えない${where}`,
+            reloaded.open && reloaded.length === before.length && !closedAfter.open && !closedAfter.entry && closedAfter.url === '?a=76',
+            JSON.stringify({ before, reloaded, closedAfter }));
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+}
+
 async function checkSettings(browser, check) {
     const clear = () => {
         sql(`DELETE FROM ${t('site_plugins')} WHERE id=${PLUGIN_ID}`);
@@ -526,6 +815,8 @@ async function checkSettings(browser, check) {
         await checkResetAll(page, check);
         await checkResetTemplate(page, check);
         await checkModal(page, check);
+        await checkConflict(browser, page, check);
+        await checkHistory(page, check);
         await openSystemSettings(page);
         const extras = await page.evaluate(() => {
             const input = document.createElement('input');
@@ -548,7 +839,7 @@ async function checkSettings(browser, check) {
         check('システム設定: 画面の補助の欄を保存しない', extras.length === 2 && aux === '0', JSON.stringify({ extras, aux }));
         const logs = logLines().slice(before).join('\n');
         check('システム設定: 保存しなかったキーの名前だけを、システムログに残す', /smoke_set_js/.test(logs)
-            && !/smoke_set_(text|list|tail|kept)|old_template|_default|csrf_token|settings_hash|reload_/.test(logs), logs.slice(0, 400));
+            && !/smoke_set_(text|list|tail|kept)|old_template|_default|csrf_token|settings_snapshot|reload_/.test(logs), logs.slice(0, 400));
     } finally {
         clear();
         await refreshCache(page);

@@ -97,6 +97,10 @@ final class EvoSettingsForm
 
         if (manager()->hasFormValues()) {
             foreach (self::restoredValues(manager()->loadFormValues()) as $key => $value) {
+                // 複数のチェックボックスは配列で届くので、保存の形（「,」でつないだ文字列）にして戻す
+                if (is_array($value) && $value === array_filter($value, 'is_scalar')) {
+                    $value = implode(',', $value);
+                }
                 if (is_scalar($value)) {
                     $values[$key] = (string)$value;
                 }
@@ -109,26 +113,91 @@ final class EvoSettingsForm
         return $values;
     }
 
+    /** セッションに控える、表示したときの値の数（タブごとに 1 つ使う） */
+    private const SNAPSHOT_LIMIT = 10;
+
     /**
-     * 画面で扱う設定の保存値のハッシュ。画面を表示したあとに、ほかの人が設定を変えていないかを保存のときに確かめる。
-     * 秘密の値も含むので、HTML に出しても値を推測できないよう、セッションごとの鍵を使う。
-     * 毎回自動で決まる値と、画面の外で書く値（recent_update など）は含めない
+     * 画面で扱う設定の、保存値の項目ごとのハッシュ [キー => ハッシュ]。画面を表示したあとに、ほかの人が
+     * 変えた項目を、保存のときに知る。毎回自動で決まる値と、画面の外で書く値（recent_update など）は含めない
      *
      * @param array $stored      storedValues() の結果
      * @param array $pluginNames プラグインの欄の名前
      */
-    public static function fingerprint(array $stored, array $pluginNames): string
+    public static function snapshot(array $stored, array $pluginNames): array
     {
-        $values = array_intersect_key($stored, array_flip(array_merge(self::names('system'), $pluginNames)));
-        unset($values['site_url'], $values['base_url']);
-        ksort($values);
-
-        $key = (string)sessionv('settingsHashKey', '');
-        if ($key === '') {
-            $key = bin2hex(random_bytes(32));
-            sessionv('*settingsHashKey', $key);
+        $names = $pluginNames;
+        foreach (self::scopeRows('system') as $row) {
+            if (isset($row['key']) && $row['type'] !== 'static') {
+                $names[] = $row['key'];
+            }
         }
-        return hash_hmac('sha256', serialize(array_map('strval', $values)), $key);
+        $snapshot = [];
+        foreach (array_diff(array_unique($names), ['site_url', 'base_url']) as $name) {
+            $snapshot[$name] = hash('sha256', (string)($stored[$name] ?? ''));
+        }
+        return $snapshot;
+    }
+
+    /**
+     * snapshot() を取ったあとに値が変わった項目のキー
+     *
+     * @param array $stored storedValues() の結果
+     */
+    public static function changedKeys(array $snapshot, array $stored): array
+    {
+        $changed = [];
+        foreach ($snapshot as $name => $hash) {
+            if ($hash !== hash('sha256', (string)($stored[$name] ?? ''))) {
+                $changed[] = (string)$name;
+            }
+        }
+        return $changed;
+    }
+
+    /**
+     * 表示した画面の snapshot() をセッションに控え、画面に持たせる番号を返す。値は HTML に出さない
+     */
+    public static function rememberSnapshot(array $snapshot): string
+    {
+        $id = bin2hex(random_bytes(16));
+        $snapshots = (array)sessionv('settingsSnapshots', []) + [$id => $snapshot];
+        sessionv('*settingsSnapshots', array_slice($snapshots, -self::SNAPSHOT_LIMIT, null, true));
+        return $id;
+    }
+
+    /** 控えた snapshot()。ログインし直したなどで残っていなければ null */
+    public static function recallSnapshot(string $id): ?array
+    {
+        $snapshots = (array)sessionv('settingsSnapshots', []);
+        return $snapshots[$id] ?? null;
+    }
+
+    /**
+     * 画面の項目名。項目名の無いキー（プラグインの欄）は、キーのまま
+     */
+    public static function labels(array $keys): array
+    {
+        $labels = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (isset($row['key'], $row['label'])) {
+                $labels[$row['key']] = rtrim(strip_tags($row['label']), ':：');
+            }
+        }
+        return array_map(static function ($key) use ($labels) {
+            return ($labels[$key] ?? '') !== '' ? $labels[$key] : $key;
+        }, $keys);
+    }
+
+    /** システム設定の、複数のチェックボックスの行のキー */
+    public static function checkboxNames(): array
+    {
+        $names = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (($row['type'] ?? '') === 'checkboxes') {
+                $names[] = $row['key'];
+            }
+        }
+        return $names;
     }
 
     /** 設置先の中のパスを、置き換え文字で始まる形にする */

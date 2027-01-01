@@ -20,6 +20,14 @@ evo()->config = $stored;
 // 差し戻された入力を重ねる画面か（systemValues() が取り出す前に見る）
 $restored = manager()->hasFormValues();
 $values = EvoSettingsForm::systemValues($stored);
+if ($restored) {
+    // プラグインの欄は evo()->config を読んで描くので、差し戻した入力はここにも重ねる
+    foreach ((array)sessionv('pluginSettingNames.system', []) as $name) {
+        if (isset($values[$name])) {
+            evo()->config[$name] = $values[$name];
+        }
+    }
+}
 ?>
 <script type="text/javascript">
     var lang_chg = <?= js_literal(stripcslashes(lang('confirm_setting_language_change'))) ?>;
@@ -67,7 +75,9 @@ $values = EvoSettingsForm::systemValues($stored);
         ))));
         sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
         ?>
-        <input type="hidden" name="settings_hash" value="<?= hsc(EvoSettingsForm::fingerprint($stored, (array)sessionv('pluginSettingNames.system', []))) ?>"/>
+        <input type="hidden" name="settings_snapshot" value="<?= hsc(EvoSettingsForm::rememberSnapshot(
+            EvoSettingsForm::snapshot($stored, (array)sessionv('pluginSettingNames.system', []))
+        )) ?>"/>
         <div class="settings-screen" id="settingsScreen"
              data-remember="<?= config('remember_last_tab') == 0 ? '0' : '1' ?>"
              data-count-text="<?= hsc(lang('settings_search_count')) ?>"
