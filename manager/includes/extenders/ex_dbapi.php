@@ -4,6 +4,7 @@ include_once __DIR__ . '/dbapi/DBAPI.php';
 global $modx;
 $modx = $this;
 if (!extension_loaded('pdo_mysql')) {
+    http_response_code(503);
     exit_with_error("The PHP extension 'pdo_mysql' is required, but it is not enabled on this server.");
 }
 $this->db = new DBAPI;
@@ -35,6 +36,8 @@ $this->db->table_prefix = $config['table_prefix'];
 
 $rs = $this->db->connect();
 if (!$rs) {
+    // 200 で返すと、検索エンジンや監視がこの文を正常なページとして扱う
+    http_response_code(503);
     exit_with_error(
         'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : ''),
         'Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : '')

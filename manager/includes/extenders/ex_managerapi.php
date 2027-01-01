@@ -2075,6 +2075,21 @@ class ManagerAPI
     }
 
     /**
+     * グループの名前に使えない理由を返す（使えるなら空文字）。作る・名前を変える前に、画面の処理が確かめる
+     *
+     * @param string $table    グループの表（membergroup_names・webgroup_names・documentgroup_names）。リクエストの値を渡さない
+     * @param int    $exceptId 名前を変えるグループの ID（新しく作るときは 0）
+     */
+    public function groupNameError(string $table, string $name, int $exceptId = 0): string
+    {
+        if (trim($name) === '') {
+            return lang('access_permissions_group_name_required');
+        }
+        $used = db()->table($table)->where('name', $name)->where('id', '<>', $exceptId)->exists();
+        return $used ? sprintf(lang('access_permissions_group_name_in_use'), $name) : '';
+    }
+
+    /**
      * site_tmplvar_access の行のうち、そのグループだけに限った TV（ほかの文書グループの制限の行が無い）の行を選ぶ条件。
      * 消すとき（deleteDocumentGroup()）と、消すと起きること（documentGroupDeletionImpact()）が使う
      */

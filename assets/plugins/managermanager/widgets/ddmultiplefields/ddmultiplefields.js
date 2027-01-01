@@ -17,6 +17,14 @@ fire: function(el){
         el.dispatchEvent(new CustomEvent("ddmultiple:change", {bubbles: true}));
     }
 },
+//利用者が表を変えたことを、元の欄の change で知らせる（未保存の検知と、ManagerManager の変えた欄の記録に届く）
+markChanged: function(id){
+    //元の欄の change は、ファイルピッカーの値を受け取る合図でもあるので、その間だけ受け取る欄を外す
+    var currentField = ddMultiple[id].currentField;
+    ddMultiple[id].currentField = false;
+    MM.fire(document.getElementById(id), "change");
+    ddMultiple[id].currentField = currentField;
+},
 //マルチフィールドの行の一覧
 rows: function(id){
     return MM.all("#" + id + "ddMultipleField .ddFieldBlock");
@@ -107,6 +115,7 @@ init: function(id, val, target){
     table.addEventListener("modxsortable:end", function(){
         ddMultiple.fire(table);
         ddMultiple.moveAddButton(id);
+        ddMultiple.markChanged(id);
     });
     window.MODXSortable.prepareList(table);
     if (ddMultiple[id].maxRow || ddMultiple[id].minRow) ddMultiple.fire(table);
@@ -171,6 +180,7 @@ makeFieldRow: function(id, val){
     fieldBlock.querySelectorAll(".ddField").forEach(function(input){
         input.addEventListener("change", function(){
             ddMultiple.fire(input.closest(".ddMultipleField"));
+            ddMultiple.markChanged(id);
         });
     });
 
@@ -218,6 +228,7 @@ makeDeleteButton: function(id, fieldCol){
             par.remove();
         }
         ddMultiple.fire(table);
+        ddMultiple.markChanged(id);
     });
 },
 makeAddButton: function(id){
@@ -233,6 +244,7 @@ makeAddButton: function(id){
         var last = ddMultiple.lastCol(row);
         if (last) last.appendChild(button);
         ddMultiple.fire(button.closest(".ddMultipleField"));
+        ddMultiple.markChanged(id);
     });
 },
 moveAddButton: function(id, target){
