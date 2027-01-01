@@ -30,7 +30,8 @@ evo()->updatePublishStatus();
 // Get the document content
 $content = db()->getRow(db()->select('*', '[+prefix+]site_content', sprintf('id=%d', $id)));
 if (!$content) {
-    alert()->setError(3);
+    // 未公開の文書を開けない利用者には、無い ID も、開けない文書と同じ答えにする（API と同じ）
+    alert()->setError(evo()->hasPermission('view_unpublished') ? 7 : 3);
     alert()->dumpError();
 }
 

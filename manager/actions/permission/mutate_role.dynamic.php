@@ -42,8 +42,8 @@ if ($username !== '') {
 if ($action === 35) {
     $rs = db()->select('*', '[+prefix+]user_roles', "id='{$role}'");
     if (db()->count($rs) < 1) {
-        echo "No role returned!<p>";
-        exit;
+        alert()->setError(7);
+        alert()->dumpError();
     }
     $roledata = db()->getRow($rs);
     $_SESSION['itemname'] = role('name');

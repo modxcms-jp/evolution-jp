@@ -102,7 +102,6 @@ final class EvoManagerActions
         118 => ['name' => 'Call settings ajax include'],
         120 => ['file' => 'actions/document/resources_list.static.php', 'layout' => true, 'remember' => true, 'name' => 'Viewing Resources List'],
         121 => ['file' => 'processors/document/batch_content.processor.php', 'name' => 'Batch operation on resources'],
-        127 => ['file' => 'actions/document/revision.dynamic.php', 'layout' => true],
         128 => ['file' => 'processors/document/save_draft_content.processor.php'],
         129 => ['file' => 'processors/document/publish_draft_content.processor.php'],
         130 => ['file' => 'processors/document/delete_draft_content.processor.php'],
