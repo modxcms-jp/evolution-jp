@@ -2085,11 +2085,7 @@ class ManagerAPI
         if (trim($name) === '') {
             return lang('access_permissions_group_name_required');
         }
-        $used = db()->getValue(db()->select(
-            'COUNT(*)',
-            "[+prefix+]{$table}",
-            sprintf("name='%s' AND id<>%d", db()->escape($name), $exceptId)
-        ));
+        $used = db()->table($table)->where('name', $name)->where('id', '<>', $exceptId)->exists();
         return $used ? sprintf(lang('access_permissions_group_name_in_use'), $name) : '';
     }
 
