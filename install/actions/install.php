@@ -76,21 +76,18 @@ if ($errors == 0) {
 }
 ?>
 <p class="buttonlinks">
-    <a id="closepage" title="<?= lang('btnclose_value') ?>">
+    <a id="closepage" href="../<?= hsc(init::manager_url_name()) ?>/" title="<?= lang('btnclose_value') ?>">
         <span><?= lang('btnclose_value') ?></span>
     </a>
 </p>
 <br>
 <br>
 <script>
-    document.querySelectorAll('#closepage span').forEach(function (el) {
-        el.addEventListener('click', function () {
-            var rminstaller = document.getElementById('rminstaller');
-            if (rminstaller && rminstaller.checked) {
-                document.getElementById('rminstallform').submit();
-            } else {
-                window.location.href = <?= js_literal('../' . init::manager_url_name() . '/') ?>;
-            }
-        });
+    document.getElementById('closepage').addEventListener('click', function (event) {
+        var rminstaller = document.getElementById('rminstaller');
+        if (rminstaller && rminstaller.checked) {
+            event.preventDefault();
+            document.getElementById('rminstallform').submit();
+        }
     });
 </script>
