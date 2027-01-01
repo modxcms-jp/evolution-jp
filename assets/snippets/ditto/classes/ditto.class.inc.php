@@ -1056,17 +1056,16 @@ class ditto
     private function accessCondition()
     {
         if (evo()->isFrontend()) {
-            $private = 'sc.privateweb';
-        } elseif (sessionv('mgrRole') != 1) {
-            $private = 'sc.privatemgr';
-        } else {
+            return evo()->webDocumentAccessCondition('sc');
+        }
+        if (sessionv('mgrRole') == 1) {
             return '';
         }
         $docGroups = evo()->getUserDocGroups();
         if (!$docGroups) {
-            return "({$private}=0)";
+            return '(sc.privatemgr=0)';
         }
-        return sprintf('(%s=0 OR dg.document_group IN (%s))', $private, implode(',', array_map('intval', $docGroups)));
+        return sprintf('(sc.privatemgr=0 OR dg.document_group IN (%s))', implode(',', array_map('intval', $docGroups)));
     }
 
     // ---------------------------------------------------

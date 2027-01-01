@@ -2239,24 +2239,19 @@ trait DocumentParserSubParserTrait
         // build query
         $from = '[+prefix+]site_content sc LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
         if ($where === false) {
-            // get document groups for current user
-            if ($modx->getUserDocGroups()) {
-                $docgrp = implode(',', $modx->getUserDocGroups());
-                $cond = sprintf(
-                    "OR dg.document_group IN (%s) OR 1='%s'",
-                    $docgrp,
-                    sessionv('mgrRole')
-                );
+            if ($modx->isFrontend()) {
+                $access = $modx->webDocumentAccessCondition('sc');
             } else {
-                $cond = '';
+                $access = 'sc.privatemgr=0';
+                if ($modx->getUserDocGroups()) {
+                    $access .= sprintf(
+                        " OR dg.document_group IN (%s) OR 1='%s'",
+                        implode(',', $modx->getUserDocGroups()),
+                        sessionv('mgrRole')
+                    );
+                }
             }
-            $context = ($modx->isFrontend() ? 'web' : 'mgr');
-            $where = sprintf(
-                "sc.parent = '%s' AND (sc.private%s=0 %s) GROUP BY sc.id",
-                $id,
-                $context,
-                $cond
-            );
+            $where = sprintf("sc.parent = '%s' AND (%s) GROUP BY sc.id", $id, $access);
         }
         $orderby = "{$sort} {$dir}";
         $result = db()->select("DISTINCT {$fields}", $from, $where, $orderby);
@@ -2291,14 +2286,7 @@ trait DocumentParserSubParserTrait
             'AND sc.deleted=0'
         ];
         if ($modx->isFrontend()) {
-            if ($modx->getUserDocGroups()) {
-                $where[] = sprintf(
-                    "AND (sc.privateweb=0 OR dg.document_group IN (%s))",
-                    implode(',', $modx->getUserDocGroups())
-                );
-            } else {
-                $where[] = 'AND sc.privateweb=0';
-            }
+            $where[] = 'AND ' . $modx->webDocumentAccessCondition('sc');
         } elseif (sessionv('mgrRole') != 1) {
             if ($modx->getUserDocGroups()) {
                 $where[] = sprintf(
@@ -2336,17 +2324,16 @@ trait DocumentParserSubParserTrait
 
         $from = '[+prefix+]site_content sc LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
 
-        $access = '';
         if ($modx->isFrontend()) {
-            $access = 'sc.privateweb=0';
-        } elseif (sessionv('mgrRole') != 1) {
-            $access = 'sc.privatemgr=0';
-        }
-        if ($docgrp = $modx->getUserDocGroups()) {
-            if ($access !== '') {
-                $access .= ' OR';
+            $access = $modx->webDocumentAccessCondition('sc');
+        } else {
+            $access = sessionv('mgrRole') != 1 ? 'sc.privatemgr=0' : '';
+            if ($docgrp = $modx->getUserDocGroups()) {
+                if ($access !== '') {
+                    $access .= ' OR';
+                }
+                $access .= sprintf(' dg.document_group IN (%s)', implode(',', $docgrp));
             }
-            $access .= sprintf(' dg.document_group IN (%s)', implode(',', $docgrp));
         }
 
         $_ = [];
