@@ -1,0 +1,291 @@
+{
+  "description": "[[ ]] と [! !]。[[tagreg_uc_pass]] は、何回めの取得で動いたかを出す（2 回めはページキャッシュから読む取得）",
+  "source": "#2699",
+  "templates": {
+    "tagreg_uc_static": "<!--tagreg:begin-->[*content*]|{{tagreg_uc_chunk}}|[(tagreg_uc_set)]<!--tagreg:end-->"
+  },
+  "chunks": {
+    "tagreg_uc_chunk": "[[tagreg_uc_pass]],[!tagreg_uc_pass!]",
+    "tagreg_uc_ph": "[+tagreg_uc_x+]"
+  },
+  "snippets": {
+    "tagreg_uc_pass": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nreturn (isset($v) ? $v : 'p') . ($m[1] ?? '?');",
+    "tagreg_uc_echo": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nreturn '(' . $v . ' at ' . ($m[1] ?? '?') . ')';",
+    "tagreg_uc_set": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nevo()->setPlaceholder('tagreg_uc_x', $v . ($m[1] ?? '?'));\nreturn '';",
+    "tagreg_uc_get": "return '<' . evo()->getPlaceholder('tagreg_uc_x') . '>';",
+    "tagreg_uc_emitun": "return '[!tagreg_uc_pass?&v=`from-cached`!]';",
+    "tagreg_uc_emitca": "return '[[tagreg_uc_pass?&v=`from-uncached`]]';"
+  },
+  "settings": {
+    "tagreg_uc_set": "s"
+  },
+  "cases": [
+    {
+      "name": "basic",
+      "title": "[[ ]] はキャッシュを作るときだけ、[! !] は毎回動く",
+      "doc": {
+        "content": "[[tagreg_uc_pass]] [!tagreg_uc_pass!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p1 p1",
+        "cached": {
+          "status": 200,
+          "body": "p1 p2"
+        }
+      }
+    },
+    {
+      "name": "uncached-param-in-cached",
+      "title": "[[ ]] の引数に書いた [! !] は、キャッシュを作るときに 1 回だけ動く",
+      "doc": {
+        "content": "[[tagreg_uc_echo?&v=`[!tagreg_uc_pass!]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(p1 at 1)"
+      }
+    },
+    {
+      "name": "cached-param-in-uncached",
+      "title": "[! !] の引数に書いた [[ ]] は、キャッシュを作るときに 1 回だけ動く",
+      "doc": {
+        "content": "[!tagreg_uc_echo?&v=`[[tagreg_uc_pass]]`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(p1 at 1)",
+        "cached": {
+          "status": 200,
+          "body": "(p1 at 2)"
+        }
+      }
+    },
+    {
+      "name": "values-in-uncached-param",
+      "title": "[! !] の引数の項目・設定・チャンクはキャッシュを作るときに差し込み、チャンクの中の [! !] は毎回動く",
+      "doc": {
+        "content": "[!tagreg_uc_echo?&v=`[*pagetitle*] [(tagreg_uc_set)] {{tagreg_uc_chunk}}`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(uncached/values-in-uncached-param self s p1,p1 at 1)",
+        "cached": {
+          "status": 200,
+          "body": "(uncached/values-in-uncached-param self s p1,p2 at 2)"
+        }
+      }
+    },
+    {
+      "name": "chunk-in-both",
+      "title": "チャンクの中の [[ ]] と [! !]",
+      "doc": {
+        "content": "{{tagreg_uc_chunk}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p1,p1",
+        "cached": {
+          "status": 200,
+          "body": "p1,p2"
+        }
+      }
+    },
+    {
+      "name": "uncached-from-cached",
+      "title": "[[ ]] の出力の [! !] は毎回動く",
+      "doc": {
+        "content": "[[tagreg_uc_emitun]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "from-cached1",
+        "cached": {
+          "status": 200,
+          "body": "from-cached2"
+        }
+      }
+    },
+    {
+      "name": "cached-from-uncached",
+      "title": "[! !] の出力の [[ ]] は毎回動く",
+      "doc": {
+        "content": "[!tagreg_uc_emitca!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "from-uncached1",
+        "cached": {
+          "status": 200,
+          "body": "from-uncached2"
+        }
+      }
+    },
+    {
+      "name": "ph-set-uncached",
+      "title": "[! !] で設定した値は、毎回プレースホルダーに入る",
+      "doc": {
+        "content": "[+tagreg_uc_x+] [!tagreg_uc_set?&v=`u`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "u1 ",
+        "cached": {
+          "status": 200,
+          "body": "u2 "
+        }
+      }
+    },
+    {
+      "name": "ph-set-cached",
+      "title": "[[ ]] で設定した値は、キャッシュに入った値のまま",
+      "doc": {
+        "content": "[+tagreg_uc_x+] [[tagreg_uc_set?&v=`c`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "c1 "
+      }
+    },
+    {
+      "name": "ph-set-cached-read-uncached",
+      "title": "[! !] の引数のプレースホルダーは、値があればキャッシュを作るときに差し込んで固定する",
+      "doc": {
+        "content": "[[tagreg_uc_set?&v=`c`]][!tagreg_uc_echo?&v=`[+tagreg_uc_x+]`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(c1 at 1)",
+        "cached": {
+          "status": 200,
+          "body": "(c1 at 2)"
+        }
+      }
+    },
+    {
+      "name": "ph-set-uncached-read-cached",
+      "title": "[! !] で設定する値は [[ ]] の引数には間に合わず、出力に残ったプレースホルダーに毎回入る",
+      "doc": {
+        "content": "[!tagreg_uc_set?&v=`u`!][[tagreg_uc_echo?&v=`[+tagreg_uc_x+]`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "(u1 at 1)",
+        "cached": {
+          "status": 200,
+          "body": "(u2 at 1)"
+        }
+      }
+    },
+    {
+      "name": "ph-set-cached-get-uncached",
+      "title": "[[ ]] で設定した値は、キャッシュから読む要求では getPlaceholder() で読めない",
+      "doc": {
+        "content": "[[tagreg_uc_set?&v=`c`]][!tagreg_uc_get!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<c1>",
+        "cached": {
+          "status": 200,
+          "body": "<>"
+        }
+      }
+    },
+    {
+      "name": "uncached-in-modified-value",
+      "title": "修飾子を付けた値の中の [! !] は、キャッシュを作るときに動いて固定する",
+      "doc": {
+        "content": "[[tagreg_uc_emitun:trim]]|[*introtext:trim*]|[*introtext*]",
+        "introtext": "[!tagreg_uc_pass!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "from-cached1|p1|p1",
+        "cached": {
+          "status": 200,
+          "body": "from-cached1|p1|p2"
+        }
+      }
+    },
+    {
+      "name": "uncached-in-condition",
+      "title": "条件の中の [! !] は、キャッシュを作るときに評価して固定する",
+      "doc": {
+        "content": "<@IF:[!tagreg_uc_pass?&v=`1`!]>[[tagreg_uc_pass]]<@ENDIF> <@IF:1>[!tagreg_uc_pass!]<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p1 p1",
+        "cached": {
+          "status": 200,
+          "body": "p1 p2"
+        }
+      }
+    },
+    {
+      "name": "uncached-in-chunk-param",
+      "title": "チャンクの引数の [! !] は、キャッシュを作るときに 1 回だけ動く",
+      "doc": {
+        "content": "{{tagreg_uc_ph? &tagreg_uc_x=`[!tagreg_uc_pass!]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "p1"
+      }
+    },
+    {
+      "name": "not-cacheable",
+      "title": "キャッシュしない文書は、毎回すべて動く",
+      "doc": {
+        "content": "[[tagreg_uc_pass]] [!tagreg_uc_pass!]",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "p1 p1",
+        "cached": {
+          "status": 200,
+          "body": "p2 p2"
+        }
+      }
+    },
+    {
+      "name": "document-values-cached",
+      "title": "[! !] の無い位置の項目と設定は、キャッシュに入った値",
+      "doc": {
+        "content": "[*pagetitle*] [(tagreg_uc_set)] [[tagreg_uc_pass]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "uncached/document-values-cached self s p1"
+      }
+    },
+    {
+      "name": "bang-brackets-rewritten",
+      "title": "ページに [! があると、タグでない [! と !] も [[ と ]] に書き換わり、組になると消える",
+      "doc": {
+        "content": "a[!b] [done!] [!tagreg_uc_pass!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a p1",
+        "cached": {
+          "status": 200,
+          "body": "a p2"
+        }
+      }
+    },
+    {
+      "name": "bang-bracket-unpaired",
+      "title": "組にならない [! は [[ になって残る",
+      "doc": {
+        "content": "if (a[!b]) {}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "if (a[[b]) {}"
+      }
+    }
+  ]
+}

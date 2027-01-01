@@ -1,5 +1,5 @@
 // タグの展開の回帰テスト。フィクスチャ（tag-regression/*.json）の文書・テンプレート・チャンク・スニペット・
-// テンプレート変数・設定を検証環境の DB に入れ、公開側を HTTP で取り、目印で囲んだ断片を期待値と比べる。
+// プラグイン・テンプレート変数・設定を検証環境の DB に入れ、公開側を HTTP で取り、目印で囲んだ断片を期待値と比べる。
 //   node .github/validation/tag-regression.js [--update] [--filter=<ケース名の一部>] [--keep] [--clean]
 //
 //   --update  期待値（各ケースの expect）を今の出力で書き直す
@@ -107,7 +107,7 @@ function loadFixtures() {
 
 // 要素を種類ごとに 1 つの表へ集める。名前の接頭辞と、ファイルをまたいだ重複を確かめる
 function collectElements(fixtures) {
-    const elements = { templates: {}, chunks: {}, snippets: {}, tvs: {}, settings: {} };
+    const elements = { templates: {}, chunks: {}, snippets: {}, plugins: {}, tvs: {}, settings: {} };
     elements.templates[DEFAULT_TEMPLATE] = `${MARK_BEGIN}[*content*]${MARK_END}`;
     for (const { file, data } of fixtures) {
         for (const kind of Object.keys(elements)) {
@@ -120,6 +120,8 @@ function collectElements(fixtures) {
                 }
                 if (kind === 'tvs' && typeof value === 'object') {
                     checkTv(`${file}: tvs の ${name}`, value);
+                } else if (kind === 'plugins') {
+                    checkPlugin(`${file}: plugins の ${name}`, value);
                 } else if (typeof value !== 'string') {
                     throw new FixtureError(`${file}: ${kind} の ${name} が文字列でない`);
                 }
@@ -136,6 +138,16 @@ function checkTv(label, tv) {
         && Object.entries(tv).every(([key, value]) => TV_KEYS.includes(key) && typeof value === 'string');
     if (!ok) {
         throw new FixtureError(`${label} に書けるのは ${TV_KEYS.join('・')}（値は文字列）`);
+    }
+}
+
+// プラグインは、登録するイベントの名前の配列とコードを書く
+function checkPlugin(label, plugin) {
+    const ok = plugin !== null && typeof plugin === 'object' && typeof plugin.code === 'string'
+        && Array.isArray(plugin.events) && plugin.events.length > 0
+        && plugin.events.every(event => typeof event === 'string');
+    if (!ok) {
+        throw new FixtureError(`${label} は events（イベント名の配列）と code（文字列）で書く`);
     }
 }
 
@@ -233,6 +245,8 @@ function deleteStatements() {
         `DELETE FROM ${PREFIX}site_tmplvars WHERE name LIKE ${NAME_LIKE}`,
         `DELETE FROM ${PREFIX}site_htmlsnippets WHERE name LIKE ${NAME_LIKE}`,
         `DELETE FROM ${PREFIX}site_snippets WHERE name LIKE ${NAME_LIKE}`,
+        `DELETE FROM ${PREFIX}site_plugin_events WHERE pluginid IN (SELECT id FROM (SELECT id FROM ${PREFIX}site_plugins WHERE name LIKE ${NAME_LIKE}) p)`,
+        `DELETE FROM ${PREFIX}site_plugins WHERE name LIKE ${NAME_LIKE}`,
         `DELETE FROM ${PREFIX}system_settings WHERE setting_name LIKE ${NAME_LIKE}`,
     ];
 }
@@ -280,6 +294,9 @@ function seed(elements, cases) {
     for (const [name, snippet] of Object.entries(elements.snippets)) {
         statements.push(insert('site_snippets', { name, snippet }));
     }
+    for (const [name, plugin] of Object.entries(elements.plugins)) {
+        statements.push(insert('site_plugins', { name, plugincode: plugin.code, moduleguid: '', version: '' }));
+    }
     for (const [name, value] of Object.entries(elements.tvs)) {
         const tv = typeof value === 'string' ? { default_text: value } : value;
         statements.push(insert('site_tmplvars', { name, caption: name, type: 'text', ...tv }));
@@ -294,7 +311,21 @@ function seed(elements, cases) {
 
     const templateIds = idsByName('site_templates', 'templatename');
     const tvIds = idsByName('site_tmplvars', 'name');
+    const pluginIds = idsByName('site_plugins', 'name');
+    const eventIds = {};
+    for (const line of sql(`SELECT id, name FROM ${PREFIX}system_eventnames`).split('\n')) {
+        const [id, name] = line.split('\t');
+        eventIds[name] = Number(id);
+    }
     const rows = [];
+    for (const [name, plugin] of Object.entries(elements.plugins)) {
+        for (const event of plugin.events) {
+            if (!(event in eventIds)) {
+                throw new FixtureError(`プラグイン ${name} のイベント ${event} が無い`);
+            }
+            rows.push(insert('site_plugin_events', { pluginid: pluginIds[name], evtid: eventIds[event] }));
+        }
+    }
     // テンプレート変数は、入れたすべてのテンプレートに割り当てる
     for (const templateId of Object.values(templateIds)) {
         for (const tvId of Object.values(tvIds)) {

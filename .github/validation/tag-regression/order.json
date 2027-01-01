@@ -1,0 +1,233 @@
+{
+  "description": "スニペットの実行の順序と回数。[[tagreg_o_n]] は、1 回の要求の中で何番めに動いたかを出す",
+  "source": "#2699",
+  "templates": {
+    "tagreg_o_branch": "<!--tagreg:begin--><@IF:0>[[tagreg_o_n?&v=`no`]]<@ENDIF>[[tagreg_o_n?&v=`t`]]<!--tagreg:end-->"
+  },
+  "chunks": {
+    "tagreg_o_branch": "<@IF:0>[[tagreg_o_n?&v=`no`]]<@ELSE>[[tagreg_o_n?&v=`yes`]]<@ENDIF>",
+    "tagreg_o_cond": "<@IF:[[tagreg_o_n]]>T<@ELSEIF:[[tagreg_o_n]]>E<@ENDIF>",
+    "tagreg_o_chunk": "<[[tagreg_o_n?&v=`chunk`]]>",
+    "tagreg_o_arg": "<[+x+]>",
+    "tagreg_o_noarg": "C"
+  },
+  "snippets": {
+    "tagreg_o_n": "$GLOBALS['tagreg_o_n'] = ($GLOBALS['tagreg_o_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_o_n'];",
+    "tagreg_o_emit": "return '[[tagreg_o_n?&v=`nested`]]';",
+    "tagreg_o_loop": "$GLOBALS['tagreg_o_i'] = ($GLOBALS['tagreg_o_i'] ?? 0) + 1;\nreturn $GLOBALS['tagreg_o_i'] . ',[[tagreg_o_loop?&k=`' . $GLOBALS['tagreg_o_i'] . '`]]';",
+    "tagreg_o_set": "evo()->config['tagreg_o_set'] = 'changed';\nevo()->documentObject['pagetitle'] = 'changed';\nreturn '';",
+    "tagreg_o_echo": "echo 'echo,';\nreturn 'return';",
+    "tagreg_o_false": "echo '';\nreturn false;",
+    "tagreg_o_zero": "echo '';\nreturn 0;",
+    "tagreg_o_array": "return ['a'];"
+  },
+  "settings": {
+    "tagreg_o_set": "old"
+  },
+  "cases": [
+    {
+      "name": "document-order",
+      "title": "本文に並べたスニペットは、書いた順に動く",
+      "doc": {
+        "content": "[[tagreg_o_n?&v=`A`]] [[tagreg_o_n?&v=`B`]] [[tagreg_o_n?&v=`C`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A1 B2 C3"
+      }
+    },
+    {
+      "name": "same-tag-twice",
+      "title": "同じ書き方のタグを 2 つ並べると、2 回動き、どちらも 1 回めの結果になる",
+      "doc": {
+        "content": "[[tagreg_o_n]] [[tagreg_o_n]] next=[[tagreg_o_n?&v=`x`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1 1 next=x3"
+      }
+    },
+    {
+      "name": "chunk-snippet-order",
+      "title": "チャンクの中のスニペットは、チャンクを置いた位置の順で動く",
+      "doc": {
+        "content": "[[tagreg_o_n?&v=`A`]] {{tagreg_o_chunk}} [[tagreg_o_n?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A1 <chunk2> B3"
+      }
+    },
+    {
+      "name": "output-snippet-later",
+      "title": "スニペットの出力のスニペットは、その周回の残りのスニペットの後で動く",
+      "doc": {
+        "content": "[[tagreg_o_emit]] [[tagreg_o_n?&v=`after`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "nested2 after1"
+      }
+    },
+    {
+      "name": "param-snippet-first",
+      "title": "引数の中のスニペットは、外側のスニペットより先に動く",
+      "doc": {
+        "content": "[[tagreg_o_n?&v=`outer[[tagreg_o_n?&v=in]]-`]] [[tagreg_o_n?&v=`next`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "outerin1-2 next3"
+      }
+    },
+    {
+      "name": "chunk-param-before-document",
+      "title": "チャンクの引数のスニペットは、前に書いた本文のスニペットより先に動く",
+      "doc": {
+        "content": "[[tagreg_o_n?&v=`A`]] {{tagreg_o_arg?&x=`[[tagreg_o_n?&v=B]]`}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A2 <B1>"
+      }
+    },
+    {
+      "name": "missing-chunk-param-runs",
+      "title": "無いチャンクの引数のスニペットも動く",
+      "doc": {
+        "content": "{{tagreg_o_nochunk?&x=`[[tagreg_o_n]]`}}[[tagreg_o_n?&v=`after`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "after2"
+      }
+    },
+    {
+      "name": "missing-snippet-param-skipped",
+      "title": "無いスニペットの引数のスニペットは動かない",
+      "doc": {
+        "content": "[[tagreg_o_nosnippet?&x=`[[tagreg_o_n]]`]][[tagreg_o_n?&v=`after`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "after1"
+      }
+    },
+    {
+      "name": "unused-param-runs",
+      "title": "受け取らない引数のスニペットも動く",
+      "doc": {
+        "content": "[[tagreg_o_echo?&unused=`[[tagreg_o_n]]`]] [[tagreg_o_n?&v=`after`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "echo,return after2"
+      }
+    },
+    {
+      "name": "branch-in-content",
+      "title": "本文に書いた条件の、偽の枝のスニペットとチャンクの引数も動く（出力は消える）",
+      "doc": {
+        "content": "<@IF:0>[[tagreg_o_n?&v=`no`]]{{tagreg_o_arg?&x=`[[tagreg_o_n]]`}}<@ELSEIF:1>[[tagreg_o_n?&v=`yes`]]<@ELSE>[[tagreg_o_n?&v=`else`]]<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "yes3"
+      }
+    },
+    {
+      "name": "condition-in-content",
+      "title": "本文に書いた条件の中のスニペットは、条件の評価より前に、ほかのスニペットと同じように動く",
+      "doc": {
+        "content": "[[tagreg_o_n?&v=`A`]] <@IF:[[tagreg_o_n]]>T<@ELSEIF:[[tagreg_o_n]]>E<@ENDIF> [[tagreg_o_n?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A1 T B4"
+      }
+    },
+    {
+      "name": "branch-in-chunk",
+      "title": "チャンクに書いた条件の、偽の枝のスニペットは動かない",
+      "doc": {
+        "content": "{{tagreg_o_branch}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "yes1"
+      }
+    },
+    {
+      "name": "branch-in-template",
+      "title": "テンプレートに直接書いた条件の、偽の枝のスニペットは動かない",
+      "doc": {
+        "content": "",
+        "template": "tagreg_o_branch"
+      },
+      "expect": {
+        "status": 200,
+        "body": "t1"
+      }
+    },
+    {
+      "name": "condition-in-chunk",
+      "title": "チャンクに書いた条件は、前の条件が真なら後ろの ELSEIF の条件のスニペットを動かさない",
+      "doc": {
+        "content": "{{tagreg_o_cond}} [[tagreg_o_n?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T B2"
+      }
+    },
+    {
+      "name": "uncached-after-cached",
+      "title": "[! !] は、後ろに書いた [[ ]] より後で動く",
+      "doc": {
+        "content": "[!tagreg_o_n?&v=`A`!] [[tagreg_o_n?&v=`B`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A2 B1",
+        "cached": {
+          "status": 200,
+          "body": "A1 B1"
+        }
+      }
+    },
+    {
+      "name": "loop-limit",
+      "title": "出力が毎回変わる再帰は、周回の上限で止まる",
+      "doc": {
+        "content": "[[tagreg_o_loop]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1,2,3,4,5,6,7,8,9,10,"
+      }
+    },
+    {
+      "name": "snippet-cannot-change-merged",
+      "title": "スニペットが設定や項目を書き換えても、同じ周回で先に差し込んだタグは変わらない",
+      "doc": {
+        "content": "[(tagreg_o_set)]/[*pagetitle*] [[tagreg_o_set]] [(tagreg_o_set)]/[*pagetitle*]",
+        "pagetitle": "old title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "old/changed  old/changed"
+      }
+    },
+    {
+      "name": "return-values",
+      "title": "echo と return、false・0・配列を返すスニペットの出力",
+      "doc": {
+        "content": "[[tagreg_o_echo]]|[[tagreg_o_false]]|[[tagreg_o_zero]]|[[tagreg_o_array]]|"
+      },
+      "expect": {
+        "status": 200,
+        "body": "echo,return||0||"
+      }
+    }
+  ]
+}
