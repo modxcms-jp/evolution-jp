@@ -3,7 +3,7 @@
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
 // 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる。
 // あわせて、大分類の切り替えと検索（PC とスマートフォンの幅、remember_last_tab が 0 のとき）と、「既定値に戻す」、
-// ダッシュボードに重ねたモーダルでの開閉・保存・未保存の確認・ブラウザの「戻る」と、同時の編集、背後の入力を失わないこと、
+// ダッシュボードに重ねたモーダルでの開閉・保存・未保存の確認・ブラウザの「戻る」と、同時の編集、背後の入力を失わないことと操作できないこと、
 // 権限の無い人と一度も保存していないサイトでの開き方を確かめる
 const { config, sql, appExec, login, openSystemSettings, passwordHash, waitForIdle, refreshCache } = require('./lib');
 
@@ -1024,6 +1024,155 @@ async function checkGuards(page, check) {
     check('システム設定: モーダルの名前は、見出し', named[0] && named[1] !== '', JSON.stringify(named));
 }
 
+// 画面の JS が値を入れた欄と、背後の操作のできなさ・キーボード・エラーの応答
+async function checkBehind(page, check) {
+    const save = async () => {
+        await fillModal(page, 'site_name', 'smoke behind');
+        await saveModal(page);
+        await page.click('.evo-modal-close');
+        await page.waitForTimeout(700);
+        await waitForIdle(page);
+    };
+    // ピッカーやツリーで選んだ値を入れる関数を、画面から呼ぶ
+    for (const [label, query, pick, value] of [
+        ['ユーザーの写真', 'index.php?a=12&id=1', () => window.SetUrl('content/images/smoke.png'), () => document.userform.photo.value],
+        ['モジュールのアイコン', 'index.php?a=107', () => window.SetUrl('content/images/smoke.png'), () => document.mutate.icon.value],
+        ['移動先', 'index.php?a=51&id=2', () => window.setMoveValue(1, 'smoke'), () => document.querySelector('[data-move-form]').elements.new_parent.value],
+    ]) {
+        await withSettingsBackup(page, async () => {
+            await gotoScreen(page, query);
+            await page.evaluate(pick);
+            const picked = await page.evaluate(value);
+            const dirty = await page.evaluate(() => window.documentDirty);
+            await openFromShell(page);
+            await save();
+            const kept = await page.evaluate(value).catch(() => null);
+            check(`システム設定: 画面の JS が値を入れた欄（${label}）は未保存になり、設定を保存して閉じても残る`,
+                picked !== '' && dirty && kept === picked, JSON.stringify({ picked, dirty, kept }));
+            await page.evaluate(() => { window.documentDirty = false; });
+        });
+    }
+
+    // 編集のフォームが無い画面は、取り直して保存した内容を反映する
+    await withSettingsBackup(page, async () => {
+        await gotoScreen(page, 'index.php?a=2');
+        await page.evaluate(() => { document.querySelector('#mainPane').firstElementChild.smokeOld = true; });
+        await openFromShell(page);
+        await save();
+        const old = await page.evaluate(() => !!document.querySelector('#mainPane').firstElementChild.smokeOld);
+        check('システム設定: 編集のフォームが無い画面は、設定を保存して閉じると取り直す', !old, JSON.stringify({ old }));
+    });
+
+    // 保存が致命的エラー（X-Evo-Pane つきの 500）になった場合
+    const fail = body => page.route('**/index.php*', route => (route.request().method() === 'POST'
+        ? route.fulfill({ status: 500, contentType: 'text/html', headers: { 'X-Evo-Pane': '1' }, body }) : route.continue()));
+    await gotoScreen(page, 'index.php?a=83');
+    await page.fill('#mainPane [name="repl_before"]', 'smoke replace');
+    await openFromShell(page);
+    await fillModal(page, 'site_name', 'smoke fatal');
+    await fail('<div><button type="button">セーフモードで表示</button></div>');
+    await page.click(SAVE);
+    const silent = await dialogText(page);
+    await page.click('dialog.evo-dialog[open] .evo-dialog-ok', { timeout: 3000 }).catch(() => {});
+    const typed = await page.locator('#evoShellModalBody [name="site_name"]').inputValue({ timeout: 3000 }).catch(() => null);
+    check('システム設定: 保存に文の無いエラーの応答が返っても、入力を残して知らせる',
+        silent !== '' && typed === 'smoke fatal', JSON.stringify({ silent, typed }));
+    await page.unrouteAll();
+    // 前の確かめが失敗して画面が置き換わっていたら、開き直して続ける
+    if (typed === null) {
+        await gotoScreen(page, 'index.php?a=83');
+        await page.fill('#mainPane [name="repl_before"]', 'smoke replace');
+        await openFromShell(page);
+    }
+    await fail('<p>Fatal error: smoke</p>');
+    await page.click(SAVE);
+    await page.waitForTimeout(1000);
+    await waitForIdle(page);
+    const shown = await page.locator('#evoShellModalBody').textContent();
+    let fetched = 0;
+    const count = request => { fetched += /[?&]a=83(&|$)/.test(request.url()) ? 1 : 0; };
+    page.on('request', count);
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(1000);
+    await waitForIdle(page);
+    page.off('request', count);
+    await page.unrouteAll();
+    const after = { open: await isModalOpen(page), value: await page.locator('#mainPane [name="repl_before"]').inputValue().catch(() => null), fetched };
+    check('システム設定: 保存がエラーになったあとの「戻る」は、背後に触らずモーダルを閉じる',
+        shown.includes('Fatal error: smoke') && !after.open && after.value === 'smoke replace' && after.fetched === 0, JSON.stringify(after));
+
+    // 開いているあいだは背後を操作できず、Tab で抜けない。どの閉じ方でも元に戻る
+    const behind = () => page.evaluate(() => ['#topMenu', '#evoActivityBar', '#evoSidebar', '#mainPane']
+        .map(selector => document.querySelector(selector).inert));
+    const escaped = async () => {
+        const outside = [];
+        for (let i = 0; i < 40; i++) {
+            await page.keyboard.press('Tab');
+            const name = await page.evaluate(() => document.activeElement.closest('#topMenu, #evoActivityBar, #evoSidebar, #mainPane, #evoTreeResizer')?.id);
+            if (name) {
+                outside.push(name);
+            }
+        }
+        return [...new Set(outside)];
+    };
+    const inModal = () => page.evaluate(() => !!document.activeElement.closest('#evoShellModal'));
+    await gotoScreen(page, 'index.php?a=27&id=1');
+    await page.locator('#mainPane [name="pagetitle"]').focus();
+    await openFromShell(page);
+    const opened = { inert: await behind(), dirty: await page.evaluate(() => window.documentDirty), focus: await inModal(), outside: await escaped() };
+    await withSettingsBackup(page, async () => {
+        await saveModal(page);
+        await page.waitForTimeout(700);
+        opened.saved = await behind();
+        await page.click('.evo-modal-close');
+        await page.waitForTimeout(500);
+    });
+    const closed = await behind();
+    check('システム設定: 開いているあいだは背後を操作できず、Tab で抜けない。保存でメニューを読み直しても同じで、閉じると戻る',
+        opened.inert.every(Boolean) && !opened.dirty && opened.focus && opened.outside.length === 0
+        && opened.saved.every(Boolean) && !closed.some(Boolean), JSON.stringify({ ...opened, closed }));
+
+    // 属性の無いモーダル（TV の並び順）も、キーボードだけで使える
+    const tvs = [99801, 99802];
+    sql(`REPLACE INTO ${t('site_tmplvars')} (id, type, name, caption) VALUES ${tvs.map(id => `(${id}, 'text', 'smoke_${id}', 'smoke')`).join()};
+        REPLACE INTO ${t('site_tmplvar_templates')} (tmplvarid, templateid, \`rank\`) VALUES ${tvs.map(id => `(${id}, 1, 1)`).join()}`);
+    try {
+        await gotoScreen(page, 'index.php?a=16&id=1');
+        const link = page.locator('a[data-modal][href*="a=117"]');
+        const tabTo = async text => {
+            for (let i = 0; i < 30; i++) {
+                if (await page.evaluate(text => document.activeElement.textContent.trim() === text
+                    && !!document.activeElement.closest('#evoShellModal'), text)) {
+                    return true;
+                }
+                await page.keyboard.press('Tab');
+            }
+            return false;
+        };
+        // 並び順の入口は、テンプレート変数のタブの中
+        await link.evaluate(el => el.closest('.tab-page')?.tabPage?.tab.click());
+        await link.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForSelector('#evoShellModalBody .sortableList');
+        await waitForIdle(page);
+        const first = { inert: await behind(), focus: await inModal(), outside: await escaped() };
+        const label = (await page.locator('#evoShellModalFooter li a').first().textContent()).trim();
+        const reached = await tabTo(label);
+        await Promise.all([page.waitForResponse(res => res.request().method() === 'POST'), page.keyboard.press('Enter')]);
+        await page.waitForTimeout(700);
+        await waitForIdle(page);
+        const saved = { focus: await inModal(), inert: await behind() };
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+        const closed = { open: await isModalOpen(page), inert: await behind(), back: await link.evaluate(el => el === document.activeElement).catch(() => false) };
+        check('モーダル: TV の並び順をキーボードだけで開いて保存して閉じる。開いているあいだは背後へ移らない',
+            first.inert.every(Boolean) && first.focus && first.outside.length === 0 && reached && saved.focus && saved.inert.every(Boolean)
+            && !closed.open && !closed.inert.some(Boolean), JSON.stringify({ first, reached, saved, closed }));
+    } finally {
+        sql(`DELETE FROM ${t('site_tmplvar_templates')} WHERE tmplvarid IN (${tvs}); DELETE FROM ${t('site_tmplvars')} WHERE id IN (${tvs})`);
+    }
+}
+
 // まだ設定を保存していないサイトは、ダッシュボードに設定を重ねて出す
 async function checkNeverSaved(page, check) {
     await withSettingsBackup(page, async () => {
@@ -1109,6 +1258,7 @@ async function checkSettings(browser, check) {
         await checkConflict(browser, page, check);
         await checkHistory(page, check);
         await checkGuards(page, check);
+        await checkBehind(page, check);
         await checkNeverSaved(page, check);
         await checkForbidden(browser, page, check);
         await openSystemSettings(page);

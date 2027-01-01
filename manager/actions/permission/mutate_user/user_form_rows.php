@@ -468,6 +468,8 @@ function userFormScript(): string
 
     function SetUrl(url, width, height, alt) {
         document.userform.photo.value = url;
+        // 未保存の検知と欄の change のリスナーに届ける
+        document.userform.photo.dispatchEvent(new Event('change', {bubbles: true}));
         document.images['iphoto'].src = <?= js_literal(config('base_url')) ?> + url;
     }
 </script>

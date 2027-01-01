@@ -163,7 +163,7 @@ final class ManagerDashboardCards
                 $links .= sprintf('<a href="%s" target="_blank" rel="noopener">%s</a>', hsc($url), hsc(lang($label)));
             }
             $close = sprintf(
-                '<form class="dashboard-card__close" method="post" action="%s">'
+                '<form class="dashboard-card__close" method="post" action="%s" data-refetch-ok>'
                 . '<input type="hidden" name="update_tag" value="%s"><button type="submit" aria-label="%3$s" title="%3$s">×</button></form>',
                 ManagerDashboard::SAVE_URL,
                 hsc($tag),

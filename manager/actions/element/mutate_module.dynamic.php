@@ -95,6 +95,8 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
 
     function SetUrl(url, width, height, alt) {
         document.mutate.icon.value = url;
+        // 未保存の検知と欄の change のリスナーに届ける
+        document.mutate.icon.dispatchEvent(new Event('change', {bubbles: true}));
     }
 </script>
 <form name="mutate" id="mutate" class="module" method="post" action="index.php?a=109" enctype="multipart/form-data">

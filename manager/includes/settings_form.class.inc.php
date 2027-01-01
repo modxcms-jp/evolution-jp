@@ -141,7 +141,7 @@ final class EvoSettingsForm
         }
         $snapshot = [];
         foreach (array_diff(array_unique($names), ['site_url', 'base_url']) as $name) {
-            $snapshot[$name] = self::fingerprint($rows[$name] ?? ['key' => $name], $stored);
+            $snapshot[$name] = hash('sha256', self::screenValue($rows[$name] ?? ['key' => $name], $stored));
         }
         return $snapshot;
     }
@@ -156,17 +156,11 @@ final class EvoSettingsForm
         $now = self::snapshot($stored, array_map('strval', array_keys($snapshot)));
         $changed = [];
         foreach ($snapshot as $name => $hash) {
-            if ($hash !== ($now[$name] ?? hash('sha256', (string)($stored[$name] ?? '')))) {
+            if ($hash !== $now[$name]) {
                 $changed[] = (string)$name;
             }
         }
         return $changed;
-    }
-
-    /** 項目の値のハッシュ。画面に出る値で比べる */
-    private static function fingerprint(array $row, array $stored): string
-    {
-        return hash('sha256', self::screenValue($row, $stored));
     }
 
     /**
@@ -185,7 +179,7 @@ final class EvoSettingsForm
                 $value = (string)$form->resolve($row['default']);
             } elseif ($missing && ($row['type'] ?? '') === 'lang_text') {
                 $value = (string)lang($row['langKey']);
-            } elseif ($missing && ($row['type'] ?? '') === 'select' && !array_key_exists($key, self::defaults())) {
+            } elseif ($missing && ($row['type'] ?? '') === 'select') {
                 // 選んだ値の無い select は、ブラウザが先頭の選択肢を送る
                 $options = $form->resolve($row['options'] ?? []);
                 $value = is_array($options) ? (string)key($options) : '';

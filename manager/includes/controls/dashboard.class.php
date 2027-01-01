@@ -138,7 +138,7 @@ final class ManagerDashboard
             );
         }
         return $items === '' ? '' : sprintf(
-            '<details class="dashboard-options"><summary class="button">%s%s</summary><form method="post" action="%s"><ul>%s</ul><button type="submit" class="button primary">%s</button></form></details>',
+            '<details class="dashboard-options"><summary class="button">%s%s</summary><form method="post" action="%s" data-refetch-ok><ul>%s</ul><button type="submit" class="button primary">%s</button></form></details>',
             '<span class="dashboard-icon dashboard-icon--gear" aria-hidden="true"></span>',
             hsc(lang('dashboard_options')),
             self::SAVE_URL,
@@ -151,7 +151,7 @@ final class ManagerDashboard
     private static function closeButton(string $name, string $title): string
     {
         return sprintf(
-            '<form class="dashboard-card__close" method="post" action="%s"><input type="hidden" name="cards[]" value="%s">'
+            '<form class="dashboard-card__close" method="post" action="%s" data-refetch-ok><input type="hidden" name="cards[]" value="%s">'
             . '<button type="submit" aria-label="%3$s" title="%3$s">×</button></form>',
             self::SAVE_URL,
             $name,
