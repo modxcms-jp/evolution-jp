@@ -207,7 +207,7 @@ final class ElementTypesTest extends TestCase
         }
     }
 
-    public function testTimestampsAreRecordedForTheFiveTypesOnly(): void
+    public function testTimestampsAreRecordedForEveryType(): void
     {
         $types = [];
         foreach (EvoElementTypes::all() as $type => $definition) {
@@ -216,17 +216,15 @@ final class ElementTypesTest extends TestCase
             }
         }
         sort($types);
-        $this->assertSame(['chunk', 'plugin', 'snippet', 'template', 'tmplvar'], $types);
-        $this->assertSame([], EvoElementTypes::stampFields('module', true));
+        $this->assertSame(['chunk', 'module', 'plugin', 'snippet', 'template', 'tmplvar'], $types);
         $this->assertSame([], EvoElementTypes::stampFields('unknown', true));
     }
 
     public function testHasTimestampsMatchesTheDefinition(): void
     {
-        foreach (['template', 'tmplvar', 'chunk', 'snippet', 'plugin'] as $type) {
+        foreach (['template', 'tmplvar', 'chunk', 'snippet', 'plugin', 'module'] as $type) {
             $this->assertTrue(EvoElementTypes::hasTimestamps($type), $type);
         }
-        $this->assertFalse(EvoElementTypes::hasTimestamps('module'));
         $this->assertFalse(EvoElementTypes::hasTimestamps('unknown'));
     }
 

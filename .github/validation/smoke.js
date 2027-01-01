@@ -3739,6 +3739,41 @@ function updateRecord(tags) {
             baseUrlState.inputs === 0 && baseUrlState.shown === new URL(config.base).pathname && baseUrlState.saved === 'smoke base url' && baseUrlState.stored === '/smoke-old' && baseUrlState.basicConfig === '0',
             JSON.stringify(baseUrlState));
 
+        // モジュールの作成日時・更新日時: 保存は更新日時だけを変え、複製は元の日時を写さず、編集画面に両方の行が出る
+        const dropModules = `DELETE FROM ${moduleTable} WHERE name LIKE '%smoke_module_ts%'`;
+        const moduleStamps = {};
+        try {
+            sql(`${dropModules}; INSERT INTO ${moduleTable} (name, description, modulecode, createdon, editedon) VALUES ('smoke_module_ts', '', '', 1600000000, 1600000001)`);
+            const moduleId = sql(`SELECT id FROM ${moduleTable} WHERE name='smoke_module_ts'`).trim();
+            const started = Math.floor(Date.now() / 1000) - 60;
+            const openModule = async () => {
+                await page.goto(config.manager + 'index.php?a=108&id=' + moduleId);
+                await waitForIdle(page);
+            };
+            await openModule();
+            moduleStamps.rows = await page.locator('[data-field="createdon"], [data-field="editedon"]').count();
+            page.once('dialog', dialog => dialog.accept());
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && /[?&]a=111(&|$)/.test(r.url()), { timeout: 15000 }),
+                page.evaluate(() => duplicaterecord()),
+            ]);
+            await waitForIdle(page);
+            const [copyCreated, copyEdited] = sql(`SELECT createdon, editedon FROM ${moduleTable} WHERE name LIKE '%smoke_module_ts%' AND id<>${moduleId}`).trim().split('\t').map(Number);
+            moduleStamps.copied = copyCreated > started && copyEdited === copyCreated;
+            await openModule();
+            await Promise.all([
+                page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('index.php'), { timeout: 15000 }),
+                page.click('li.primary a'),
+            ]);
+            await waitForIdle(page);
+            const [savedCreated, savedEdited] = sql(`SELECT createdon, editedon FROM ${moduleTable} WHERE id=${moduleId}`).trim().split('\t').map(Number);
+            moduleStamps.saved = savedCreated === 1600000000 && savedEdited > started;
+        } finally {
+            sql(dropModules);
+        }
+        check('モジュールの作成日時・更新日時: 編集画面に出し、複製では今の時刻、保存では更新日時だけを記録する',
+            moduleStamps.rows === 2 && moduleStamps.copied && moduleStamps.saved, JSON.stringify(moduleStamps));
+
         // ファイルピッカーの単独のページ（シェルの外）: フォルダーのツリーが共通の部品（EvoTree）で動く
         const pickerFolders = '/var/www/html/content/images/smoke-tree';
         try {
