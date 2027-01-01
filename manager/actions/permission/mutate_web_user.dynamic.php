@@ -47,8 +47,8 @@ if ($action === 88) {
     $rs = db()->select('*', evo()->getFullTableName('web_user_attributes'), "internalKey='" . (int) $user . "'");
     $limit = db()->count($rs);
     if (!$limit) {
-        echo "No user returned!<p>";
-        exit;
+        alert()->setError(7);
+        alert()->dumpError();
     }
     $userdata = db()->getRow($rs);
 
@@ -67,8 +67,8 @@ if ($action === 88) {
         exit;
     }
     if ($limit < 1) {
-        echo "No user returned while getting username!<p>";
-        exit;
+        alert()->setError(7);
+        alert()->dumpError();
     }
     $usernamedata = db()->getRow($rs);
     sessionv('*itemname', webuser('username'));

@@ -915,7 +915,7 @@ return [
     "error_no_privileges" => "You don't have enough privileges for this action!",
     "error_document_locked" => "The document is locked!",
     "error_too_many_results" => "Too many results returned from database!",
-    "error_no_results" => "Not enough/ no results returned from database!",
+    "error_no_results" => "No matching data was found in the database.",
     "error_logging" => "Logging error!",
     "error_optimize_table_not_set" => "Table to optimise not found in request!",
     "error_double_action" => "Double action (GET & POST) posted!",

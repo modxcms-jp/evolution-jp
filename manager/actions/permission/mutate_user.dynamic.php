@@ -28,7 +28,8 @@ global $user;
 if ($action === 12) {
     $user = getUser($userid);
     if (!$user) {
-        exit('No user returned while getting username!<p>');
+        alert()->setError(7);
+        alert()->dumpError();
     }
     sessionv('*itemname', $user['username']);
 } else {
