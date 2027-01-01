@@ -237,13 +237,43 @@ trait DocumentParserAuthUserTrait
     /**
      * 公開側で、管理画面にログイン中の利用者が文書グループの絞り込みを受けないか（#1338）。
      * 定義は ManagerAPI::bypassesDocumentGroups()。ログインしていない閲覧では ManagerAPI を読み込まない。
-     * 公開側の privateweb の判定に使い、use_udperms は見ない（管理画面側は ManagerAPI::documentAccessCondition()）
+     * 公開側の privateweb の判定に使い、use_udperms は見ない（管理画面側は ManagerAPI::documentAccessCondition()）。
+     * 外すのは開いたページだけで、一覧・埋め込みには使わない（webDocumentAccessCondition()）
      *
      * @return bool
      */
     public function managerBypassesDocumentGroups()
     {
         return (bool)$this->isLoggedIn('mgr') && manager()->bypassesDocumentGroups();
+    }
+
+    /**
+     * 公開側で見せてよい文書の条件（SQL の式。条件なしは空文字）。公開側の取得の関数はすべてこれを使う。
+     * Web 側で非公開でない文書と、所属するグループの文書に絞る。
+     * 管理画面にログイン中の管理者にも同じ条件を使い、今開いているページを 1 件で読むときだけ外す
+     * （一覧や埋め込みに非公開の文書を混ぜると、訪問者の見る画面と変わり、ページのキャッシュにも入る）
+     *
+     * @param string $alias site_content の別名。document_groups は dg で結合しておく。空なら結合なしで、所属は見ない
+     * @param int|string $docid 1 件だけを読むときの文書の ID
+     */
+    public function webDocumentAccessCondition(string $alias = 'sc', $docid = 0): string
+    {
+        if (
+            (int)$docid > 0
+            && (int)$docid === (int)$this->documentIdentifier
+            && $this->managerBypassesDocumentGroups()
+        ) {
+            return '';
+        }
+        if ($alias === '') {
+            return 'privateweb=0';
+        }
+        $condition = "{$alias}.privateweb=0";
+        $groups = $this->getUserDocGroups();
+        if (!$groups) {
+            return $condition;
+        }
+        return sprintf('(%s OR dg.document_group IN (%s))', $condition, implode(',', array_map('intval', $groups)));
     }
 
     # returns the virtual relative path to the cache folder

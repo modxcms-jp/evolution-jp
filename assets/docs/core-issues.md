@@ -104,13 +104,14 @@
 - **対応済みの範囲**: サイトの API の入口 `api.php` は、`messageQuit()` の HTML の代わりに JSON の 500 を返す（`DocumentParser::$errorResponder`。#671）。ファイルピッカーの `manager/media/browser/evo/api.php` も同じ仕組みで、`{"error": {"code": "internal_error", ...}}` の 500 を返す（#2652）
 - **関連 Issue**: #671・#2652
 
-## システム設定の保存が、送られたキーをすべて保存する
+## システム設定の保存が、送られたキーをすべて保存する [解決済] 2027-01-01（#2661）
 
 - **発見日**: 2026-11-05
 - **発見元**: システム設定の画面を定義から組む ExecPlan（`.agent/plans/archive/2026-11-08-settings-screen-definition.md`）の着手前の調査
 - **ファイル**: `manager/processors/save_settings.processor.php`（`save_settiongs()`・`nonSettingKeys()`）
 - **課題**: 保存は `$_POST + default.config.php` のキーを許可リスト無しで `system_settings` に `REPLACE INTO` する。設定ではない欄（言語から文面を読み込む select、初期文面の hidden、テンプレートの一括変更など）は、`nonSettingKeys()` の一覧に手で足して除いている。画面に設定でない欄を足すたびに一覧を直す必要があり、漏れると不要な行が `system_settings` に残る。プラグインの欄（`On…SettingsRender`）も同じ仕組みで保存されるため、単純に許可リストへ替えるとプラグインの設定が保存されなくなる
 - **改善案**: #1067 で設定の定義（`manager/includes/settings_form.definition.inc.php`）ができたら、保存するキーを「定義の設定キー + `default.config.php` のキー + プラグインが宣言したキー」に絞る。プラグインがキーを宣言する口（イベントの戻り値や定義への追加）を先に決める。#1067 では保存の処理を変えないと決めたので、別の課題として扱う
+- **対応**: 保存するキーを、定義・`default.config.php` のキーと、画面を表示したときにプラグインのイベントの HTML から覚えた欄だけに絞り、`nonSettingKeys()` を消した（`global-settings.md` の「5. 保存されるキー」）
 - **関連 Issue**: #1067（設定の定義。非対象として切り出した）
 
 ## 表とページ送りの組み方が DataTable の外に残る（解決済み）
@@ -138,7 +139,7 @@
 - **対応**: 4 つの設定を設定の定義（`settingsTabUser` の scope `['user']` の行）に移し、`allowed_days` の複数のチェックボックスは `EvoSettingsForm` の型 `checkboxes` にした。`EvoSettingsForm::USER_TAB_KEYS` と手書きの `tab_settings.php` は消した。設定ではない行（ログイン回数・ブロックなど）は「ログイン設定」タブの末尾の別の表に、行の部品で出す（#1631 の段階 3B）。
 - **関連 Issue**: なし（新規候補。#1304 では定数とコメントで 1 か所にして、定義への移動は採らなかった）
 
-## 公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う
+## 公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う [解決済] 2027-01-01（#2664）
 
 - **発見日**: 2026-11-10
 - **発見元**: 文書グループの絞り込みを受けない管理者の条件をそろえる ExecPlan（`.agent/plans/archive/2026-11-10-docgroup-admin-bypass.md`、#1338）
@@ -146,6 +147,7 @@
 - **課題**: 公開側（`privateweb`。Web 側で非公開）の絞り込みを、管理画面にログインした管理者に外すかどうかが関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・キャッシュの読み込みの確認は外し（`getAllChildren()` は所属に関係なく外す）、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない。同じ文書が、ページとしては見えるのにメニューや一覧には出ない、といった食い違いになる。外す関数の結果は、「ログイン時のキャッシュ」（`disable_cache_at_login`）を無効にしたサイトでは、キャッシュする部品の出力ごとページキャッシュに入り、ログインしていない訪問者にも出うる
 - **改善案**: 公開側の取得の条件を、管理画面側と同じく 1 か所（`privateweb` と Web 側の所属と管理者の判定から式を返すメソッド）にまとめ、各関数はそれを使う。外す向きにそろえるなら、外した結果がページキャッシュに入らないようにする（外したリクエストではページキャッシュを書かない、など）。外さない向きにそろえるなら、管理者がログインしたまま非公開のページを確かめる手段（プレビューなど）を別に用意する
 - **関連 Issue**: なし（新規候補。#1338 で、管理者の判定を「ロールの ID が 1」から `ManagerAPI::bypassesDocumentGroups()`（管理者）に置き換えた。公開側の扱いをそろえる向きはここで決める）
+- **対応**: 外さない向きにそろえ、外すのは開いたページだけにした。条件は `DocumentParser::webDocumentAccessCondition()` の 1 か所（`permissions.md` の「公開側（Web 側）の絞り込み」）
 
 ## ロールの権限の一覧が、何か所にも書き写されている [解決済] 2027-01-01（#2656）
 
