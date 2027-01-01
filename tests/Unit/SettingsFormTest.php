@@ -12,6 +12,9 @@ use PHPUnit\Framework\TestCase;
  */
 final class SettingsFormTest extends TestCase
 {
+    private $savedModx;
+    private $savedLang;
+
     public static function setUpBeforeClass(): void
     {
         require_once __DIR__ . '/../../manager/includes/field_row.class.inc.php';
@@ -22,6 +25,8 @@ final class SettingsFormTest extends TestCase
 
     protected function setUp(): void
     {
+        $this->savedModx = $GLOBALS['modx'] ?? null;
+        $this->savedLang = $GLOBALS['_lang'] ?? null;
         $GLOBALS['_lang'] = ['yes' => 'はい', 'no' => 'いいえ'];
         // 行の tpl を読むときの設定の参照（custom_tpl_dir）と、イベントの呼び出しだけを受ける
         $GLOBALS['modx'] = new class {
@@ -39,7 +44,8 @@ final class SettingsFormTest extends TestCase
 
     protected function tearDown(): void
     {
-        unset($GLOBALS['_lang'], $GLOBALS['modx']);
+        $GLOBALS['modx'] = $this->savedModx;
+        $GLOBALS['_lang'] = $this->savedLang;
     }
 
     private function tabs(): array

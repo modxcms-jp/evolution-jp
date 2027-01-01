@@ -32,7 +32,7 @@ return [
     "settings_search_placeholder" => '設定を検索',
     "settings_search_count" => '%s 件',
     "settings_search_empty" => '一致する設定はありません',
-    "settings_categories" => 'カテゴリ',
+    "settings_categories" => 'カテゴリー',
     "settings_search_hint" => '「{option}」を選ぶと「{names}」が表示されます',
     "settings_search_hint_noname" => '「{option}」を選ぶと、検索した項目が表示されます',
     "settings_search_hint_separator" => '」「',

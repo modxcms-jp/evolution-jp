@@ -1090,7 +1090,7 @@ return [
     "bkmgr_backup_failed" => 'The download file could not be created. Please check that the cache directory (temp/cache/) is writable and that the database is reachable.',
     "bkmgr_backup_unexpected" => 'The download file could not be created. Please reload the page and try again.',
     "bkmgr_snapshot_failed" => 'The snapshot could not be created. Please check that the snapshot directory is writable and that the database is reachable.',
-    "bkmgr_snapshot_path_unusable" => 'The snapshot directory [+snapshot_path+] cannot be used because it is outside the site folder or holds files other than snapshots. Snapshots are neither created nor restored. Please fix the snapshot directory on the "Files" tab of the System Settings.',
+    "bkmgr_snapshot_path_unusable" => 'The snapshot directory [+snapshot_path+] cannot be used because it is outside the site folder or holds files other than snapshots. Snapshots are neither created nor restored. Please fix the snapshot directory under "Files" in the System Settings.',
     "bkmgr_restore_no_file" => 'Please select an SQL file to restore (an empty file cannot be restored).',
     "bkmgr_restore_too_large" => 'The file could not be uploaded because it is too large. The server limits are upload_max_filesize [+upload_max_filesize+] and post_max_size [+post_max_size+].',
     "bkmgr_restore_upload_failed" => 'The file could not be uploaded. Please try again.',

@@ -167,6 +167,7 @@
 body.is-phone #mainPane {
     --phone-divider: 1px solid var(--color-border-light, #ddd);
     --page-padding-x: 12px;
+    --phone-title-height: 48px;
     --shell-page-bg-color: var(--color-surface, #fff);
     --shell-page-bg-image: none;
     --tab-row-gap: 0;
@@ -259,7 +260,12 @@ body.is-phone #mainPane .settings-screen.is-stuck .settings-toolbar {
     padding-inline-end: 0;
 }
 
-body.is-phone #mainPane :is(.field-row--stacked, .settings-category__title, .settings-section) {
+/* 小見出しや画面の先頭へ移ったときは、上に残る見出しの帯のすぐ下に合わせる */
+body.is-phone #mainPane :is(.settings-screen, .settings-group) {
+    scroll-margin-top: calc(var(--phone-title-height) + var(--space-3, 12px));
+}
+
+body.is-phone #mainPane .settings-screen :is(.field-row--stacked, .settings-category__title, .settings-section) {
     padding-inline: 0;
 }
 
@@ -277,7 +283,7 @@ body.is-phone #mainPane h1.is-page-title {
     display: flex;
     align-items: center;
     box-sizing: border-box;
-    min-height: 48px;
+    min-height: var(--phone-title-height);
     margin: calc(-1 * var(--shell-main-padding, var(--space-2, 8px))) calc(-1 * var(--page-padding-x)) 8px;
     padding: 4px var(--page-padding-x);
     padding-inline-end: calc(var(--shell-actions-width, 0px) + 2 * var(--page-padding-x));

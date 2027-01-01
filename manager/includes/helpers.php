@@ -1667,6 +1667,7 @@ function manager_theme_stylesheets()
     $paths = [
         'media/style/common/forms.css',
         'media/style/common/theme-base.css',
+        'media/style/common/settings-screen.css',
         'media/style/common/sections.css',
         'media/style/common/tabs.css',
         'media/style/common/tables.css',

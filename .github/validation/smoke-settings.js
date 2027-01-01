@@ -2,7 +2,7 @@
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-settings.js
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
 // 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる。
-// あわせて、大分類の切り替えと検索を確かめる
+// あわせて、大分類の切り替えと検索（PC とスマートフォンの幅、remember_last_tab が 0 のとき）を確かめる
 const { config, sql, appExec, login, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
@@ -26,7 +26,7 @@ async function checkScreen(page, check) {
     const mail = await visibleCategories();
     const current = await page.locator('.settings-nav button[aria-current]').getAttribute('data-settings-category');
     await page.evaluate(() => { document.forms.settings.querySelector('[name="site_name"]').value = 'smoke typed'; });
-    check('システム設定: 大分類を押すと、そのカテゴリだけを表示する。各項目の行は 1 つずつ',
+    check('システム設定: 大分類を押すと、そのカテゴリーだけを表示する。各項目の行は 1 つずつ',
         first.join() === 'settingsTabSite' && mail.join() === 'settingsTabMail' && current === 'settingsTabMail'
         && fields.length > 80 && new Set(fields).size === fields.length, JSON.stringify({ first, mail, current, fields: fields.length }));
 
@@ -63,7 +63,7 @@ async function checkScreen(page, check) {
     await search.fill('site_name');
     await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
     const clicked = [await search.inputValue(), await navState()];
-    check('システム設定: 設定キーで全カテゴリから探し、条件で隠れた項目は表示させる元の項目を出す。Esc で検索を消す',
+    check('システム設定: 設定キーで全カテゴリーから探し、条件で隠れた項目は表示させる元の項目を出す。Esc で検索を消す',
         byKey.includes('site_name') && /\d/.test(status) && hidden.join() === 'email_method' && revealed.join() === 'email_method,smtp_host'
         && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
         JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
@@ -103,7 +103,75 @@ async function checkScreen(page, check) {
     await page.waitForSelector('#settingsScreen[data-ready]');
     await waitForIdle(page);
     const remembered = await visibleCategories();
-    check('システム設定: 画面を移って戻っても、最後に見ていたカテゴリを表示する', remembered.join() === 'settingsTabMail', remembered.join());
+    check('システム設定: 画面を移って戻っても、最後に見ていたカテゴリーを表示する', remembered.join() === 'settingsTabMail', remembered.join());
+}
+
+// 移った先の上端が、上に残る帯（PC は検索欄、スマートフォンは見出し）のすぐ下にあるか。戻り値は帯の下端からの距離
+const gapBelow = (page, target, band) => page.evaluate(([target, band]) => Math.round(
+    document.querySelector(target).getBoundingClientRect().top - document.querySelector(band).getBoundingClientRect().bottom), [target, band]);
+const isJustBelow = gap => gap >= 0 && gap <= 16;
+
+// 小見出しを押した移動と、スマートフォンの幅の select
+async function checkJump(page, check) {
+    await page.goto(config.manager + 'index.php?a=17');
+    await waitForIdle(page);
+    await page.click('.settings-nav button[data-settings-category="settingsTabSite"]');
+    const section = '.settings-nav button[data-settings-section="settingsTabSite-2"]';
+    await page.click(section);
+    const marked = await page.locator(section).getAttribute('aria-current');
+    await page.waitForSelector('.settings-screen.is-stuck');
+    const gap = await gapBelow(page, '#settingsTabSite-2', '.settings-toolbar');
+    check('システム設定: 小見出しを押すと、検索欄のすぐ下へ移り、その小見出しを選んだ表示にする',
+        marked === 'true' && isJustBelow(gap), JSON.stringify({ marked, gap }));
+
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 402, height: 780 });
+    await page.goto(config.manager + 'index.php?a=17');
+    await waitForIdle(page);
+    await page.evaluate(() => { window.documentDirty = false; });
+    const band = '#mainPane h1.is-page-title';
+    await page.selectOption('.settings-category-select', 'settingsTabSite-2');
+    await page.waitForSelector('.settings-screen.is-stuck');
+    const sectionGap = await gapBelow(page, '#settingsTabSite-2', band);
+    await page.selectOption('.settings-category-select', 'settingsTabManager');
+    const categoryGap = await gapBelow(page, '#settingsScreen', band);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.settings-category')]
+        .filter(category => category.getClientRects().length > 0).map(category => category.id).join());
+    const dirty = await page.evaluate(() => window.documentDirty);
+    check('システム設定: スマートフォンの幅では、select で大分類と小見出しへ移り、見出しの帯のすぐ下に合わせる',
+        isJustBelow(sectionGap) && isJustBelow(categoryGap) && shown === 'settingsTabManager' && dirty === false,
+        JSON.stringify({ sectionGap, categoryGap, shown, dirty }));
+    await page.setViewportSize(viewport);
+}
+
+// remember_last_tab が 0 のときは、見ていた大分類を覚えない
+async function checkForget(page, check) {
+    const where = "WHERE setting_name='remember_last_tab'";
+    const before = sql(`SELECT setting_value FROM ${t('system_settings')} ${where}`);
+    const set = value => sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('remember_last_tab', '${value}')`);
+    const cookie = async () => (await page.context().cookies()).some(item => item.name.includes('evo_settings_category'));
+    const visit = async () => {
+        await page.goto(config.manager + 'index.php?a=17');
+        await waitForIdle(page);
+    };
+    try {
+        set('0');
+        await refreshCache(page);
+        await visit();
+        await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
+        const kept = await cookie();
+        await visit();
+        const current = await page.locator('.settings-nav button[aria-current]').getAttribute('data-settings-category');
+        check('システム設定: remember_last_tab が 0 なら、見ていた大分類を覚えず、先頭を開く',
+            !kept && current === 'settingsTabSite', JSON.stringify({ kept, current }));
+    } finally {
+        if (before === '') {
+            sql(`DELETE FROM ${t('system_settings')} ${where}`);
+        } else {
+            set(before);
+        }
+        await refreshCache(page);
+    }
 }
 
 async function checkSettings(browser, check) {
@@ -128,6 +196,8 @@ async function checkSettings(browser, check) {
         const before = logLines().length;
 
         await checkScreen(page, check);
+        await checkJump(page, check);
+        await checkForget(page, check);
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         const extras = await page.evaluate(() => {
