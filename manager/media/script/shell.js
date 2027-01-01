@@ -684,6 +684,8 @@
         if (opening) {
             document.getElementById('evoShellModal').style.translate = '';
             modalOpener = document.activeElement;
+            // 打ちかけの欄の change を出し、未保存の印を立ててから inert にする
+            commitFocusedField(document.getElementById('mainPane'));
             setBehindInert(true);
         }
         overlay.classList.remove('hidden');
