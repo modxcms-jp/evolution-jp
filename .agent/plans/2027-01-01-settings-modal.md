@@ -24,6 +24,7 @@
 - M1 のレビューで、M3 で手を入れる点が分かった。(1) 表示中のカテゴリを覚える場所が Cookie だけで、`remember_last_tab` が 0 だと保存後に先頭へ戻る。(2) `navigation.js` の `scrollToTop()` は、検索欄が上に貼り付いたとき（`is-stuck`）だけ動くので、右の中身だけをスクロールする形では効かない。(3) 狭い幅の規則（`is-narrow`・`is-actions-below`・`body.is-phone #mainPane`）は、`#mainPane` の外のモーダルに当たらない。(4) 検索欄の地と高さ（`60vh`・`100vh`）は、ページの背景と画面の高さが基準。(5) 検索欄で未保存の印から除いているのは `change` だけで、`input` は除いていない。
 - Chromium は、ブラウザの「戻る」で欄の値を `load` より後（`pageshow` の時点）に戻す。欄の値を見て表示を決める処理は `pageshow` で行う。
 - `content/` の無いサイトでは、`rb_base_dir` の既定値だけが `assets/` になり、両方をリセットすると画像の URL が合わなくなった。
+- ブラウザの「戻る」で欄の値が戻っても、条件の行（`data-show-if`）は追随しない（以前から）。M3 で `a=17` の開き方が変わるので、そのときに確かめる。
 
 ## Decision Log
 
@@ -178,7 +179,7 @@ DB のスキーマも既存の設定値も変えないので、マイグレー�
 - Issue: #2680
 - マイルストーン: 1.4
 - ブランチ: `feat/2680-settings-modal`（M1 で使う。Issue に紐づくので、M1 の PR をマージして Issue が閉じたら開き直す）。M2 と M3 は、前の PR のマージ後に main から `feat/2680-settings-reset`・`feat/2680-settings-modal-view` を作る
-- PR: M1 は #2697。1 段階を 1 PR。M1 と M2 は `Refs #2680`、M3 で `Closes #2680`
+- PR: M1 は #2697、M2 は #2718（どちらもマージ済み）。1 段階を 1 PR。M1 と M2 は `Refs #2680`、M3 で `Closes #2680`
 - M1 と M3 は使い勝手が変わるので、マージの前に本人がお試し環境で触る
 
 想定するコミット:
