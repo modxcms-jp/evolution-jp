@@ -42,7 +42,8 @@ function updateContentType() {
         o = new Option(ol[i], ol[i]);
         lst.options[lst.options.length] = o;
     }
-    documentDirty = true;
+    // 未保存の印と「既定値に戻す」のボタンは change を見る
+    ct.dispatchEvent(new Event('change', {bubbles: true}));
 }
 
 /**
@@ -68,7 +69,10 @@ function confirmLangChange(el, lkey, elupd) {
             })
             .then(function (resp) {
                 if (resp !== null) {
-                    document.getElementById(elupd).value = resp;
+                    const field = document.getElementById(elupd);
+                    field.value = resp;
+                    field.dispatchEvent(new Event('input', {bubbles: true}));
+                    field.dispatchEvent(new Event('change', {bubbles: true}));
                 }
             })
             .catch(function () {});

@@ -5,7 +5,6 @@
  * 形は assets/docs/global-settings.md の「設定画面への表示」を参照。
  * 文言は読んだときの言語の lang() で引く（言語ファイルの文言は信頼する HTML として出る）。
  */
-require_once __DIR__ . '/snapshot_store.class.inc.php';
 require_once __DIR__ . '/error_reporting.class.inc.php';
 
 return [
@@ -1006,10 +1005,6 @@ return [
                         'type' => 'path',
                         'label' => lang('rb_base_dir_title'),
                         'desc' => lang('rb_base_dir_message'),
-                        'defaultPath' => static function () {
-                            return EvoSettingsForm::BASE_PATH_TOKEN
-                                . (is_dir(MODX_BASE_PATH . 'content') ? 'content/' : 'assets/');
-                        },
                         'absHint' => true,
                         'showIf' => ['use_browser', '1'],
                     ],
@@ -1165,7 +1160,6 @@ return [
                         'type' => 'path',
                         'label' => lang('filemanager_path_title'),
                         'desc' => lang('filemanager_path_message'),
-                        'defaultPath' => EvoSettingsForm::BASE_PATH_TOKEN,
                         'absHint' => true,
                     ],
                 ],
@@ -1178,14 +1172,12 @@ return [
                         'type' => 'path',
                         'label' => lang('export_dir_title'),
                         'desc' => lang('export_dir_message'),
-                        'defaultPath' => EvoSettingsForm::BASE_PATH_TOKEN . 'temp/export/',
                     ],
                     [
                         'key' => 'snapshot_path',
                         'type' => 'path',
                         'label' => lang('snapshot_path_title'),
                         'desc' => lang('snapshot_path_message'),
-                        'defaultPath' => EvoSettingsForm::BASE_PATH_TOKEN . EvoSnapshotStore::DEFAULT_DIR,
                     ],
                 ],
             ],

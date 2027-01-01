@@ -73,7 +73,7 @@ final class SettingsFormTest extends TestCase
                         $row('k_checkboxes', 'checkboxes'),
                         $row('k_password', 'password'),
                         $row('k_types', 'content_types'),
-                        $row('k_path', 'path', ['defaultPath' => 'dir/']),
+                        $row('k_path', 'path'),
                     ]],
                 ],
             ],
@@ -140,5 +140,121 @@ final class SettingsFormTest extends TestCase
     public static function tableScopeProvider(): array
     {
         return ['user' => ['user'], 'profile' => ['profile'], 'web' => ['web']];
+    }
+
+    /** @return array<string, ?string> [設定の名前 => data-default（無ければ null）] */
+    private function defaults(array $rows, array $values = [], string $scope = 'system'): array
+    {
+        $tabs = [['id' => 'tab', 'title' => 'T', 'sections' => [['rows' => $rows]]]];
+        $html = (new EvoSettingsForm($tabs, $values, [], $scope))->render();
+        preg_match_all('/data-field="(\w+)"(?: data-show-if="[^"]*")?(?: style="[^"]*")?(?: data-default="([^"]*)")?>/', $html, $m, PREG_SET_ORDER);
+        $defaults = [];
+        foreach ($m as $found) {
+            $defaults[$found[1]] = isset($found[2]) ? htmlspecialchars_decode($found[2], ENT_QUOTES) : null;
+        }
+        $this->assertSame(count(array_filter($defaults, 'is_string')), substr_count($html, 'class="icon-button setting-reset"'));
+        return $defaults;
+    }
+
+    public function testResetValueComesFromConfigThenRowThenLanguage(): void
+    {
+        $GLOBALS['_lang']['smoke_text'] = '言語の文面';
+
+        $this->assertSame(
+            [
+                'site_start' => '1',
+                'smtp_port' => '25',
+                'smoke_lang' => '言語の文面',
+                'smoke_none' => null,
+            ],
+            $this->defaults([
+                // default.config.php にある名前は、行の default より先に使う
+                ['key' => 'site_start', 'type' => 'text', 'default' => '9'],
+                ['key' => 'smtp_port', 'type' => 'text', 'default' => '25'],
+                ['key' => 'smoke_lang', 'type' => 'text', 'langKey' => 'smoke_text'],
+                ['key' => 'smoke_none', 'type' => 'text'],
+            ])
+        );
+    }
+
+    public function testNoResetForPasswordStaticAndDisabledRows(): void
+    {
+        $this->assertSame(
+            ['smtppw' => null, 'base_url' => null, 'use_captcha' => null],
+            $this->defaults([
+                ['key' => 'smtppw', 'type' => 'password', 'default' => 'secret'],
+                ['key' => 'base_url', 'type' => 'static', 'value' => '/'],
+                ['key' => 'use_captcha', 'type' => 'yesno', 'disabled' => true],
+            ])
+        );
+    }
+
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testPathDefaultsComeFromDefaultConfig(): void
+    {
+        define('MODX_BASE_PATH', '/smoke/base/');
+        $expected = [
+            'filemanager_path' => '[(base_path)]',
+            'rb_base_dir' => '[(base_path)]content/',
+            'export_dir' => '[(base_path)]temp/export/',
+            'snapshot_path' => '[(base_path)]temp/backup/',
+        ];
+        $rows = [];
+        foreach (array_keys($expected) as $key) {
+            // 行に書いた値は使わない
+            $rows[] = ['key' => $key, 'type' => 'path', 'default' => 'row-default/'];
+        }
+
+        $this->assertSame($expected, $this->defaults($rows));
+
+        $tabs = [['id' => 'tab', 'title' => 'T', 'sections' => [['rows' => $rows]]]];
+        $html = (new EvoSettingsForm($tabs, [], []))->render();
+        foreach ($expected as $value) {
+            // 欄に添える「既定値」の表示も同じ値
+            $this->assertStringContainsString('default ' . $value . '<br/>', $html);
+        }
+    }
+
+    /**
+     * 定義を読むので、定数を足しても他のテストに残らないように、別のプロセスで流す
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testUploadMaxsizeResetValueIsInMegabytes(): void
+    {
+        define('MODX_BASE_PATH', dirname(__DIR__, 2) . '/');
+        define('MODX_BASE_URL', '/');
+        define('MODX_SITE_URL', 'http://example.com/');
+        $rows = [];
+        foreach (EvoSettingsForm::definition() as $tab) {
+            foreach ($tab['sections'] as $section) {
+                foreach ($section['rows'] as $row) {
+                    if ($row['key'] === 'upload_maxsize') {
+                        // 定義の変換で、保存の形（バイト）の既定値を欄の形（MB）にする
+                        $rows['defined'] = ['desc' => '', 'label' => 'upload_maxsize'] + $row;
+                    }
+                }
+            }
+        }
+        $toInput = $rows['defined']['toInput'];
+
+        $this->assertSame('32', $toInput('33554432'));
+        $this->assertSame('', $this->defaults(array_values($rows))['upload_maxsize']);
+        $this->assertSame(
+            ['smoke_size' => '2.5'],
+            $this->defaults([['key' => 'smoke_size', 'type' => 'text', 'default' => '2621440', 'toInput' => $toInput]])
+        );
+    }
+
+    public function testOtherScopesHaveNoResetValue(): void
+    {
+        $this->assertSame(
+            ['manager_theme' => null],
+            $this->defaults([['key' => 'manager_theme', 'type' => 'text', 'scope' => ['user']]], [], 'user')
+        );
     }
 }
