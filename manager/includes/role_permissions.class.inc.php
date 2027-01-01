@@ -7,6 +7,9 @@
  */
 final class EvoRolePermissions
 {
+    /** 文字の欄の文字数の上限（user_roles の列の長さ） */
+    public const TEXT_LENGTHS = ['name' => 50, 'description' => 255];
+
     /** 編集画面に並べる群。1 段ずつの配列で、値は GROUPS のキー */
     public const LAYOUT = [
         ['general', 'content'],

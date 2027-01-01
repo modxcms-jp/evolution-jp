@@ -13,33 +13,20 @@ $name = trim(post_strvar('name'));
 $mode = EvoFormFlow::postedMode('role');
 $description = trim(post_strvar('description'));
 
-if ($name === '') {
-    echo 'Please enter a name for this role!';
-    exit;
-}
-$name = db()->escape($name);
-
 // setup fields（権限は画面から 1 か 0 で送られる。1 以外は 0 として扱う）
 $fields = [
-    'name' => $name,
+    'name' => db()->escape($name),
     'description' => db()->escape($description),
 ];
 foreach (EvoRolePermissions::names() as $key) {
     $fields[$key] = post_intvar($key) === 1 ? 1 : 0;
 }
 
-$search_name = null;
-if ($mode === 'new') {
-    $search_name = $name;
-} elseif ($mode === 'edit') {
+$id = 0;
+$currentName = null;
+if ($mode === 'edit') {
     $id = post_intvar('id');
-    if (!$id) {
-        alert()->setError(2);
-        alert()->dumpError();
-        exit;
-    }
-    $rs = db()->select('*', '[+prefix+]user_roles', "id='{$id}'");
-    $row = db()->getRow($rs);
+    $row = $id ? db()->table('user_roles')->where('id', $id)->first() : null;
     if (!$row) {
         alert()->setError(2);
         alert()->dumpError();
@@ -49,18 +36,29 @@ if ($mode === 'new') {
         alert()->setError(3);
         alert()->dumpError();
     }
-    if ($row['name'] !== $name) {
-        $search_name = $row['name'];
-    }
-} else {
-    $search_name = null;
+    $currentName = $row['name'];
+} elseif ($mode !== 'new') {
+    alert()->setError(2);
+    alert()->dumpError();
+    exit;
 }
 
-if ($search_name && $mode === 'new') {
-    $rs = db()->select('id', '[+prefix+]user_roles', "name='{$search_name}'");
-    if (0 < db()->count($rs)) {
-        echo "An error occured while attempting to save the new role.";
-        exit;
+// 入力を残して編集画面に戻し、理由を知らせる
+$refuse = static function (string $message) use ($mode, $id): void {
+    manager()->saveFormValues(EvoFormFlow::screen('role', $mode));
+    evo()->webAlertAndQuit($message, EvoFormFlow::formUrl('role', $mode, $id, EvoFormFlow::postedAfterSave()));
+};
+
+if ($name === '') {
+    $refuse(lang('role_name_required'));
+}
+if ($name !== $currentName && db()->table('user_roles')->where('name', $name)->where('id', '<>', $id)->exists()) {
+    $refuse(sprintf(lang('duplicate_name_found_general'), lang('role'), $name));
+}
+
+foreach (['name' => [$name, 'role_name'], 'description' => [$description, 'resource_description']] as $field => [$value, $label]) {
+    if (mb_strlen($value, 'UTF-8') > EvoRolePermissions::TEXT_LENGTHS[$field]) {
+        $refuse(sprintf(lang('field_too_long'), lang($label), EvoRolePermissions::TEXT_LENGTHS[$field]));
     }
 }
 
@@ -71,25 +69,20 @@ $fields = $normalized['permissions'];
 
 // 管理者が 1 人もいなくなる変更は断る
 if ($mode === 'edit' && !ManagerAPI::isAdminRole($fields) && manager()->isLastAdminRole($id)) {
-    evo()->webAlertAndQuit(lang('role_last_admin'), EvoFormFlow::formUrl('role', 'edit', $id, EvoFormFlow::postedAfterSave()));
+    $refuse(lang('role_last_admin'));
 }
 
-switch ($mode) {
-    case 'new':
-        $id = db()->insert($fields, '[+prefix+]user_roles');
-        break;
-    case 'edit':
-        // 変更はログイン中のユーザーにも次のリクエストで反映される（accesscontrol.inc.php）
-        $rs = db()->update($fields, '[+prefix+]user_roles', "id='{$id}'");
-        if (!$rs) {
-            echo "An error occured while attempting to update the role. <br />" . db()->getLastError();
-            exit;
-        }
-        break;
-    default :
-        echo "Erm... You supposed to be here now?";
-        exit;
+if ($mode === 'new') {
+    $id = db()->insert($fields, '[+prefix+]user_roles');
+    $saved = (bool)$id;
+} else {
+    // 変更はログイン中のユーザーにも次のリクエストで反映される（accesscontrol.inc.php）
+    $saved = (bool)db()->update($fields, '[+prefix+]user_roles', "id='{$id}'");
 }
+if (!$saved) {
+    $refuse(lang('role_save_failed'));
+}
+
 $notices = [];
 if ($limited['removed']) {
     $notices[] = sprintf(lang('notice_role_permissions_not_held'), hsc(implode(', ', $limited['removed'])));
