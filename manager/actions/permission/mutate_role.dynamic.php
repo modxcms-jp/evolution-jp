@@ -60,6 +60,14 @@ function role($key, $default = null)
 
 // 管理者でない人は、自分のロールと、渡せないロールを保存・削除できない
 $editable = $action !== 35 || manager()->canEditRole($roledata);
+
+// 保存の処理がエラーで戻したときは、送られた入力を重ねる。別のロール向けの入力は混ぜない
+$posted = manager()->loadFormValues();
+if ($posted && to_intvar($posted['id'] ?? 0) === $role) {
+    $names = array_merge(['name', 'description'], EvoRolePermissions::names());
+    $roledata = array_merge($roledata, array_filter(array_intersect_key($posted, array_flip($names)), 'is_string'));
+    manager()->markFormRestored();
+}
 ?>
 <script type="text/javascript">
     Evo.ready(function() {
@@ -197,12 +205,12 @@ $editable = $action !== 35 || manager()->canEditRole($roledata);
                 <table class="stack-when-narrow">
                     <tr>
                         <td><?= lang('role_name') ?>:</td>
-                        <td><input name="name" type="text" maxlength="50" value="<?= hsc(role('name')) ?>">
+                        <td><input name="name" type="text" maxlength="<?= EvoRolePermissions::TEXT_LENGTHS['name'] ?>" value="<?= hsc(role('name')) ?>">
                         </td>
                     </tr>
                     <tr>
                         <td><?= lang('resource_description') ?>:</td>
-                        <td><textarea name="description"><?= hsc(role('description')) ?></textarea></td>
+                        <td><textarea name="description" maxlength="<?= EvoRolePermissions::TEXT_LENGTHS['description'] ?>"><?= hsc(role('description')) ?></textarea></td>
                     </tr>
                 </table>
             </fieldset>

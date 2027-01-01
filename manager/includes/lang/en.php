@@ -568,6 +568,7 @@ return [
     "resources_list_col_menuindex" => 'Order',
     "resources_in_container_no" => 'This Container does not have child-Resources.',
     "role" => 'Role',
+    "role_name_required" => 'Enter a role name.',
     "roles" => 'Roles',
     "run_module" => 'Run Module',
     "saturday" => 'Saturday',

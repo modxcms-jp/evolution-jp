@@ -570,6 +570,7 @@ return [
     "resources_list_col_menuindex" => '順',
     "resources_in_container_no" => 'サブリソースはありません。',
     "role" => 'ロール',
+    "role_name_required" => 'ロール名を入力してください。',
     "roles" => 'ロール管理',
     "run_module" => 'モジュールの実行',
     "saturday" => '土',

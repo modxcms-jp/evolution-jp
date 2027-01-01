@@ -1,6 +1,7 @@
-// 管理ユーザー・ウェブユーザー・グループの保存で、受け取れない入力を断るときのスモーク。smoke.js から呼ばれる。これだけを流すとき:
+// 管理ユーザー・ウェブユーザー・グループ・ロールの保存で、受け取れない入力を断るときのスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-users.js
-// 長すぎる値では何も保存せず入力を残すこと（#2681）、すでにあるグループの名前ではエラーの画面にせず元の画面で知らせること（#2682）を確かめる
+// 長すぎる値では何も保存せず入力を残すこと（#2681）、すでにあるグループの名前ではエラーの画面にせず元の画面で知らせること（#2682）、
+// ロールの保存を断るときに入力を残して知らせること（#2701）を確かめる
 const { config, sql, login, waitForIdle } = require('./lib');
 
 const table = name => config.tablePrefix + name;
@@ -25,6 +26,7 @@ function cleanUp() {
     for (const name of ['membergroup_names', 'webgroup_names', 'documentgroup_names']) {
         sql(`DELETE FROM ${table(name)} WHERE name IN ('${quoted}', '${OTHER}')`);
     }
+    sql(`DELETE FROM ${table('user_roles')} WHERE name IN ('${quoted}', '${OTHER}')`);
 }
 
 async function checkUsers(browser, check) {
@@ -117,6 +119,46 @@ async function checkUsers(browser, check) {
             }
             check(`${label}: すでにある名前と空の名前は、作る・名前を変えるときに断り、元の画面で知らせる`, problems.length === 0, JSON.stringify(problems));
         }
+
+        // ロール。断られたあとの画面に、説明と、変えた権限のチェック（logs）が残る
+        const roles = table('user_roles');
+        const roleCount = () => sql(`SELECT COUNT(*) FROM ${roles}`);
+        sql(`INSERT INTO ${roles} (name) VALUES ('${quoted}'), ('${OTHER}')`);
+        const other = sql(`SELECT id FROM ${roles} WHERE name='${OTHER}'`).trim();
+        const before = roleCount();
+        const roleProblems = [];
+        const long = 'あ'.repeat(256);
+        for (const [query, name, description, expected] of [
+            ['a=38', GROUP, '説明', `「${GROUP}」`], ['a=38', ' ', '説明', 'ロール名を入力'], ['a=38', 'smoke long', long, '255'],
+            [`a=35&id=${other}`, GROUP, '説明', `「${GROUP}」`], [`a=35&id=${other}`, '', '説明', 'ロール名を入力'],
+        ]) {
+            await open(query);
+            const state = () => page.evaluate(() => {
+                const form = document.querySelector('#mainPane form.role-form');
+                return form && JSON.stringify([form.elements.name.value, form.elements.description.value, form.elements.logs.value]);
+            });
+            await page.evaluate(([name, description]) => {
+                const form = document.querySelector('#mainPane form.role-form');
+                form.elements.description.removeAttribute('maxlength');
+                form.elements.name.value = name;
+                form.elements.description.value = description;
+                form.querySelector('[data-permission="logs"]').click();
+            }, [name, description]);
+            const sent = await state();
+            const message = await submit(() => page.evaluate(() => document.querySelector('#mainPane form.role-form').requestSubmit()));
+            const kept = await state();
+            if (!message.includes(expected) || kept !== sent) {
+                roleProblems.push({ query, name, message: message.slice(0, 80), kept: (kept || '').slice(0, 80) });
+            }
+        }
+        // 同じ名前のロールがすでにあっても、名前を変えない保存は通る
+        sql(`UPDATE ${roles} SET name='${quoted}' WHERE id=${other}`);
+        await open(`a=35&id=${other}`);
+        await page.fill('#mainPane form.role-form [name=description]', 'smoke saved');
+        const savedMessage = await submit(() => page.evaluate(() => document.querySelector('#mainPane form.role-form').requestSubmit()));
+        const saved = sql(`SELECT description FROM ${roles} WHERE id=${other}`).trim();
+        check('ロール: 使えない名前と長すぎる説明は、保存せず、入力を残して知らせる。名前を変えない保存は通る',
+            roleProblems.length === 0 && roleCount() === before && saved === 'smoke saved' && savedMessage === '', JSON.stringify({ roleProblems, before, after: roleCount(), saved, savedMessage }));
     } finally {
         sql(original === ''
             ? `DELETE FROM ${settings} WHERE setting_name='use_udperms'`
