@@ -766,7 +766,7 @@ final class EvoSetup
      * 並び: 同梱の要素の見立て → DB の既定の文字セット → create_tables.sql → 初期設定（default_settings.sql と
      * default_settings_custom.sql）→ イベント名の同期（ここまでに失敗が無いときだけ）→ ここまでの SQL の確かめ →
      * config.inc.php → site_id → fixed_site_url → 同梱の要素 → サンプルサイト → 非公開の印の計算し直し →
-     * メールの文面の補い・マイグレーションの記録 → .htaccess → 後片付け。
+     * 言語ごとに違う文面の補い・マイグレーションの記録 → .htaccess → 後片付け。
      * settings_version は '0'（未保存）のまま残す。
      *
      * 途中で終えるのは次のとき（後片付けもしない。errors に数える）:
@@ -893,7 +893,7 @@ final class EvoSetup
      *
      * 並び: InnoDB でない本体の表の確かめ → 時差の直し方の適用 → マイグレーション（記録しない）→ create_tables.sql →
      * イベント名の同期 → utf8mb4 への変換 → ここまでの SQL の確かめ → config.inc.php の書き直し → 同梱の要素の入れ直し →
-     * 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・settings_version の更新・マイグレーションの記録 →
+     * 非公開の印の計算し直し → 言語ごとに違う文面の補い・管理画面のテーマの切り替え・settings_version の更新・マイグレーションの記録 →
      * .htaccess → 後片付け。
      *
      * 途中で終えるのは次のとき（後片付けもしない。マイグレーションは記録されず、アップデート待ちのまま残る）:
