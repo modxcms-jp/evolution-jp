@@ -15,7 +15,7 @@
     "tagreg_o_n": "$GLOBALS['tagreg_o_n'] = ($GLOBALS['tagreg_o_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_o_n'];",
     "tagreg_o_emit": "return '[[tagreg_o_n?&v=`nested`]]';",
     "tagreg_o_loop": "$GLOBALS['tagreg_o_i'] = ($GLOBALS['tagreg_o_i'] ?? 0) + 1;\nreturn $GLOBALS['tagreg_o_i'] . ',[[tagreg_o_loop?&k=`' . $GLOBALS['tagreg_o_i'] . '`]]';",
-    "tagreg_o_set": "$modx->config['tagreg_o_set'] = 'changed';\n$modx->documentObject['pagetitle'] = 'changed';\nreturn '';",
+    "tagreg_o_set": "evo()->config['tagreg_o_set'] = 'changed';\nevo()->documentObject['pagetitle'] = 'changed';\nreturn '';",
     "tagreg_o_echo": "echo 'echo,';\nreturn 'return';",
     "tagreg_o_false": "echo '';\nreturn false;",
     "tagreg_o_zero": "echo '';\nreturn 0;",

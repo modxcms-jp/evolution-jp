@@ -14,7 +14,7 @@
     "tagreg_g_arr": "<[+a[]+]><[+a+]><[+k[x]+]>"
   },
   "snippets": {
-    "tagreg_g_dump": "return str_replace(['[', '{'], ['&#91;', '&#123;'], json_encode($modx->event->params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));",
+    "tagreg_g_dump": "return str_replace(['[', '{'], ['&#91;', '&#123;'], json_encode(event()->params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));",
     "tagreg_g_s": "return 'S';",
     "tagreg_g_tick": "return 'x` &b=`y';"
   },
