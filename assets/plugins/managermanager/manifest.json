@@ -11,6 +11,7 @@
     "license": "GPL",
     "homepage": "http://code.divandesign.biz/modx/managermanager/0.4",
     "events": ["OnDocFormRender", "OnDocFormPrerender", "OnBeforeDocFormSave", "OnPluginFormRender", "OnManagerMainFrameHeaderHTMLBlock"],
+    "eventsSince": {"OnBeforeDocFormSave": "0.3.10", "OnManagerMainFrameHeaderHTMLBlock": "0.3.10"},
     "legacyNames": ["Image TV Preview", "Show Image TVs"],
     "properties": {
         "config_chunk": {"label": "Configuration Chunk", "default": "mm_rules"}

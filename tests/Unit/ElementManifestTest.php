@@ -104,6 +104,34 @@ final class ElementManifestTest extends TestCase
         $this->assertSame('x', $withDefault['default']);
     }
 
+    /**
+     * DB に登録されているバージョンには、旧い雛形から移した形（2.1.4+r2・直せなかった文字列・空）もある
+     *
+     * @dataProvider registeredVersions
+     */
+    public function testEventsAddedAfter(string $registered, string $since, bool $added): void
+    {
+        $manifest = EvoElementManifest::fromArray([
+            'schemaVersion' => 1, 'name' => 'a/p', 'type' => 'plugin', 'elementName' => 'P', 'version' => '9.0.0',
+            'events' => ['OnA', 'OnB'], 'eventsSince' => ['OnB' => $since],
+        ]);
+        $this->assertSame($added ? ['OnB'] : [], $manifest->eventsAddedAfter($registered));
+    }
+
+    public static function registeredVersions(): array
+    {
+        return [
+            '前のバージョン' => ['1.0.9', '1.1.0', true],
+            '同じバージョン' => ['1.1.0', '1.1.0', false],
+            '後のバージョン' => ['1.10.0', '1.9.0', false],
+            '空' => ['', '1.1.0', true],
+            'リビジョンつき（前）' => ['1.1.9+r1', '1.3.0', true],
+            'リビジョンつき（後）' => ['1.5.5+r7', '1.5.1', false],
+            '開発中の版' => ['0.3.10+r2dev', '0.3.10', true],
+            '4 桁' => ['1.3.4.1', '1.3.4', false],
+        ];
+    }
+
     public function testFromArrayRejectsABrokenManifestWithLocatedErrors(): void
     {
         try {

@@ -179,7 +179,7 @@ final class EvoElementTypes
                 'manifest' => [
                     'dir' => 'plugins', 'upgrade_default' => true,
                     'body_field' => 'plugincode', 'body_php' => true,
-                    'keys' => ['properties', 'requires', 'events', 'legacyNames'],
+                    'keys' => ['properties', 'requires', 'events', 'eventsSince', 'legacyNames'],
                 ],
                 // プラグインは管理画面の <head> にも出力する（OnManagerMainFrameHeaderHTMLBlock）。シェルの断片の移動では作り直されないので、管理画面ごと読み直す
                 'refresh' => 'reload',

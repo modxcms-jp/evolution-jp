@@ -10,6 +10,7 @@
     "installSet": ["base"],
     "license": "GPL",
     "events": ["OnParseDocument", "OnWebPagePrerender", "OnDocFormPrerender", "OnDocFormSave", "OnManagerLogout"],
+    "eventsSince": {"OnParseDocument": "1.5.1", "OnManagerLogout": "1.3.4"},
     "legacyNames": ["QM+", "QuickEdit"],
     "properties": {
         "loadtb": {"label": "Load modal box in front-end", "type": "list", "options": ["true", "false"], "default": "true"},

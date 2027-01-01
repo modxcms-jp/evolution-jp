@@ -281,6 +281,10 @@ $tag = 'release-1.3.0J';
 $bundledChange = $body + ['assets/snippets/foo/manifest.json' => manifestJson(['name' => 'modxcms-jp/foo', 'version' => '1.0.1'])];
 $oldFingerprint = sha1("return\x1f1\x1f;");
 
+$newEvent = static function (array $since): array {
+    return ['assets/snippets/foo/manifest.json' => manifestJson(['type' => 'plugin', 'version' => '1.0.1', 'events' => ['OnA']] + $since)];
+};
+
 $cases = [
     // security-lint: 6 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
     ['security  違反なし', 'security-lint', securityWith([]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
@@ -345,6 +349,9 @@ $cases = [
     ['element-version  本体を変えて version を上げる', 'element-version-lint', elementVersionTree([$tag], $body + $bump), 0, ['/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
     ['element-version  同梱の要素の旧い本体が指紋の一覧に無い', 'element-version-lint', elementVersionTree([$tag], $bundledChange, '1.3.1J', 'modxcms-jp/foo'), 1, ['/^assets\/snippets\/foo\/snippet\.php  release-1\.3\.0J の本体が、今の本体にも指紋の一覧にもありません/m', '/^1 violations$/m']],
     ['element-version  同梱の要素の旧い本体が指紋の一覧にある', 'element-version-lint', elementVersionTree([$tag], $bundledChange, '1.3.1J', 'modxcms-jp/foo', ['modxcms-jp/foo' => [$oldFingerprint]]), 0, ['/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
+    ['element-version  増えたイベントが eventsSince に無い', 'element-version-lint', elementVersionTree([$tag], $newEvent([])), 1, ['/^assets\/snippets\/foo\/manifest\.json  増えたイベント OnA の eventsSince に、1\.0\.0 より後の version がありません/m', '/^1 violations$/m']],
+    ['element-version  増えたイベントの eventsSince が前の version のまま', 'element-version-lint', elementVersionTree([$tag], $newEvent(['eventsSince' => ['OnA' => '1.0.0']])), 1, ['/増えたイベント OnA の eventsSince に、1\.0\.0 より後の version がありません/', '/^1 violations$/m']],
+    ['element-version  増えたイベントが eventsSince にある', 'element-version-lint', elementVersionTree([$tag], $newEvent(['eventsSince' => ['OnA' => '1.0.1']])), 0, ['/^0 violations$/m']],
     ['element-version  タグが無い', 'element-version-lint', elementVersionTree([]), 2, ['/release-\* タグを読めません/']],
     ['element-version  今の版より新しいタグだけ', 'element-version-lint', elementVersionTree(['release-9.0.0']), 2, ['/今の版（1\.3\.1）以下の release-\* タグが無い/']],
     ['element-version  新しい版のタグがあっても今の版以下を基準にする', 'element-version-lint', elementVersionTree([$tag, 'release-9.0.0'], $body + $bump), 0, ['/^比べるタグ: release-1\.3\.0J$/m', '/^compared 1 elements, skipped 0$/m', '/^0 violations$/m']],
