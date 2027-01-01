@@ -21,6 +21,10 @@ $formRestored = manager()->hasFormValues();
 $content = manager()->restoreElementFormValues($content, 'snippet', ['published', 'editor_type']);
 if (!$formRestored && postv('changeMode')) {
     $content = array_merge($content, array_filter(postv(), 'is_string'));
+    // 外したチェックボックスは送られない
+    foreach (['published', 'editor_type'] as $name) {
+        $content[$name] = postv($name) ? 1 : 0;
+    }
 }
 
 function entity($key, $default = null)
