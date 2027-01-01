@@ -175,7 +175,6 @@ class ManagerAPI
         '1/search_results' => 'document.view', // サイドバーの検索の結果
         '1/theme' => 'user.profile', // 自分の管理画面のテーマを選ぶ
         '71' => 'document.view', // 検索
-        '127' => 'document.view', // 下書きの削除・採用の結果
         '138' => 'element.template.manage', // テンプレート一覧
         '139' => 'element.tmplvar.manage', // テンプレート変数一覧
         '140' => 'element.chunk.manage', // チャンク一覧

@@ -34,7 +34,7 @@
 
 | 群 | 代表の権限 | 意味 |
 | --- | --- | --- |
-| 文書 | `view_document` | 文書の編集画面（a=27）・ドラフトの画面（a=131・132）・文書の情報・リソース一覧・ツリーのメニューとツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）を開く。画面の表記は「リソースデータの表示」で、ロールの編集画面ではオンで固定 |
+| 文書 | `view_document` | 文書の編集画面（a=27）・ドラフトの画面（a=131・132）・文書の情報・リソース一覧・ツリーのメニューとツリーの断片・検索（a=71）を開く。画面の表記は「リソースデータの表示」で、ロールの編集画面ではオンで固定 |
 | | `new_document`・`edit_document`・`save_document` | 文書の作成・編集・保存。ツリーのメニューなどが `edit_document` を、保存の処理が `save_document` を見る |
 | | `move_document`・`publish_document`・`delete_document`・`empty_trash` | 移動・公開の切り替え・削除・ごみ箱を空にする |
 | | `view_unpublished`・`view_schedule` | 未公開の文書を見る・予約の一覧 |
@@ -225,7 +225,7 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 
 ### 画面の入口（ROUTE_OPERATIONS）
 
-先頭で権限を確かめない画面・断片の入口は、ManagerAPI の定数 `ROUTE_OPERATIONS`（入口 → 要る操作）に書き、`manager/index.php` が振り分けの前に `canOpenRoute($action, $frame)` で 1 回だけ確かめる（通らなければエラー 3）。キーは `a` の値、シェルの部品は `1/<f の値>`（ツリーの断片は `1/nodes`）。表の値は `OPERATION_PERMISSIONS` の操作の名前で、権限の組み合わせはそちらが正。ツリーの断片・検索（a=71）・下書きの削除と採用の結果（a=127）は `document.view`（`view_document`）、エレメントの種類ごとの一覧（a=138〜142。テンプレート・テンプレート変数・チャンク・スニペット・プラグイン）は `element.<種類>.manage`（テンプレート変数は `element.tmplvar.manage`）、カテゴリー一覧（a=143）は `element.manager.open`。画面の先頭で確かめる入口（エレメントの編集画面の `openElementForm()`、文書の編集画面の `documentEditorDenial()` など）は表に書かない。その入口へ送る項目も `canOpenRoute()` で出し分ける（検索はサイドバー・コマンドパレット・ダッシュボードのショートカット、エレメントの種類ごとの一覧は `EvoElementList::entrances()`、カテゴリー一覧はコマンドパレットとエレメントツリーの見出しのメニュー）。シェルのツリー（`manager/frames/tree.php`）は、`1/nodes` を開けない利用者ではノードを読み込まない。エレメントツリーの断片（`a=1&f=element_nodes`）は表に載せず、`ElementTreeView` が `EvoElementList::entrances()` で種類ごとに絞る（開ける種類が無ければ空を返す）。
+先頭で権限を確かめない画面・断片の入口は、ManagerAPI の定数 `ROUTE_OPERATIONS`（入口 → 要る操作）に書き、`manager/index.php` が振り分けの前に `canOpenRoute($action, $frame)` で 1 回だけ確かめる（通らなければエラー 3）。キーは `a` の値、シェルの部品は `1/<f の値>`（ツリーの断片は `1/nodes`）。表の値は `OPERATION_PERMISSIONS` の操作の名前で、権限の組み合わせはそちらが正。ツリーの断片・検索（a=71）は `document.view`（`view_document`）、エレメントの種類ごとの一覧（a=138〜142。テンプレート・テンプレート変数・チャンク・スニペット・プラグイン）は `element.<種類>.manage`（テンプレート変数は `element.tmplvar.manage`）、カテゴリー一覧（a=143）は `element.manager.open`。画面の先頭で確かめる入口（エレメントの編集画面の `openElementForm()`、文書の編集画面の `documentEditorDenial()` など）は表に書かない。その入口へ送る項目も `canOpenRoute()` で出し分ける（検索はサイドバー・コマンドパレット・ダッシュボードのショートカット、エレメントの種類ごとの一覧は `EvoElementList::entrances()`、カテゴリー一覧はコマンドパレットとエレメントツリーの見出しのメニュー）。シェルのツリー（`manager/frames/tree.php`）は、`1/nodes` を開けない利用者ではノードを読み込まない。エレメントツリーの断片（`a=1&f=element_nodes`）は表に載せず、`ElementTreeView` が `EvoElementList::entrances()` で種類ごとに絞る（開ける種類が無ければ空を返す）。
 
 ### エレメントの保存
 
