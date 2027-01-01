@@ -591,6 +591,10 @@ final class EvoSettingsForm
         if ($this->isConditionHidden($row)) {
             $attr['style'] = 'display:none';
         }
+        $default = $this->resetValue($row);
+        if ($default !== null) {
+            $attr['data-default'] = $default;
+        }
 
         return EvoFieldRow::render([
             'field' => $row['key'] ?? '',
@@ -600,7 +604,48 @@ final class EvoSettingsForm
             'help' => $this->desc($row),
             'attr' => $attr,
             'stacked' => $this->isSystem(),
+            'reset' => $default === null ? '' : $this->resetButton(),
         ]) . "\n";
+    }
+
+    /**
+     * 既定値に戻すと欄に入る値（欄に出る形）。リセットを付けない行は null。
+     * default.config.php、行の default、言語ファイルの文面の順に引く。path は欄に添えて表示する既定値（defaultPath）
+     */
+    private function resetValue(array $row): ?string
+    {
+        static $defaults = null;
+        if (!$this->isSystem() || in_array($row['type'], ['password', 'static'], true)
+            || !empty($this->resolve($row['disabled'] ?? false))) {
+            return null;
+        }
+        $defaults = $defaults ?? include __DIR__ . '/default.config.php';
+        if ($row['type'] === 'path') {
+            $value = $this->resolve($row['defaultPath']);
+        } elseif (array_key_exists($row['key'], $defaults)) {
+            $value = $defaults[$row['key']];
+        } elseif (isset($row['default'])) {
+            $value = $this->resolve($row['default']);
+        } elseif (isset($row['langKey'])) {
+            $value = lang($row['langKey']);
+        } else {
+            return null;
+        }
+        return (string)(isset($row['toInput']) ? $row['toInput']((string)$value) : $value);
+    }
+
+    /**
+     * 既定値に戻すボタン。欄の値が既定値と違うときだけ reset.js が出す
+     */
+    private function resetButton(): string
+    {
+        return sprintf(
+            '<button type="button" class="setting-reset" title="%1$s" aria-label="%1$s" hidden>'
+            . '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">'
+            . '<path d="M6 2.5 2.5 6 6 9.5M2.5 6H9a4 4 0 0 1 0 8H6" fill="none" stroke="currentColor"'
+            . ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>',
+            hsc(lang('settings_reset_default'))
+        );
     }
 
     /**
@@ -936,7 +981,7 @@ final class EvoSettingsForm
     }
 
     /**
-     * 既定値の表示とリセットボタンを持つパスの欄
+     * 既定値の表示を持つパスの欄（戻すのは項目名の横のボタン）
      */
     private function path(array $row): string
     {
@@ -946,19 +991,11 @@ final class EvoSettingsForm
         if (!empty($row['absHint'])) {
             $hint = ' (' . hsc(str_replace(self::BASE_PATH_TOKEN, MODX_BASE_PATH, $default)) . ')';
         }
-        $reset = sprintf(
-            'document.getElementById(%s).value = document.getElementById(%s).textContent.trim();',
-            js_literal($key),
-            js_literal("default_{$key}")
-        );
         return lang('default') . sprintf(' <span id="default_%s">%s</span>%s<br/>', hsc($key), hsc($default), $hint) . "\n"
             . sprintf(
-                '<input type="text" name="%1$s" value="%2$s" maxlength="255" id="%1$s" />' . "\n"
-                . '<input type="button" onclick="%3$s" value="%4$s" name="reset_%1$s">',
+                '<input type="text" name="%1$s" value="%2$s" maxlength="255" id="%1$s" />',
                 hsc($key),
-                hsc($this->value($key, $row)),
-                hsc($reset),
-                hsc(lang('reset'))
+                hsc($this->value($key, $row))
             ) . "\n";
     }
 

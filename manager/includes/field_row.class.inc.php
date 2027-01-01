@@ -15,6 +15,7 @@ final class EvoFieldRow
      *                   label_extra（見出しのセルで名前の後ろに置く HTML）/ body（値のセルの HTML）/
      *                   help（値の下の説明の HTML。空なら出さない）/ class（行に足す class）/
      *                   attr（行に足す属性 [名前 => 値]。値は hsc() する）/
+     *                   reset（stacked の行で、項目名のすぐ後ろに置くボタンの HTML）/
      *                   stacked（true なら tr でなく、項目名・説明・入力欄を縦に並べる div）
      *                   HTML を受けるキーは、呼び出し側で出力に合わせてエスケープしてから渡す。
      *                   差し込んだ値は再評価しない（値の中の [+…+] はそのまま出る）
@@ -31,6 +32,7 @@ final class EvoFieldRow
             '[+field+]' => hsc($row['field'] ?? ''),
             '[+label+]' => $row['label'] ?? '',
             '[+label_extra+]' => $row['label_extra'] ?? '',
+            '[+reset+]' => $row['reset'] ?? '',
             '[+body+]' => $row['body'] ?? '',
             '[+help+]' => $help !== '' ? '<div class="form-text" data-field-part="help">' . $help . '</div>' : '',
             '[+class+]' => !empty($row['class']) ? ' ' . hsc($row['class']) : '',

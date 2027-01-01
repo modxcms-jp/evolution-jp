@@ -242,6 +242,30 @@
     font-weight: bold;
 }
 
+/* 既定値に戻すボタン。項目名のすぐ右に置き、行の高さを変えない */
+.settings-screen .setting-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2em;
+    height: 2em;
+    min-height: 0;
+    margin-block: -0.25em;
+    margin-inline-start: calc(-1 * var(--space-2, 8px));
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    box-shadow: none;
+    color: var(--color-primary, #375665);
+    cursor: pointer;
+}
+
+.settings-screen .setting-reset:hover,
+.settings-screen .setting-reset:focus-visible {
+    background: color-mix(in srgb, var(--color-primary, #375665) 15%, transparent);
+}
+
 /* 言語の文面の「言語から読み込む」は、項目名の右に 1 行で置く */
 .field-row--stacked .field-head br {
     display: none;

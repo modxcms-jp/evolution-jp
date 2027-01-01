@@ -25,6 +25,7 @@ $values = EvoSettingsForm::systemValues($stored);
 </script>
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/functions.js') ?>"></script>
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/navigation.js') ?>"></script>
+<script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/reset.js') ?>"></script>
 <form name="settings" action="index.php" method="post" enctype="multipart/form-data">
     <input type="hidden" name="a" value="30"/>
     <h1><?= lang('system_settings') ?></h1>
