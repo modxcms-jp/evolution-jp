@@ -26,6 +26,7 @@
         }
     </script>
     <p>[+_lang_access_permissions_docs_message+]</p>
+    <input type="hidden" name="document_groups_parent" value="[+document_groups_parent+]">
     <ul>
         [+UDGroups+]
     </ul>

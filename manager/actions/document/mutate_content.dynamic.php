@@ -92,6 +92,8 @@ if (config('use_udperms') == 1) {
         $ph['_lang_access_permissions'] = lang('access_permissions');
         $ph['_lang_access_permissions_docs_message'] = lang('access_permissions_docs_message');
         $ph['UDGroups'] = implode("\n", $permissions);
+        // 出した選択がどの親のものか。開き直しで、利用者がグループを変えたかを見分ける（selectedDocumentGroupIds()）
+        $ph['document_groups_parent'] = (int)doc('parent');
         $body[] = parseText(file_get_tpl('tab_access.tpl'), $ph);
     } elseif (manager()->hasDocumentGroupCollision()) {
         $body[] = '<p>' . lang('access_permissions_docs_collision') . '</p>';
