@@ -7,6 +7,8 @@ const {
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
 const { checkRestore } = require('./smoke-restore');
+const { checkDocumentGroups } = require('./smoke-document-groups');
+const { checkUnchecked } = require('./smoke-unchecked');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -247,6 +249,10 @@ function check(name, ok, detail = '') {
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
         await checkCache(check);
+
+        // 編集画面の開き直しで、選んだもの・外したものが残ること
+        await checkDocumentGroups(browser, check);
+        await checkUnchecked(browser, check);
 
         // 2-99. アップデート前のスナップショットのリストア
         await checkRestore(browser, check);
