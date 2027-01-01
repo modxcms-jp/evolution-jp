@@ -48,63 +48,36 @@ function mm_inherit($fields, $roles = '', $templates = '')
             continue;
         }
 
-        $fieldtype = $mm_fields[$field]['fieldtype'];
-        $fieldname = $mm_fields[$field]['fieldname'];
         $dbname = $mm_fields[$field]['tv'] ? $field : $mm_fields[$field]['dbname'];
-
-        // Get this field data from the parent
-        $newArray = evo()->getTemplateVarOutput($dbname, $parentID);
-        if (empty($newArray)) { // If no results, check if there is an unpublished doc
-            $newArray = evo()->getTemplateVarOutput($dbname, $parentID, 0);
-        }
-        // false when the parent's template has no such TV
-        $newvalue = is_array($newArray) ? ($newArray[$dbname] ?? '') : '';
+        $newvalue = mm_parent_value($dbname, $parentID);
 
         if (empty($newvalue)) {
             continue;
         }
 
-        $output .= "
-        // fieldtype $fieldtype
-        // fieldname $fieldname
-        // dbname $dbname
-        ";
-        $date_format = evo()->toDateFormat(null, 'formatOnly');
+        $input = js_literal(mmFieldSelector($field));
 
-        // fieldname の \\[\\] は CSS のエスケープなので外し、属性値を引用して組み立てる。change は起こさない
-        $name = str_replace('\\', '', $fieldname);
-        $input = js_literal(sprintf('input[name="%s"]', $name));
-
+        // change は起こさない
         switch ($field) {
             case 'log':
             case 'hide_menu':
             case 'show_in_menu':
-                $output .= 'MM.setChecked(' . $input . ', ' . ($newvalue ? 'false' : 'true') . '); ';
-                break;
-
             case 'is_folder':
             case 'is_richtext':
             case 'searchable':
             case 'cacheable':
             case 'published':
-                $output .= 'MM.setChecked(' . $input . ', ' . ($newvalue ? 'true' : 'false') . '); ';
+                $output .= mm_check_script($dbname, (bool)$newvalue);
                 break;
 
             case 'pub_date':
             case 'unpub_date':
-                $output .= 'MM.setValue(' . $input . ', ' . js_literal(evo()->mb_strftime($date_format . ' %H:%M:%S', $newvalue)) . '); ';
+                $format = evo()->toDateFormat(null, 'formatOnly') . ' %H:%M:%S';
+                $output .= sprintf('MM.setValue(%s, %s);', $input, js_literal(evo()->mb_strftime($format, $newvalue))) . "\n";
                 break;
 
             default:
-                switch ($fieldtype) {
-                    case 'textarea':
-                        $output .= 'MM.setValue(' . js_literal(sprintf('textarea[name="%s"]', $name)) . ', ' . js_literal($newvalue) . '); ';
-                        break;
-
-                    default:
-                        $output .= 'MM.setValue(' . js_literal(sprintf('%s[name="%s"]', $fieldtype, $name)) . ', ' . js_literal($newvalue) . '); ';
-                        break;
-                }
+                $output .= sprintf('MM.setField(%s, %s);', $input, js_literal($newvalue)) . "\n";
                 break;
         }
     }
@@ -112,4 +85,26 @@ function mm_inherit($fields, $roles = '', $templates = '')
     $output .= "//  -------------- mm_inherit (from page $parentID) :: End ------------- \n";
 
     event()->output($output . "\n");
+}
+
+/**
+ * 親の項目・TV の値を、入力欄に入れる形で返す（TV の出力ウィジェットは通さない。複数の値は || で区切る）。無ければ空文字
+ */
+function mm_parent_value($name, $parentID)
+{
+    // 公開中の親が無ければ、非公開の親を探す
+    $rows = evo()->getTemplateVars([$name], '*', $parentID) ?: evo()->getTemplateVars([$name], '*', $parentID, 0);
+    foreach ($rows ?: [] as $row) {
+        if ($row['name'] !== $name) {
+            continue;
+        }
+        if (!isset($row['type'])) {
+            return (string)$row['value'];
+        }
+        // バインディングは解決する
+        return (string)evo()->tvProcessor(
+            ['display' => '', 'display_params' => '', 'docid' => $parentID, 'sep' => '||'] + $row
+        );
+    }
+    return '';
 }
