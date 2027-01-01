@@ -23,7 +23,7 @@ if (!$formRestored && postv('changeMode')) {
     $content = array_merge($content, array_filter(postv(), 'is_string'));
     // 外したチェックボックスは送られない
     foreach (['published', 'editor_type'] as $name) {
-        $content[$name] = postv($name) ? 1 : 0;
+        $content[$name] = post_boolvar($name) ? 1 : 0;
     }
 }
 
