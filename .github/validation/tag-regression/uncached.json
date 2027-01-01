@@ -11,8 +11,8 @@
   "snippets": {
     "tagreg_uc_pass": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nreturn (isset($v) ? $v : 'p') . ($m[1] ?? '?');",
     "tagreg_uc_echo": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nreturn '(' . $v . ' at ' . ($m[1] ?? '?') . ')';",
-    "tagreg_uc_set": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\n$modx->setPlaceholder('tagreg_uc_x', $v . ($m[1] ?? '?'));\nreturn '';",
-    "tagreg_uc_get": "return '<' . $modx->getPlaceholder('tagreg_uc_x') . '>';",
+    "tagreg_uc_set": "preg_match('/pass([12])$/', serverv('HTTP_USER_AGENT', ''), $m);\nevo()->setPlaceholder('tagreg_uc_x', $v . ($m[1] ?? '?'));\nreturn '';",
+    "tagreg_uc_get": "return '<' . evo()->getPlaceholder('tagreg_uc_x') . '>';",
     "tagreg_uc_emitun": "return '[!tagreg_uc_pass?&v=`from-cached`!]';",
     "tagreg_uc_emitca": "return '[[tagreg_uc_pass?&v=`from-uncached`]]';"
   },

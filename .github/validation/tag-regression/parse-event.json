@@ -15,7 +15,7 @@
         "OnParseDocument",
         "OnWebPagePrerender"
       ],
-      "code": "if (event()->name === 'OnParseDocument') {\n    $GLOBALS['tagreg_e_count'] = ($GLOBALS['tagreg_e_count'] ?? 0) + 1;\n    return;\n}\n$modx->documentOutput = str_replace('%%events%%', (string) ($GLOBALS['tagreg_e_count'] ?? 0), $modx->documentOutput);"
+      "code": "if (event()->name === 'OnParseDocument') {\n    $GLOBALS['tagreg_e_count'] = ($GLOBALS['tagreg_e_count'] ?? 0) + 1;\n    return;\n}\nevo()->documentOutput = str_replace('%%events%%', (string) ($GLOBALS['tagreg_e_count'] ?? 0), evo()->documentOutput);"
     }
   },
   "cases": [
@@ -110,8 +110,23 @@
       }
     },
     {
+      "name": "field",
+      "title": "本文に書いた項目は次の周回で展開するので、1 回増える",
+      "doc": {
+        "content": "[*pagetitle*] n=%%events%%"
+      },
+      "expect": {
+        "status": 200,
+        "body": "parse-event/field self n=3",
+        "cached": {
+          "status": 200,
+          "body": "parse-event/field self n=0"
+        }
+      }
+    },
+    {
       "name": "modifier",
-      "title": "修飾子を付けても回数は変わらない",
+      "title": "修飾子を付けても、項目だけのときと回数は同じ",
       "doc": {
         "content": "[*pagetitle:ucase*] n=%%events%%"
       },

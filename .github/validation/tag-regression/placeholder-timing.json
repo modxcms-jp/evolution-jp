@@ -9,11 +9,11 @@
     "tagreg_t_inner": "i=[+a+]"
   },
   "snippets": {
-    "tagreg_t_set": "$modx->setPlaceholder('tagreg_t_x', $v);\nreturn '';",
+    "tagreg_t_set": "evo()->setPlaceholder('tagreg_t_x', $v);\nreturn '';",
     "tagreg_t_emit": "return '{{tagreg_t_ph}}[[tagreg_t_set?&v=`B`]]';",
     "tagreg_t_setlate": "return '[[tagreg_t_set?&v=`late`]]';",
     "tagreg_t_dump": "return str_replace(['[', '{'], ['&#91;', '&#123;'], var_export($v, true));",
-    "tagreg_t_tagvalue": "$modx->setPlaceholder('tagreg_t_y', '[[tagreg_t_dump?&v=\\'from-ph\\']] [+tagreg_t_x+]');\nreturn '';"
+    "tagreg_t_tagvalue": "evo()->setPlaceholder('tagreg_t_y', '[[tagreg_t_dump?&v=\\'from-ph\\']] [+tagreg_t_x+]');\nreturn '';"
   },
   "cases": [
     {
