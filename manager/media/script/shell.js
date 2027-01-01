@@ -17,6 +17,8 @@
     let currentModalUrl = '';
     // モーダル内でPOST(保存)が行われたか。真なら閉じる際に背後の#mainPaneを再取得する
     let modalDirty = false;
+    // フォームに data-unsaved-guard のあるモーダルで、保存していない入力があるか（背後の画面の window.documentDirty とは別）
+    let modalUnsaved = false;
     // モーダルを開く前にフォーカスのあった要素(押したボタンやリンク)。閉じたときに、そこへフォーカスを戻す
     let modalOpener = null;
     // openPicker/openFilePickerで開いたピッカーの選択結果を受け取るコールバック
@@ -402,6 +404,72 @@
         });
     }
 
+    // 閉じる前に未保存を確かめる画面（フォームの data-unsaved-guard）。出していなければ null
+    function modalGuardForm() {
+        const body = document.getElementById('evoShellModalBody');
+        return body ? body.querySelector('form[data-unsaved-guard]') : null;
+    }
+
+    function isModalUnsaved() {
+        return modalUnsaved && !!modalGuardForm();
+    }
+
+    // 利用者の操作でモーダルを閉じる（×・Esc・背景・キャンセル・モーダルの中のリンク）。保存していない入力があれば確かめる。
+    // after を渡すと、閉じたあとに呼ぶ（別の画面へ移るので、背後は取り直さない）
+    function dismissModal(after) {
+        const close = function () {
+            closeModal(after ? false : undefined);
+            if (after) {
+                after();
+            }
+        };
+        if (!isModalUnsaved()) {
+            close();
+            return;
+        }
+        window.EvoDialog.confirm(EvoShell.unsavedMessage, '', function (ok) {
+            if (ok) {
+                close();
+            }
+        });
+    }
+
+    // モーダルで開く画面（番号は header.inc.php が渡す）の URL か
+    function isModalScreen(url) {
+        return isManagerUrl(url)
+            && EvoShell.modalScreens.indexOf(Number(new URL(url, window.location.href).searchParams.get('a'))) !== -1;
+    }
+
+    // open は、開いたときにモーダルを出す指定（a=2&open=settings）。閉じたあとや読み直しでは持ち越さない
+    function withoutOpenParam(url) {
+        const resolved = new URL(url, window.location.href);
+        resolved.searchParams.delete('open');
+        return resolved.href;
+    }
+
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), '
+        + 'textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+    // Tab の移動をモーダルの中で循環させる。ダイアログやメニューが上に出ているあいだは、そちらに任せる
+    function trapFocus(e) {
+        const modal = document.getElementById('evoShellModal');
+        const active = document.activeElement;
+        if (active && active.closest('dialog, [popover]')) {
+            return;
+        }
+        const items = Array.from(modal.querySelectorAll(FOCUSABLE)).filter(isVisible);
+        if (!items.length) {
+            return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        const outside = !modal.contains(active);
+        if (e.shiftKey ? (outside || active === first || active === modal) : (outside || active === last)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus();
+        }
+    }
+
     // 汎用モーダル(data-modalリンク・EvoShell.openModal用)のDOMを遅延生成する
     function getModalElements() {
         let overlay = document.getElementById('evoShellModalOverlay');
@@ -422,18 +490,44 @@
         document.body.appendChild(overlay);
         overlay.addEventListener('click', function (e) {
             if (e.target === overlay) {
-                closeModal();
+                dismissModal();
             }
         });
         overlay.querySelector('.evo-modal-close').addEventListener('click', function () {
-            closeModal();
+            dismissModal();
         });
         document.addEventListener('keydown', function (e) {
             // モーダルの中の部品が受けて止めた Esc(ファイルブラウザの印を外すなど)では閉じない
-            if (e.key === 'Escape' && !e.defaultPrevented && !overlay.classList.contains('hidden')) {
-                closeModal();
+            if (overlay.classList.contains('hidden')) {
+                return;
+            }
+            if (e.key === 'Escape' && !e.defaultPrevented) {
+                if (modalGuardForm()) {
+                    if (e.isComposing) {
+                        return;
+                    }
+                    // 止めないと、ブラウザーがこの Esc で、いま開く確認のダイアログまで閉じる
+                    e.preventDefault();
+                }
+                dismissModal();
+            } else if (e.key === 'Tab' && modalGuardForm()) {
+                trapFocus(e);
             }
         });
+        const body = overlay.querySelector('#evoShellModalBody');
+        const markUnsaved = function (e) {
+            if (e.target.closest('form[data-unsaved-guard]') && !e.target.closest('[data-unsaved-ignore]')) {
+                modalUnsaved = true;
+            }
+        };
+        body.addEventListener('input', markUnsaved);
+        body.addEventListener('change', markUnsaved);
+        // 大きいモーダルは、本文（#mainPane）と同じく、幅を測って狭い幅の並べ方（narrow.css）にする
+        if (typeof ResizeObserver === 'function') {
+            new ResizeObserver(function () {
+                body.classList.toggle('is-narrow', body.parentElement.classList.contains('is-large') && body.offsetWidth < NARROW_PANE);
+            }).observe(body);
+        }
         // TinyMCE等のダイアログはdocumentのfocusinを監視してフォーカスを奪還するため、
         // モーダル内のフォーカス移動を外へ伝播させない(入力欄が使えなくなるのを防ぐ)
         overlay.addEventListener('focusin', function (e) {
@@ -458,6 +552,12 @@
         }
         currentModalUrl = '';
         pickerCallback = null;
+        modalUnsaved = false;
+        if (new URL(window.location.href).searchParams.has('open')) {
+            const shown = withoutOpenParam(window.location.href);
+            window.history.replaceState(Object.assign({}, window.history.state, { url: shown }), '', shown);
+            currentUrl = withoutOpenParam(currentUrl);
+        }
         // 閉じたあとに届く、モーダルの応答では開き直さない
         generations.modal++;
         latestDone.modal = true;
@@ -500,7 +600,11 @@
         body.innerHTML = html;
         body.scrollTop = 0;
         hoistStylesheets(body);
-        if (overlay.classList.contains('hidden')) {
+        modalUnsaved = false;
+        const modal = document.getElementById('evoShellModal');
+        modal.classList.toggle('is-large', !!body.querySelector('form[data-modal-size="large"]'));
+        const opening = overlay.classList.contains('hidden');
+        if (opening) {
             document.getElementById('evoShellModal').style.translate = '';
             modalOpener = document.activeElement;
         }
@@ -537,6 +641,19 @@
                 window.MODXSortable.init(body);
             }
             document.dispatchEvent(new CustomEvent('evoshell:modalload'));
+            const guard = modalGuardForm();
+            if (!guard) {
+                return;
+            }
+            // 差し戻された入力（data-unsaved）は、初めから保存していない扱いにする。画面の初期化が出す change は数えない
+            modalUnsaved = guard.hasAttribute('data-unsaved');
+            if (!overlay.contains(document.activeElement) && !document.querySelector('dialog[open]')) {
+                const target = opening ? body.querySelector('[data-modal-autofocus]') : null;
+                if (!target) {
+                    modal.setAttribute('tabindex', '-1');
+                }
+                (target || modal).focus({ preventScroll: true });
+            }
         });
     }
 
@@ -898,6 +1015,13 @@
         // モーダルの保存を始めたときの本体の番号。応答が古くなったとき、その間に本体で何も始めていないかを見る
         const mainAtStart = generations.main;
         const headers = Object.assign({ 'X-Requested-With': 'XMLHttpRequest', 'X-Evo-Shell': '1' }, options.headers || {});
+        // モーダルの中の refresh=reload で読み直す URL。背後の画面を読み直すが、管理画面の URL の名前が変わったときは、
+        // 今の URL が開けないので応答の URL にする
+        const modalReloadUrl = function (responseUrl) {
+            const folder = url => new URL(url, window.location.href).pathname.replace(/[^\/]*$/, '');
+            modalUnsaved = false;
+            return folder(responseUrl) === folder(window.location.href) ? withoutOpenParam(window.location.href) : responseUrl;
+        };
         // 通信の失敗（fetch と本文の受信）だけをここで扱う。結果を適用中の例外は、通信失敗にしない
         const onNetworkFailure = function () {
             if (isPost) {
@@ -972,7 +1096,7 @@
                                 // 管理画面ごと読み直したい。あとから始めた移動がまだ届いていなければ、その応答のときに行う。
                                 // 届いたあとなら、今の画面を読み直す
                                 if (latestDone[slot]) {
-                                    reloadWhole(undefined, true);
+                                    reloadWhole(isModalTarget ? modalReloadUrl(screenUrl) : undefined, true);
                                 } else {
                                     pendingReload[slot] = true;
                                 }
@@ -989,7 +1113,7 @@
                         }
                         if (takePendingReload()) {
                             stopWork();
-                            reloadWhole(isModalTarget ? window.location.href : finalUrl, true);
+                            reloadWhole(isModalTarget ? modalReloadUrl(screenUrl) : finalUrl, true);
                             return;
                         }
                         if (reloaded && EvoShell.isPaneDirty()) {
@@ -1000,7 +1124,7 @@
                         // <head> に出る部品（OnManagerMainFrameHeaderHTMLBlock の出力など）は、全体の読み込みでしか作り直されない
                         if (isReloadResponse) {
                             stopWork();
-                            reloadWhole(isModalTarget ? window.location.href : finalUrl, isModalTarget);
+                            reloadWhole(isModalTarget ? modalReloadUrl(screenUrl) : finalUrl, isModalTarget);
                             return;
                         }
                         if (response.headers.get('X-Evo-Pane') === '1') {
@@ -1009,6 +1133,10 @@
                                     modalDirty = true;
                                 }
                                 applyModalFragment(text, finalUrl);
+                                // 開いたままにする画面（data-unsaved-guard）は、保存の応答でツリーとメニューを読み直す
+                                if (isPost && modalGuardForm()) {
+                                    handleRefreshParam(finalUrl);
+                                }
                             } else {
                                 applyFragment(text, finalUrl, push && !keepUrl, screenUrl, reloaded);
                             }
@@ -1101,6 +1229,8 @@
         // header.inc.phpが言語別メッセージで上書きする
         unsavedMessage: 'Your changes are not saved. Continue?',
         moreActionsLabel: 'More actions',
+        // モーダルで開く画面の番号（正本は ManagerAPI::MODAL_SCREENS）
+        modalScreens: [],
         networkErrorMessage: 'The request failed, so it is not known whether your changes were saved. What you entered is still on this screen. Check your connection and save again.',
         sessionExpiredMessage: 'Your session has expired, so your changes were not saved. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
         saveRejectedMessage: 'This screen could not save. Its permission to save is no longer valid, for example because you logged in again. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
@@ -1185,8 +1315,16 @@
             submitHold = hold;
         },
 
+        // モーダルで開く画面（modalScreens）は、本文を差し替えずに重ねて出すので、未保存の確認をしない
         navigate: function (url, opts) {
             const push = !opts || opts.push !== false;
+            if (isModalScreen(url)) {
+                // 開いている画面の入力を消さない
+                if (!modalGuardForm()) {
+                    EvoShell.openModal(normalizeManagerUrl(url));
+                }
+                return;
+            }
             if (!confirmIfDirty()) {
                 return;
             }
@@ -1270,6 +1408,15 @@
         // opts.reloadMain === false で、閉じた後の#mainPane再取得を行わない
         closeModal: function (opts) {
             closeModal(opts && opts.reloadMain === false ? false : undefined);
+        },
+
+        // 利用者の操作（キャンセルなど）で閉じる。保存していない入力があれば確かめる
+        dismissModal: function () {
+            dismissModal();
+        },
+
+        isModalUnsaved: function () {
+            return isModalUnsaved();
         },
 
         // 選択ダイアログ(親リソースの選択等)をモーダルで開く。断片側が EvoShell.pick(value) を呼ぶと、
@@ -1785,11 +1932,20 @@
                 return;
             }
             e.preventDefault();
-            if (link.hasAttribute('data-modal')) {
-                EvoShell.openModal(normalizeManagerUrl(url.href));
+            const opensModal = link.hasAttribute('data-modal');
+            const follow = function () {
+                if (opensModal) {
+                    EvoShell.openModal(normalizeManagerUrl(url.href));
+                    return;
+                }
+                EvoShell.navigate(normalizeManagerUrl(url.href));
+            };
+            // 未保存を確かめる画面の中のリンクは、閉じてから移る
+            if (link.closest('#evoShellModal') && modalGuardForm()) {
+                dismissModal(follow);
                 return;
             }
-            EvoShell.navigate(normalizeManagerUrl(url.href));
+            follow();
         });
 
         // コンテンツ領域のフォーム送信の委譲
