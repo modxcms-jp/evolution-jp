@@ -171,6 +171,89 @@ async function checkManagerManager(browser, check) {
         const emptied = await values(parentFields);
         check('ManagerManager: 空にした欄は、テンプレートを続けて切り替えても親の値に戻らない', emptied === ',parent description', emptied);
 
+        // 親を選び直すと、変えていない欄には選び直した親の値が入る（URL の pid は初めの親のまま）。エイリアスのパスも変わる
+        sql(`DELETE FROM ${contents} WHERE id=99965`);
+        sql(`INSERT INTO ${contents} (id, pagetitle, alias, longtitle, description, type, contentType, published, parent, isfolder, template, createdon) VALUES (99965, 'smoke_mm_other_parent', 'smoke-mm-other-parent', 'other title', '', 'document', 'text/html', 1, 0, 1, '${first}', UNIX_TIMESTAMP())`);
+        appExec(['php', 'evo.php', 'cache:clear']);
+        const switchParent = async parent => {
+            await page.evaluate(parent => {
+                window.allowParentSelection = true;
+                window.setParent(parent, 'smoke');
+            }, parent);
+            await switchTemplate();
+            return values(['parent', 'longtitle']);
+        };
+        setRules(Buffer.from("mm_inherit('longtitle');\n").toString('hex'));
+        await page.goto(inheritUrl);
+        await waitForIdle(page);
+        const reparented = [await values(['parent', 'longtitle']), await switchParent(99965)];
+        const aliasRow = await page.evaluate(() => document.querySelector('form[name="mutate"] [name=alias]').closest('tr').textContent);
+        check('ManagerManager: 新規作成の画面で親を変えると、mm_inherit とエイリアスのパスは変えた親のものになる',
+            reparented.join(' / ') === '1,parent title / 99965,other title' && aliasRow.includes('smoke-mm-other-parent/'), `${reparented.join(' / ')} ${aliasRow.replace(/\s+/g, ' ').trim()}`);
+
+        // ウィジェットが元の欄に入れた値。開いただけでは未保存にならず、操作すると未保存になり、開き直しても親の値に戻らない
+        setInheritTvs();
+        const openWidget = async rules => {
+            setRules(Buffer.from(rules).toString('hex'));
+            await page.goto(inheritUrl);
+            await waitForIdle(page);
+        };
+        const dirty = () => page.evaluate(() => Boolean(window.documentDirty));
+        const widgetResult = async (name, opened, edited) => {
+            const changed = await dirty();
+            // 「テンプレートなし」には TV が無いので、ほかのテンプレートに切り替える
+            await switchTemplate({}, await page.evaluate(() => {
+                const select = document.querySelector('form[name="mutate"] [name=template]');
+                return Array.from(select.options, option => option.value).find(value => Number(value) && value !== select.value);
+            }));
+            return [opened, changed, edited, await values([name])].join();
+        };
+
+        await openWidget("mm_inherit('longtitle');\nmm_synch_fields('pagetitle,longtitle');\n");
+        let opened = await dirty();
+        await page.focus('form[name="mutate"] [name=pagetitle]');
+        await page.keyboard.type('synched');
+        const synched = await widgetResult('longtitle', opened, await values(['longtitle']));
+        check('ManagerManager: mm_synch_fields で写った値が、テンプレートを切り替えても親の値に戻らない', synched === 'false,true,synched,synched', synched);
+
+        const multipleRules = "mm_inherit('smoke_mm_text');\nmm_ddMultipleFields('smoke_mm_text', '', '', 'field,field', 'a,b', '100', '||', '::');\n";
+        const cells = '#tv99964ddMultipleField .ddField';
+        await openWidget(multipleRules);
+        opened = await dirty();
+        // 欄は閉じたタブの中にあるので、画面の外から操作する
+        await page.locator(cells).nth(1).evaluate(el => {
+            el.value = 'cell';
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const multiple = await widgetResult('tv99964', opened, await page.locator(cells).evaluateAll(els => els.map(el => el.value).join('::')));
+        check('ManagerManager: mm_ddMultipleFields の表に入力した値が、テンプレートを切り替えても親の値に戻らない', multiple === 'false,true,raw::cell,raw::cell', multiple);
+        await openWidget(multipleRules);
+        await page.locator('#tv99964ddMultipleField .ddDeleteButton').evaluate(el => el.click());
+        const removed = await widgetResult('tv99964', false, await page.locator(cells).evaluateAll(els => els.map(el => el.value).join('::')));
+        check('ManagerManager: mm_ddMultipleFields の表で消した値が、テンプレートを切り替えても親の値に戻らない', removed === 'false,true,::,', removed);
+
+        // Google のサーバーには送らず、使う部分だけの代わりを返す
+        await page.route('https://maps.googleapis.com/**', route => route.fulfill({ contentType: 'text/javascript', body: `
+            window.smokeMapEvents = {};
+            var LatLng = function (lat, lng) { return { lat: () => Number(lat), lng: () => Number(lng) }; };
+            window.google = { maps: {
+                LatLng, MapTypeId: {}, GeocoderStatus: { OK: 'OK' }, Geocoder: function () {},
+                Map: function () { this.setCenter = () => {}; }, Marker: function () { this.setMap = () => {}; },
+                event: { addListener: (target, type, fn) => { window.smokeMapEvents[type] = fn; } },
+            } };
+            initMap();` }));
+        sql(`UPDATE ${tvValuesTable} SET value='35.5,139.5' WHERE tmplvarid=99964 AND contentid=1`);
+        const mapResults = [];
+        for (const type of ['dblclick', 'dragend']) {
+            await openWidget("mm_inherit('smoke_mm_text');\nmm_widget_googlemap('smoke_mm_text');\n");
+            await page.waitForFunction(() => window.smokeMapEvents && window.smokeMapEvents.dragend);
+            opened = await dirty();
+            await page.evaluate(type => window.smokeMapEvents[type]({ latLng: google.maps.LatLng(34.25, 135.25) }), type);
+            mapResults.push(await widgetResult('tv99964', opened, await values(['tv99964'])));
+        }
+        check('ManagerManager: googlemap で選んだ位置が、テンプレートを切り替えても親の値に戻らない',
+            mapResults.every(result => result === 'false,true,34.25,135.25,34.25,135.25'), mapResults.join(' / '));
+
         // 選ぶ形の項目の引き継ぎ。サイトの既定がオフの設定と、親が「メニューに表示しない」、値を 2 つ選んだ TV を、画面から保存した値まで見る
         setInheritTvs();
         setRules(Buffer.from(`mm_inherit('searchable,cacheable,show_in_menu,${inheritTvs.map(tv => tv.name).join()}');\n`).toString('hex'));
@@ -203,6 +286,7 @@ async function checkManagerManager(browser, check) {
         });
         check('ManagerManager: mm_inherit で引き継いだあとに選び直した値が保存される', savedChanged === '0,1,1 B B A||C raw', savedChanged);
     } finally {
+        sql(`DELETE FROM ${contents} WHERE id=99965`);
         clearInheritTvs();
         parentFields.forEach((name, i) => sql(`UPDATE ${contents} SET ${name}=UNHEX('${originalParent[i]}') WHERE id=1`));
         setRules(original);

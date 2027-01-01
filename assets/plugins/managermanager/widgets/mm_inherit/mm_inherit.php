@@ -26,8 +26,8 @@ function mm_inherit($fields, $roles = '', $templates = '')
         return;
     }
 
-    // Get the parent info
-    $parentID = request_intvar('pid') ?: request_intvar('parent');
+    // 今の画面の親（開き直した画面では、選び直した親。URL の pid は初めの親のまま残る）
+    $parentID = (int)doc('parent');
 
     if (!$parentID) {
         return;
