@@ -31,6 +31,9 @@ final class EvoSettingsForm
         'webpwdreminder_message' => 'system_email_webreminder',
     ];
 
+    /** パスの設定（欄には設置先を置き換え文字にして出す） */
+    private const PATH_KEYS = ['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'];
+
     /** @var array */
     private $tabs;
     /** @var array */
@@ -92,7 +95,7 @@ final class EvoSettingsForm
     {
         $values = $stored;
 
-        foreach (['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'] as $key) {
+        foreach (self::PATH_KEYS as $key) {
             if (isset($values[$key])) {
                 $values[$key] = self::tokenizePath((string)$values[$key]);
             }
@@ -129,14 +132,16 @@ final class EvoSettingsForm
     public static function snapshot(array $stored, array $pluginNames): array
     {
         $names = $pluginNames;
+        $rows = [];
         foreach (self::scopeRows('system') as $row) {
             if (isset($row['key']) && $row['type'] !== 'static') {
                 $names[] = $row['key'];
+                $rows[$row['key']] = $row;
             }
         }
         $snapshot = [];
         foreach (array_diff(array_unique($names), ['site_url', 'base_url']) as $name) {
-            $snapshot[$name] = hash('sha256', (string)($stored[$name] ?? ''));
+            $snapshot[$name] = self::fingerprint($rows[$name] ?? ['key' => $name], $stored);
         }
         return $snapshot;
     }
@@ -148,13 +153,47 @@ final class EvoSettingsForm
      */
     public static function changedKeys(array $snapshot, array $stored): array
     {
+        $now = self::snapshot($stored, array_map('strval', array_keys($snapshot)));
         $changed = [];
         foreach ($snapshot as $name => $hash) {
-            if ($hash !== hash('sha256', (string)($stored[$name] ?? ''))) {
+            if ($hash !== ($now[$name] ?? hash('sha256', (string)($stored[$name] ?? '')))) {
                 $changed[] = (string)$name;
             }
         }
         return $changed;
+    }
+
+    /** 項目の値のハッシュ。画面に出る値で比べる */
+    private static function fingerprint(array $row, array $stored): string
+    {
+        return hash('sha256', self::screenValue($row, $stored));
+    }
+
+    /**
+     * 画面に出して、そのまま保存すると入る値。行が無い・空の項目は画面に出る既定値にする
+     * （ほかの人が何も変えずに保存しただけの項目を、変わったと扱わないため）
+     */
+    private static function screenValue(array $row, array $stored): string
+    {
+        $key = $row['key'];
+        $value = $stored[$key] ?? '';
+        $value = is_scalar($value) ? (string)$value : '';
+        if ($value === '') {
+            $form = new self([], $stored, $stored);
+            $missing = !isset($stored[$key]);
+            if (isset($row['default'])) {
+                $value = (string)$form->resolve($row['default']);
+            } elseif ($missing && ($row['type'] ?? '') === 'lang_text') {
+                $value = (string)lang($row['langKey']);
+            } elseif ($missing && ($row['type'] ?? '') === 'select' && !array_key_exists($key, self::defaults())) {
+                // 選んだ値の無い select は、ブラウザが先頭の選択肢を送る
+                $options = $form->resolve($row['options'] ?? []);
+                $value = is_array($options) ? (string)key($options) : '';
+            }
+        }
+        // 複数行の欄は、ブラウザが改行を CRLF にして送る
+        $value = str_replace("\r\n", "\n", $value);
+        return in_array($key, self::PATH_KEYS, true) ? self::tokenizePath($value) : $value;
     }
 
     /**
@@ -1154,6 +1193,9 @@ final class EvoSettingsForm
         $attr = $row['attr'] ?? [];
         if (!$this->isSystem()) {
             $attr = array_merge($attr, $row['userAttr'] ?? []);
+        } elseif (!empty($row['needsCleanPane'])) {
+            // 保存している値。欄の値がこれと違う保存は、背後の画面に書きかけがあるうちは送らない（shell.js）
+            $attr['data-needs-clean-pane'] = self::screenValue($row, $this->stored);
         }
         return $this->attributes($attr);
     }

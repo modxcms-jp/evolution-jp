@@ -260,7 +260,7 @@ final class SettingsFormTest extends TestCase
 
     private function defineSiteUrls(): void
     {
-        foreach (['MODX_BASE_URL' => '/', 'MODX_SITE_URL' => 'http://example.com/'] as $name => $value) {
+        foreach (['MODX_BASE_URL' => '/', 'MODX_SITE_URL' => 'http://example.com/', 'MODX_BASE_PATH' => dirname(__DIR__, 2) . '/'] as $name => $value) {
             if (!defined($name)) {
                 define($name, $value);
             }
@@ -270,7 +270,7 @@ final class SettingsFormTest extends TestCase
     public function testSnapshotReportsOnlyChangedScreenValues(): void
     {
         $this->defineSiteUrls();
-        $stored = ['site_name' => 'A', 'smtppw' => 'secret', 'site_url' => 'http://a/', 'base_url' => '/', 'recent_update' => '1'];
+        $stored = ['site_name' => 'A', 'smtppw' => 'secret', 'site_url' => 'http://a/', 'base_url' => '/', 'recent_update' => '1', 'default_role' => '2'];
         $snapshot = EvoSettingsForm::snapshot($stored, ['smoke_plugin']);
         $changed = static function (array $values) use ($stored, $snapshot): array {
             return EvoSettingsForm::changedKeys($snapshot, $values + $stored);
@@ -287,6 +287,30 @@ final class SettingsFormTest extends TestCase
         );
         // 値そのものは控えない
         $this->assertNotContains('secret', $snapshot);
+    }
+
+    public function testSnapshotComparesMissingRowsAsShownOnScreen(): void
+    {
+        $this->defineSiteUrls();
+        // 新しく入れたサイト。行が無く、default.config.php の値（絶対パス）が下敷き
+        $stored = ['filemanager_path' => MODX_BASE_PATH, 'rb_base_dir' => MODX_BASE_PATH . 'content/', 'default_role' => '2'];
+        $snapshot = EvoSettingsForm::snapshot($stored, []);
+        // ほかの人が何も変えずに保存すると、画面に出ている値が行に入る
+        $saved = [
+            'filemanager_path' => '[(base_path)]',
+            'rb_base_dir' => '[(base_path)]content/',
+            'email_method' => 'mail',
+            'emailsubject' => lang('emailsubject_default'),
+            'default_role' => '2',
+        ];
+        $this->assertSame([], EvoSettingsForm::changedKeys($snapshot, $saved + $stored));
+        // 複数行の欄は、何も変えずに保存すると改行が CRLF になる
+        $mail = EvoSettingsForm::snapshot(['site_slogan' => "a\nb"] + $stored, []);
+        $this->assertSame([], EvoSettingsForm::changedKeys($mail, ['site_slogan' => "a\r\nb"] + $stored));
+        $this->assertEqualsCanonicalizing(
+            ['filemanager_path', 'email_method'],
+            EvoSettingsForm::changedKeys($snapshot, ['filemanager_path' => '[(base_path)]assets/', 'email_method' => 'smtp'] + $saved + $stored)
+        );
     }
 
     public function testSnapshotIsKeptPerScreenInSession(): void

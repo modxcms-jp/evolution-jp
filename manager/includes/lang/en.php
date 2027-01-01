@@ -594,6 +594,7 @@ return [
     "shell_session_expired" => 'Your session has expired, so your changes were not saved. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
     "shell_session_lost" => 'Your session has expired. What you entered is still on this screen. Log in to the manager in another tab, then come back to this screen and you will be able to save.',
     "shell_session_renewed" => 'You are logged in again. Please save once more.',
+    "shell_pane_dirty" => 'This change cannot be saved while the screen behind has unsaved changes. Save or close that screen first, then make the change.',
     "show_password" => 'Show password',
     "sidebar" => 'Sidebar',
     "more_actions" => 'More actions',

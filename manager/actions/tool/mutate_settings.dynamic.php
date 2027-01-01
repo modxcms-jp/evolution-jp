@@ -75,9 +75,16 @@ if ($restored) {
         ))));
         sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
         ?>
-        <input type="hidden" name="settings_snapshot" value="<?= hsc(EvoSettingsForm::rememberSnapshot(
-            EvoSettingsForm::snapshot($stored, (array)sessionv('pluginSettingNames.system', []))
-        )) ?>"/>
+        <?php
+        // 差し戻した画面は、断ったときの保存値の控えを引き継ぐ（出し直すまでの間の保存を、次の保存で知らせる）
+        $snapshotId = $restored ? (string)($values['settings_snapshot'] ?? '') : '';
+        if (EvoSettingsForm::recallSnapshot($snapshotId) === null) {
+            $snapshotId = EvoSettingsForm::rememberSnapshot(
+                EvoSettingsForm::snapshot($stored, (array)sessionv('pluginSettingNames.system', []))
+            );
+        }
+        ?>
+        <input type="hidden" name="settings_snapshot" value="<?= hsc($snapshotId) ?>"/>
         <div class="settings-screen" id="settingsScreen"
              data-remember="<?= config('remember_last_tab') == 0 ? '0' : '1' ?>"
              data-count-text="<?= hsc(lang('settings_search_count')) ?>"

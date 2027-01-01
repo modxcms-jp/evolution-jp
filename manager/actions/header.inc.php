@@ -84,6 +84,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
             EvoShell.saveRejectedMessage = <?= js_literal(lang('shell_save_rejected')) ?>;
             EvoShell.sessionLostMessage = <?= js_literal(lang('shell_session_lost')) ?>;
             EvoShell.sessionRenewedMessage = <?= js_literal(lang('shell_session_renewed')) ?>;
+            EvoShell.paneDirtyMessage = <?= js_literal(lang('shell_pane_dirty')) ?>;
         }
         EvoDialog.cancelLabel = <?= js_literal(lang('cancel')) ?>;
         EvoDialog.closeLabel = <?= js_literal(lang('close')) ?>;

@@ -25,6 +25,10 @@
     let deferred = [];
     // モーダルを開く前にフォーカスのあった要素(押したボタンやリンク)。閉じたときに、そこへフォーカスを戻す
     let modalOpener = null;
+    // 履歴の項目（「進む」・再読み込み）から開き直すモーダルの中身を待っているか
+    let reopeningModal = false;
+    // 本文で、利用者が入力や変更をしたか（未保存の印を追わない画面の欄も数える）。画面を差し替えると戻る
+    let paneTouched = false;
     // openPicker/openFilePickerで開いたピッカーの選択結果を受け取るコールバック
     let pickerCallback = null;
     // 画面を差し替える要求（request()）を始めた順の番号。本体(#mainPane)とモーダルは別に数える。
@@ -368,6 +372,7 @@
         commitFocusedField(pane);
         // 未保存の印は、画面を実際に差し替えるここで消す（送信を始めた時点では消さない）
         window.documentDirty = false;
+        paneTouched = false;
         pane.classList.add('evo-pane-pending');
         pane.innerHTML = html;
         pane.scrollTop = 0;
@@ -470,6 +475,34 @@
         window.history.go(delta);
     }
 
+    // モーダルのために積んだ履歴を戻し終えてから then を呼ぶ
+    function afterModalEntry(then) {
+        if (traversal) {
+            deferred.push(then);
+        } else if (modalEntry()) {
+            traverse(-1, then);
+        } else {
+            then();
+        }
+    }
+
+    function reopenModal(url) {
+        EvoShell.openModal(url);
+        reopeningModal = true;
+    }
+
+    // 本文の画面を取り直すと、入力が消えるか
+    function hasPaneInput() {
+        return !!window.documentDirty || paneTouched;
+    }
+
+    // 保存すると管理画面の開き直しが要る欄（data-needs-clean-pane は保存している値）を、変えたか
+    function changesCleanPaneField(form) {
+        return Array.from(form.querySelectorAll('[data-needs-clean-pane]')).some(function (field) {
+            return field.value !== field.getAttribute('data-needs-clean-pane');
+        });
+    }
+
     // 背後の画面の URL か（ハッシュと open の違いは見ない）
     function isCurrentScreen(url) {
         const screen = value => withoutOpenParam(value).split('#')[0];
@@ -516,7 +549,13 @@
             '<div id="evoShellModalBody"></div>' +
             '<div id="evoShellModalFooter"></div>' +
             '</div>';
-        document.body.appendChild(overlay);
+        // 本文より前に置き、同じ id があっても、モーダルの中の label と getElementById が中の要素を指すようにする
+        const pane = document.getElementById('mainPane');
+        if (pane && pane.parentNode === document.body) {
+            document.body.insertBefore(overlay, pane);
+        } else {
+            document.body.appendChild(overlay);
+        }
         overlay.addEventListener('click', function (e) {
             if (e.target === overlay) {
                 dismissModal();
@@ -566,13 +605,26 @@
         return { overlay: overlay, body: document.getElementById('evoShellModalBody') };
     }
 
+    // 見出しとボタンは本文の外（ヘッダー・フッター）へ移してあるので、中身と別に消す。
+    // モーダルは本文より前にあるので、残すと id が本文の要素より先に当たる
+    function clearModalChrome() {
+        document.querySelectorAll('#evoShellModalHeader h1').forEach(function (el) {
+            el.remove();
+        });
+        document.getElementById('evoShellModalFooter').innerHTML = '';
+        document.getElementById('evoShellModal').removeAttribute('aria-labelledby');
+    }
+
     // reloadMain=falseなら、モーダル内の保存(modalDirty)があっても背後の#mainPaneを再取得しない
     // (閉じた直後に別の画面へnavigateする場合、再取得と競合して古い画面が残るのを防ぐ)。
-    // 背後が未保存(documentDirty)のときも再取得しない
-    // after は、積んだ履歴を戻し終えたあとに呼ぶ
+    // 背後で入力していたときも再取得しない
+    // after は、積んだ履歴を戻し終えたあとに呼ぶ（もう閉じていても呼ぶ）
     function closeModal(reloadMain, after) {
         const overlay = document.getElementById('evoShellModalOverlay');
         if (!overlay || overlay.classList.contains('hidden')) {
+            if (after) {
+                afterModalEntry(after);
+            }
             return;
         }
         const body = document.getElementById('evoShellModalBody');
@@ -580,6 +632,8 @@
             teardownPane(body);
             body.innerHTML = '';
         }
+        clearModalChrome();
+        reopeningModal = false;
         currentModalUrl = '';
         pickerCallback = null;
         modalUnsaved = false;
@@ -600,8 +654,8 @@
         document.dispatchEvent(new CustomEvent('evoshell:modalclose'));
         const finish = function () {
             // モーダルで保存された変更を背後の画面へ反映する(#mainPaneを黙って再取得)。
-            // 背後が未保存なら、取り直すと書きかけが消えるので取り直さない
-            if (saved && reloadMain !== false && !window.documentDirty) {
+            // 背後で入力していたら、取り直すと消えるので取り直さない
+            if (saved && reloadMain !== false && !hasPaneInput()) {
                 request(currentUrl, { method: 'GET' }, false);
             }
             if (after) {
@@ -609,11 +663,7 @@
             }
         };
         // 「戻る」でなく閉じたときは、積んだ履歴を戻す
-        if (modalEntry()) {
-            traverse(-1, finish);
-        } else {
-            finish();
-        }
+        afterModalEntry(finish);
     }
 
     function applyModalFragment(html, finalUrl) {
@@ -630,6 +680,7 @@
         if (finalUrl) {
             currentModalUrl = finalUrl;
         }
+        reopeningModal = false;
         teardownPane(body);
         body.classList.add('evo-pane-pending');
         body.innerHTML = html;
@@ -666,8 +717,11 @@
             header.querySelectorAll('h1').forEach(function (el) {
                 el.remove();
             });
+            modal.removeAttribute('aria-labelledby');
             if (heading) {
                 heading.classList.add('evo-titlebar-title');
+                heading.id = heading.id || 'evoShellModalTitle';
+                modal.setAttribute('aria-labelledby', heading.id);
                 header.insertBefore(heading, closeButton);
             }
         }
@@ -679,6 +733,16 @@
                 window.MODXSortable.init(body);
             }
             document.dispatchEvent(new CustomEvent('evoshell:modalload'));
+            // 知らせを出す script だけの応答（権限が無いときの dumpError() など）は、空のモーダルを残さない
+            const shown = Array.from(body.childNodes).some(function (node) {
+                return node.nodeType === Node.ELEMENT_NODE
+                    ? !node.matches('script, style, link')
+                    : node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '';
+            });
+            if (!shown && !heading && !actions) {
+                closeModal();
+                return;
+            }
             const guard = modalGuardForm();
             if (!guard) {
                 return;
@@ -1205,6 +1269,10 @@
                             // CSRFトークンの不一致（ログインし直したあとの保存など）の、文字だけの 403。
                             // 画面と入力は残して知らせる
                             reportRejectedPost(EvoShell.saveRejectedMessage, !isModalTarget);
+                        } else if (isPost && isModalTarget && modalGuardForm() && (!response.redirected || !response.ok)) {
+                            // 閉じる前に確かめる画面は、断片でない応答（WAF の 403・空の 500 など）でページを置き換えず、入力を残す。
+                            // 転送した先の画面（ログインやアップデート）は、下で開く
+                            reportFailedPost(EvoShell.networkErrorMessage, false);
                         } else if (isPost || isFullDocumentHtml(text)) {
                             // 断片で返せない応答(モジュール実行等)はドキュメントごと差し替える。
                             // document.writeはアドレスバーを更新しないため、応答先のURLで補正する
@@ -1242,7 +1310,7 @@
         const overlay = document.getElementById('evoShellModalOverlay');
         if (overlay && !overlay.classList.contains('hidden')) {
             modalDirty = true;
-        } else if (!window.documentDirty && generations.main === mainAtStart) {
+        } else if (!hasPaneInput() && generations.main === mainAtStart) {
             request(currentUrl, { method: 'GET' }, false);
         }
     }
@@ -1297,6 +1365,7 @@
         saveRejectedMessage: 'This screen could not save. Its permission to save is no longer valid, for example because you logged in again. What you entered is still on this screen. Log in to the manager in another tab, come back to this screen and save again.',
         sessionLostMessage: 'Your session has expired. What you entered is still on this screen. Log in to the manager in another tab, then come back to this screen and you will be able to save.',
         sessionRenewedMessage: 'You are logged in again. Please save once more.',
+        paneDirtyMessage: 'This change cannot be saved while the screen behind has unsaved changes. Save or close that screen first, then make the change.',
 
         // ツリーの上のピン（manager/frames/tree.php の #treePin）。押すと自動の拡縮を止め、もう一度押すと戻す
         toggleTreePin: function () {
@@ -1449,6 +1518,12 @@
                 const params = new URLSearchParams(getFormData(form, submitter));
                 const url = action.split('?')[0] + '?' + params.toString();
                 request(url, { method: 'GET' }, push, target);
+                return;
+            }
+
+            // 保存のあとの開き直しで背後の書きかけが保存できなくなる変更は、送る前に止める
+            if (isModalForm && changesCleanPaneField(form) && EvoShell.isPaneDirty()) {
+                EvoDialog.alert(EvoShell.paneDirtyMessage, '', null, { icon: 'warning' });
                 return;
             }
 
@@ -1958,8 +2033,16 @@
         const reopen = modalEntry();
         window.history.replaceState(Object.assign({ url: window.location.href }, reopen ? { evoModal: reopen } : {}), '', window.location.href);
         if (reopen && !new URL(window.location.href).searchParams.has('open') && isModalScreen(reopen)) {
-            EvoShell.openModal(reopen);
+            reopenModal(reopen);
         }
+
+        const markPaneTouched = function (e) {
+            if (e.isTrusted && e.target.closest('#mainPane')) {
+                paneTouched = true;
+            }
+        };
+        document.addEventListener('input', markPaneTouched, true);
+        document.addEventListener('change', markPaneTouched, true);
 
         // 直前に押したボタンを覚える。見えない要素(document.mutate.save.click()の合成クリック)は無視する
         document.addEventListener('click', function (e) {
@@ -2061,6 +2144,15 @@
             }
             const url = (e.state && e.state.url) ? e.state.url : window.location.href;
             const evoModal = e.state && e.state.evoModal;
+            // 開き直す中身を待つあいだに離れたら、その要求だけを無効にする。背後の画面の項目なら、背後には触らない
+            if (reopeningModal && !evoModal) {
+                reopeningModal = false;
+                generations.modal++;
+                latestDone.modal = true;
+                if (isCurrentScreen(url)) {
+                    return;
+                }
+            }
             if (modalGuardForm()) {
                 if (evoModal) {
                     return;
@@ -2081,7 +2173,7 @@
                 }
             } else if (evoModal && isCurrentScreen(url)) {
                 // 「進む」で、閉じたモーダルの項目に来た
-                EvoShell.openModal(evoModal);
+                reopenModal(evoModal);
                 return;
             }
             if (!confirmIfDirty()) {

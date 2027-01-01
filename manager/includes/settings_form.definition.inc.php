@@ -295,6 +295,8 @@ return [
                         'key' => 'manager_url_name',
                         'type' => 'text',
                         'rule' => ['type' => 'manager_url_name', 'required' => true],
+                        // 変えると管理画面の URL が変わり、背後の画面は保存できなくなる
+                        'needsCleanPane' => true,
                         'label' => lang('manager_url_name_title'),
                         'desc' => static function () {
                             $envName = getenv('MANAGER_URL_NAME');

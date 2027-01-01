@@ -19,6 +19,9 @@ $warnings = warnings($stored, $changed);
 if ($warnings) {
     // 入力を残して画面へ戻し、理由をダイアログで出す（画面は本文に重ねたモーダルなので、ページ全体の応答を返さない）
     keepInput((array)$changed);
+    sessionv('*mgrFormValues.17.settings_snapshot', EvoSettingsForm::rememberSnapshot(
+        EvoSettingsForm::snapshot($stored, (array)sessionv('pluginSettingNames.system', []))
+    ));
     manager()->noticeDialog(implode('<br>', array_map(static function ($warning) {
         return nl2br(hsc($warning));
     }, $warnings)), lang('warning'));
