@@ -58,12 +58,12 @@ mm_gmap.draw = function (mapContainerId) {
   }
 
   google.maps.event.addListener(mm_gmap.map[tvId], 'dblclick', function (point) {
-    mm_gmap.addMarker(point.latLng, tvId);
+    mm_gmap.selectPosition(point.latLng, tvId);
   });
 };
 
 mm_gmap.addMarker = function (myLatLng, tvId) {
-  // 値を入れても change は起こさない（今までどおり、未保存の扱いにしない）
+  // 画面を開いたときにも通るので、change は起こさない（利用者が選んだときは selectPosition() が起こす）
   const field = document.getElementById(tvId);
   if (mm_gmap.marker[tvId]) {
     mm_gmap.marker[tvId].setMap(null);
@@ -82,8 +82,15 @@ mm_gmap.addMarker = function (myLatLng, tvId) {
   google.maps.event.addListener(mm_gmap.marker[tvId], "dragend", function (point) {
     if (field) {
       field.value = point.latLng.lat() + ',' + point.latLng.lng();
+      MM.fire(field, 'change');
     }
   });
+};
+
+// 利用者が地図か検索で選んだ位置を入れる
+mm_gmap.selectPosition = function (myLatLng, tvId) {
+  mm_gmap.addMarker(myLatLng, tvId);
+  MM.fire(document.getElementById(tvId), 'change');
 };
 
 mm_gmap.geoSearch = function (mapContainerId) {
@@ -95,7 +102,7 @@ mm_gmap.geoSearch = function (mapContainerId) {
   geocoder.geocode({ 'address': mm_gmap.addressField[tvId].value }, function (results, status) {
     if (status == google.maps.GeocoderStatus.OK) {
       let loc = results[0].geometry.location;
-      mm_gmap.addMarker(loc, tvId);
+      mm_gmap.selectPosition(loc, tvId);
     } else {
       // status は Google の応答コード（ZERO_RESULTS など）。EvoDialog の message は HTML なのでエスケープする
       EvoDialog.alert(mm_gmap.notFoundMessage + ' (' + Evo.escapeHtml(status) + ')', '', null, {icon: 'warning'});

@@ -8,7 +8,11 @@ var mmSynchFields = {
                 if (i === j) { return; }
                 source.forEach(function (el) {
                     el.addEventListener('keyup', function () {
-                        MM.setValue(target, this.value);
+                        const value = this.value;
+                        // キーを押しただけで値が同じ欄は、変えた欄にしない
+                        const different = target.filter(function (field) { return field.value !== value; });
+                        MM.setValue(different, value);
+                        MM.fire(different, 'change');
                     });
                 });
             });
