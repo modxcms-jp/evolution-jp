@@ -221,10 +221,28 @@ class ManagerAPI
         foreach ($lists as $name) {
             $values[$name] = (array)($values[$name] ?? []);
         }
+        $this->markFormRestored();
         return array_merge($content, $values);
     }
 
-    // load saved form values into $_POST
+    /** @var bool この応答の画面に、保存されていない入力を重ねたか */
+    private $formRestored = false;
+
+    /**
+     * loadFormValues() の入力を画面に重ねたら呼ぶ。画面の documentDirty が true になり、保存せずに移るときに確認が出る
+     * （evoRenderPaneFooterExtras() が出力する）
+     */
+    public function markFormRestored(): void
+    {
+        $this->formRestored = true;
+    }
+
+    public function isFormRestored(): bool
+    {
+        return $this->formRestored;
+    }
+
+    // saveFormValues() でセッションに残した入力を読み出す。画面に重ねたら markFormRestored() を呼ぶ
     public function loadFormValues()
     {
         if (!$this->hasFormValues()) {
@@ -284,39 +302,29 @@ class ManagerAPI
         return $alias;
     }
 
+    /**
+     * 「フォルダ内の連番」（automatic_alias=2）のエイリアスを返す。同じ親の数字のエイリアスの最大値に 1 を足し、
+     * 重複の確かめ（DocAPI::findDuplicateAlias()）に当たる番号は飛ばす
+     */
     public function get_alias_num_in_folder($id = '0', $parent = '0')
     {
-        $rs = db()->select(
-            'MAX(cast(alias as SIGNED))',
-            '[+prefix+]site_content',
-            sprintf(
-                "id<>'%s' AND parent='%s' AND alias REGEXP '^[0-9]+$'",
-                (int)$id,
-                (int)$parent
-            )
-        );
-        $_ = db()->getValue($rs);
-        if (empty($_)) {
-            $_ = 0;
-        }
-        $_++;
-        while (!isset($noduplex)) {
-            $rs = db()->select(
-                'id',
+        $max = db()->getValue(
+            db()->select(
+                'MAX(cast(alias as SIGNED))',
                 '[+prefix+]site_content',
                 sprintf(
-                    "id='%s' AND parent=%s AND alias=''",
-                    $_,
+                    "id<>%d AND parent=%d AND alias REGEXP '^[0-9]+$'",
+                    (int)$id,
                     (int)$parent
                 )
-            );
-            if (db()->count($rs) == 0) {
-                $noduplex = true;
-            } else {
-                $_++;
-            }
+            )
+        );
+        evo()->loadExtension('DocAPI');
+        $number = (int)$max + 1;
+        while (evo()->doc->findDuplicateAlias($id, (string)$number, $parent)) {
+            $number++;
         }
-        return $_;
+        return $number;
     }
 
     public function modx_move_uploaded_file($tmp_path, $target_path)

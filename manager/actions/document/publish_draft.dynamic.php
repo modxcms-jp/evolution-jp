@@ -35,6 +35,8 @@ if (manager()->hasFormValues()) {
     $restored = manager()->loadFormValues();
     if ((int)array_get($restored, 'id', 0) !== (int)$docid) {
         $restored = [];
+    } else {
+        manager()->markFormRestored();
     }
 }
 $reserve = array_get($restored, 'publishoption') === 'reserve';
