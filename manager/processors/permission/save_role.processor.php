@@ -74,15 +74,10 @@ if ($mode === 'edit' && !ManagerAPI::isAdminRole($fields) && manager()->isLastAd
 
 if ($mode === 'new') {
     $id = db()->insert($fields, '[+prefix+]user_roles');
-    $saved = (bool)$id;
 } else {
     // 変更はログイン中のユーザーにも次のリクエストで反映される（accesscontrol.inc.php）
-    $saved = (bool)db()->update($fields, '[+prefix+]user_roles', "id='{$id}'");
+    db()->update($fields, '[+prefix+]user_roles', "id='{$id}'");
 }
-if (!$saved) {
-    $refuse(lang('role_save_failed'));
-}
-
 $notices = [];
 if ($limited['removed']) {
     $notices[] = sprintf(lang('notice_role_permissions_not_held'), hsc(implode(', ', $limited['removed'])));

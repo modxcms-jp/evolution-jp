@@ -571,7 +571,6 @@ return [
     "resources_in_container_no" => 'サブリソースはありません。',
     "role" => 'ロール',
     "role_name_required" => 'ロール名を入力してください。',
-    "role_save_failed" => 'ロールを保存できませんでした。システムログを確認してください。',
     "roles" => 'ロール管理',
     "run_module" => 'モジュールの実行',
     "saturday" => '土',

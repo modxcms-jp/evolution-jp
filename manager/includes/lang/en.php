@@ -569,7 +569,6 @@ return [
     "resources_in_container_no" => 'This Container does not have child-Resources.',
     "role" => 'Role',
     "role_name_required" => 'Enter a role name.',
-    "role_save_failed" => 'The role could not be saved. Check the system log.',
     "roles" => 'Roles',
     "run_module" => 'Run Module',
     "saturday" => 'Saturday',
