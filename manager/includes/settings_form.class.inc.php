@@ -335,7 +335,7 @@ final class EvoSettingsForm
 
     /**
      * render() の中でプラグインのイベント（OnInterfaceSettingsRender など）が出した欄の名前。
-     * ユーザーの画面（user・profile）でだけ集める。render() の後に呼ばないと空
+     * render() の後に呼ばないと空
      */
     public function pluginFieldNames(): array
     {
@@ -438,9 +438,7 @@ final class EvoSettingsForm
         if ($output === '') {
             return '';
         }
-        if (!$this->isSystem()) {
-            $this->pluginFieldNames = array_merge($this->pluginFieldNames, self::fieldNames($output));
-        }
+        $this->pluginFieldNames = array_merge($this->pluginFieldNames, self::fieldNames($output));
         $heading = '';
         foreach ($tab['sections'] ?? [] as $section) {
             if (!empty($section['title'])) {

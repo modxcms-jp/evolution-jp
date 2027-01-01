@@ -104,7 +104,7 @@
 - **対応済みの範囲**: サイトの API の入口 `api.php` は、`messageQuit()` の HTML の代わりに JSON の 500 を返す（`DocumentParser::$errorResponder`。#671）。ファイルピッカーの `manager/media/browser/evo/api.php` も同じ仕組みで、`{"error": {"code": "internal_error", ...}}` の 500 を返す（#2652）
 - **関連 Issue**: #671・#2652
 
-## システム設定の保存が、送られたキーをすべて保存する
+## システム設定の保存が、送られたキーをすべて保存する [解決済] 2027-01-01（#2661）
 
 - **発見日**: 2026-11-05
 - **発見元**: システム設定の画面を定義から組む ExecPlan（`.agent/plans/archive/2026-11-08-settings-screen-definition.md`）の着手前の調査
