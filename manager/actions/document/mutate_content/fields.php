@@ -598,13 +598,15 @@ function fieldSyncsite()
         '[+prefix+]system_settings',
         "setting_name='cache_type'"
     );
+    // 開き直し・差し戻しでは、送られた値にする
+    $isOn = (string) doc('syncsite', '1') !== '0';
     $body = html_tag(
         'input',
         [
             'name' => 'syncsitecheck',
             'type' => 'checkbox',
             'class' => 'checkbox',
-            'checked' => null,
+            'checked' => $isOn ? null : '',
             'disabled' => !$cache_type ? null : '',
             'onclick' => 'changestate(document.mutate.syncsite);'
         ]
@@ -614,7 +616,7 @@ function fieldSyncsite()
             [
                 'type' => 'hidden',
                 'name' => 'syncsite',
-                'value' => 1
+                'value' => $isOn ? 1 : 0
             ]
         )
         . tooltip(lang('resource_opt_emptycache_help'));

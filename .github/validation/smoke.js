@@ -19,6 +19,7 @@ const { checkDocumentGroups } = require('./smoke-document-groups');
 const { checkSettings } = require('./smoke-settings');
 const { checkDbDown } = require('./smoke-db-down');
 const { checkMissingRow } = require('./smoke-missing-row');
+const { checkUnchecked } = require('./smoke-unchecked');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -5122,6 +5123,7 @@ function updateRecord(tags) {
         await checkSettings(browser, check);
         await checkDbDown(check);
         await checkMissingRow(browser, check);
+        await checkUnchecked(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
