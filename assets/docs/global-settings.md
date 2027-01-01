@@ -10,7 +10,7 @@
 'new_setting_name' => 'default_value',
 ```
 
-新しい設定は原則ここに足す（既定値の正本は `default.config.php` の 1 か所。読み込み時に補われ、DB には書かない）。
+新しい設定は原則ここに足す（既定値の正本は `default.config.php` の 1 か所。読み込み時に補われるので、インストールやアップデートで行を足さない。管理画面でシステム設定を保存したときは、画面に無いキーも含めて、既定値が DB に書かれる）。
 
 言語ごとに文面が違うもの（メールの文面 `websignupemail_message`・`webpwdreminder_message`）は `default.config.php` に置けない。インストールと、既存のサイトを上げる手順（`EvoSetup::seedMailTexts()`。Web のインストーラー・アップデーターと CLI の `migrate` が呼ぶ）が、`system_settings` に行が無いときだけ、そのサイトの管理画面の言語ファイルの文面を入れる（設定を保存しなくてよい。既にある行は、空にしたものも書き換えない）。設定名と言語キーの対応は `EvoSettingsForm::MAIL_TEXT_LANG_KEYS` が正本で、設定画面の定義もこれを使う。
 
@@ -45,7 +45,7 @@
 - `rule`: `text` の値の決まり。種類と書き方は `assets/docs/request-input.md` の「値の決まりを確かめる」。保存のときに、今の値から変えた項目だけを `EvoSettingsForm::problems()` が確かめ、合わなければ何も保存せずに、入力を残して設定画面へ戻す。比べるのは欄に入力した形の値（`fromInput` を通す前）。確かめるのはシステム設定の画面だけで、ユーザー編集画面・プロフィールは、まだ確かめない
 - `showIf`: `['use_browser', '1']` のように書くと、そのラジオがその値のときだけ行を出す。出し入れは `manager/actions/tool/mutate_settings/functions.js` が `data-show-if` を見て行う。プラグインが出す HTML も同じ属性を付ければ、読み込み時とラジオを切り替えたときに一緒に出し入れされる
 - タブの中を小見出しで分けるときは、`sections` の section の `title` に `lang('settings_section_…')` を書く。`<h3 class="settings-section">` の次に表が続く形で出る（`null` なら見出しなしの 1 つの表）。見た目は `manager/media/style/common/shell.css` の `.tab-page .settings-section` の 2 つの規則（小見出しの `.tab-page .settings-section` と、直前の表の下の余白の `.tab-page > :has(+ .settings-section)`）で決まり、テーマには足さない。文言は `label` と同じ信頼する HTML
-- 設定でない欄（hidden など）を足したときは、`save_settings.processor.php` の `nonSettingKeys()` に入れて保存しないようにする。設定の欄を足すだけなら触らない
+- 設定でない欄（hidden など）は、`key` の行にしなければ保存されない（保存されるキーは「5. 保存されるキー」）
 
 入力エラーで保存が止まって画面に戻ったときの打った値は、`EvoSettingsForm::systemValues()` が行に重ねるので、行ごとの対応は要らない。ただし `password` 型（`smtppw`）は伏せ字のまま。
 
@@ -82,6 +82,15 @@ user・profile の描き方（システム設定との違い）:
 - 保存した値（空にした値も）は DB が優先される
 - **フレンドリー URL の `.htaccess`**: フレンドリー URL は標準なので、Web のインストーラー・アップデーター（`EvoSetup::ensureHtaccess()`）が、`.htaccess` が無いときは `sample.htaccess` から置く（IIS では置かない）。既にある `.htaccess` に書き換えの規則（`RewriteEngine`）が無いときは、`sample.htaccess` の目印（`# BEGIN MODX` 〜 `# END MODX`）で囲んだ部分を末尾に足し、それより前の行は変えない。本体が書き換えるのは目印の中だけで、目印の外に利用者が書いた規則には触らない。足せない（書き込めない・`sample.htaccess` が無い）ときは、結果の画面と設定の保存で、足すよう案内する。設定の保存（`save_settings.processor.php`）でも `friendly_urls` が `1` のときに置き、既にある `.htaccess` の `RewriteBase` を合わせる（目印があればその中だけ）。どちらも `manager/includes/htaccess.class.inc.php` の `EvoHtaccess::ensure()`。CLI の `php evo.php migrate`（と `system:upgrade`）は、`--base-url` でサイトの設置場所を渡したときだけ Web のアップデーターと同じ `EvoSetup::ensureHtaccess()` を通す（アップデート待ちでなくても通す）。渡さなければ書き換えず、無い・規則が無いときに警告だけを出す（`EvoHtaccess::state()`）。配布物の名前は `sample.htaccess` のまま（上書き展開で利用者の `.htaccess` を消さないため）。規則は `<IfModule mod_rewrite.c>` で囲まない（mod_rewrite が無いときに黙って 404 に落ちると、原因に気づけないため）
 
+## 5. 保存されるキー
+
+システム設定の保存（`save_settings.processor.php` の `allowedSettingNames()`）は、次のキーだけを `system_settings` に書く。
+
+- 定義の `system` の行の `key`（`EvoSettingsForm::names('system')`）と、`default.config.php` のキー、`site_id`・`settings_version`
+- プラグインが `OnSiteSettingsRender`・`OnSystemSettingsRender` などで出した HTML にある欄の名前。画面を表示したときに、イベントの出力から取ってセッションの `pluginSettingNames.system` に覚える
+
+プラグインの欄は、イベントの HTML に書く。JS であとから足した欄と、`disabled` を付けて出した欄（JS で有効にしても）は保存されない。画面の HTML に無いキーが送られたときは、保存せずに、名前をシステムログに残す（`Settings not saved because …`）。前からある行は消さない。
+
 ## 設定画面のタブ構成
 
 すべて `manager/includes/settings_form.definition.inc.php` に書かれている。タブの id は `settingsTab` に英語の名前を付けたもの。「末尾のイベント」は、タブの定義の `event`（`'event' => 'OnSiteSettingsRender'`）で、そのタブの末尾に出るプラグインの欄。最後の小見出しの表とは別の表に出し、タブに小見出しがあるときだけ小見出し「プラグイン」（`settings_section_plugins`）を付ける。出力が空なら何も出さない。`OnSystemSettingsRender` だけは全タブの後ろ・表の外で呼ぶ。
@@ -107,8 +116,7 @@ user・profile の描き方（システム設定との違い）:
 ## 注意事項
 
 - SQLファイルでの設定追加は不要（`default.config.php` のみで管理）
-- `save_settings.processor.php` は POST データと `default.config.php` をマージし `REPLACE INTO` で保存
-- 設定でない項目の扱いは「3. 設定画面への表示」の `nonSettingKeys()` を参照
+- `save_settings.processor.php` は、送られた値のうち保存してよいキー（「5. 保存されるキー」）に `default.config.php` の既定値を補い、`REPLACE INTO` で保存する
 - 設定値の取得は `config('setting_name', $default)`（`evo()->config()` と同じ）を正とする。`default.config.php` にあるキーは読み込み時に既定値で補われるので `null` にならない。第 2 引数の既定値が効くのは、`default.config.php` にも無いキーだけ（無ければ `null`）。`evo()->getConfig()` は既定値が `''` の別の読み方で、同じ値を返す
 - 管理画面では、設定値を `extract()` でグローバル変数にしない。`global $site_url`・`$GLOBALS['manager_theme']`・`$modx->event->getGlobalVariable('…')` では読めない。ユーザーごとの設定は重ねた後の値が返る
 - プラグイン・モジュールも `evo()->config('キー')` で読む。消した `settings.inc.php`・`user_settings.inc.php` は include しない。同梱のプラグイン・モジュール（TinyMCE 7 を含む）で、これらの変数に頼るものが無いことは確かめてある

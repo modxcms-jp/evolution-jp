@@ -52,11 +52,17 @@ $values = EvoSettingsForm::systemValues($stored);
         ?>
         <div class="tab-pane" id="settingsPane">
             <?php
-            echo (new EvoSettingsForm(EvoSettingsForm::definition(), $values, $stored))->render();
+            $settingsForm = new EvoSettingsForm(EvoSettingsForm::definition(), $values, $stored);
+            $settingsHtml = $settingsForm->render();
             $evtOut = evo()->invokeEvent('OnSystemSettingsRender');
-            if (is_array($evtOut)) {
-                echo implode('', $evtOut);
-            }
+            $pluginHtml = is_array($evtOut) ? implode('', $evtOut) : '';
+            echo $settingsHtml, $pluginHtml;
+            // 保存の処理（save_settings.processor.php）が、プラグインの欄だけを設定として受け、画面に無いキーをログに残すために使う
+            sessionv('*pluginSettingNames.system', array_values(array_unique(array_merge(
+                $settingsForm->pluginFieldNames(),
+                EvoSettingsForm::fieldNames($pluginHtml)
+            ))));
+            sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
             ?>
         </div>
     </div>
