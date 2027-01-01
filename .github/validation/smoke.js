@@ -75,7 +75,7 @@ function updateRecord(tags) {
             JSON.stringify(groupSummary));
 
         // 2-2. エレメントの種類ごとの一覧（a=138〜142）とカテゴリー一覧（a=143）を、シェルの移動と全体の読み込みの両方で開く。
-        // 画面の番号は、ヘッダーとフッターを出す番号の一覧（manager/index.php）に書き漏らすと、全体の読み込みだけが壊れる
+        // 番号の表（EvoManagerActions）の layout を書き漏らすと、全体の読み込みだけが壊れる
         const elementLists = [
             [138, '[data-element-list="template"]'], [139, '[data-element-list="tmplvar"]'],
             [140, '[data-element-list="chunk"]'], [141, '[data-element-list="snippet"]'],

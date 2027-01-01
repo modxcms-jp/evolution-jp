@@ -272,6 +272,14 @@ frameset 時代のコードは、`top.main`・`parent.tree`・`top.mainMenu` の
 
 互換の名前は、外部のプラグイン・モジュール・テーマのために残す。本体の中には、まだ `top.`・`parent.` の書き方で使っている箇所がある（`move_document.dynamic.php`・`move_document.processor.php`、同梱の docmanager など）。これらを書き換えても、互換の名前は消さない。消すときは、外部への影響を Issue で調べてから決める。
 
+## 画面・処理の番号を足す
+
+画面と処理は番号（URL の `a`）で呼ぶ。番号の定義は `EvoManagerActions`（`manager/includes/manager_actions.class.inc.php`）の表に 1 行で書き、`manager/index.php`（振り分け・ヘッダーとフッター・操作ログ）、`setView()`（直前の画面）、`actionlist.inc.php`（操作ログの名前）が読む。
+
+- ファイルを読むだけの番号は `file` に書く。前後に別の処理が要る番号だけ `file` を書かず、`manager/index.php` の `switch` に置く
+- 次の 3 つは役割が別なので、表の外にある。当てはまる番号は、それぞれにも書く: 入口の権限（`ManagerAPI::ROUTE_OPERATIONS`。`permissions.md`）、状態を変える処理の CSRF の確かめ（`csrfProtectedActions()`）、保存後の戻り先（`EvoFormFlow::SCREENS`）
+- 廃止した番号は、名前だけを `NAMES_ONLY` に移す（過去の操作ログのため）
+
 ## タイトル（`<title>`）
 
 書式「画面名 | サイト名」の正本は `manager_title($screen)`（`manager/includes/helpers.php`。エスケープ前の文字列を返し、出力の直前で `hsc()`）。ログイン画面もこれを使う。管理画面の `header.inc.php` は、書式（画面名の位置に `{screen}`）とサイト名だけのタイトルを `<title>` の `data-format` / `data-site-only` に渡し、`shell.js` の `updateDocumentTitle()` が `#mainPane` の最初の `<h1>` の文字を当てはめる（h1 が無ければサイト名だけ）。見出しと違う名前をタブに出したい画面は、`#mainPane` の中の要素に `data-page-title="..."`（tpl を `parseText()` に通す画面では、値は `hsc_for_tpl()`。タグ解析を通るため）を付ける。空でなければ h1 より優先する（例: 文書の編集画面は、既存の文書なら pagetitle）。全体の読み込み時と、`#mainPane` の差し替え後に呼ぶ。画面に画面名を付けるには、その画面に `<h1>` を置く。

@@ -7,7 +7,7 @@
  *               db()->escape() や (int)・*_intvar()・*_uintvar() を通さずに、SQL の文字列へ埋め込む・DB の呼び出しや where() へ渡す書き方。
  *               値を代入した変数・配列も追う（同じファイルの中で、上から順に）
  *   js-escape   <script> の中へ埋め込む値に addslashes() や db()->escape() を使う書き方（js_literal() を使う）
- *   csrf-action manager/index.php で processor を読み込むアクションのうち、
+ *   csrf-action 番号の表（manager/includes/manager_actions.class.inc.php）で processor を読み込むアクションのうち、
  *               csrfProtectedActions() の一覧にも、このスクリプトの除外リストにも載っていないもの
  *   csrf-get    非推奨の csrfUrl() / EvoCsrf.url() の使用。状態を変える操作は GET では受け付けない（405）ので、
  *               リンク・ボタンには data-evo-post 属性を付け、JS からは EvoCsrf.post() で送る
@@ -1000,35 +1000,38 @@ function lintSuperglobal($file)
 
 function lintCsrfActions($root, $excluded)
 {
-    $indexFile = $root . '/manager/index.php';
-    $toks = tokens($indexFile);
+    $file = $root . '/manager/includes/manager_actions.class.inc.php';
+    $actions = processorActionList($file);
+    if (!$actions) {
+        fwrite(STDERR, "{$file} から、processor を読む番号を読み取れません\n");
+        exit(2);
+    }
     $protected = csrfProtectedActionList($root . '/manager/includes/csrf_token.php');
     $out = [];
-    $pending = [];
-    $n = count($toks);
-    for ($i = 0; $i < $n; $i++) {
-        $t = $toks[$i];
-        if ($t[0] === T_CASE && isTok($toks[$i + 1] ?? null, T_LNUMBER)) {
-            $pending[(int)$toks[$i + 1][1]] = $toks[$i + 1][2];
-            continue;
-        }
-        if ($t[0] === T_BREAK) {
-            $pending = [];
-            continue;
-        }
-        if ($t[0] === T_VARIABLE && $t[1] === '$prc_path' && $pending) {
-            foreach ($pending as $action => $line) {
-                if (!isset($protected[$action]) && !isset($excluded[$action])) {
-                    $out[] = violation($indexFile, $line, 'csrf-action', sprintf(
-                        'a=%d は processor を読み込むが、csrfProtectedActions() の一覧にも、security-lint.php の除外リストにもない',
-                        $action
-                    ));
-                }
-            }
-            $pending = [];
+    foreach ($actions as $action => $line) {
+        if (!isset($protected[$action]) && !isset($excluded[$action])) {
+            $out[] = violation($file, $line, 'csrf-action', sprintf(
+                'a=%d は processor を読み込むが、csrfProtectedActions() の一覧にも、security-lint.php の除外リストにもない',
+                $action
+            ));
         }
     }
     return $out;
+}
+
+// 画面・処理の番号の表で、file が processors/ の下の番号 => 行（読み込みはせず、字句から読む）
+function processorActionList($file)
+{
+    $actions = [];
+    $number = null;
+    foreach (tokens($file) as $t) {
+        if ($t[0] === T_LNUMBER) {
+            $number = $t;
+        } elseif ($number && $t[0] === T_CONSTANT_ENCAPSED_STRING && strpos(trim($t[1], '\'"'), 'processors/') === 0) {
+            $actions[(int)$number[1]] = $number[2];
+        }
+    }
+    return $actions;
 }
 
 // csrfProtectedActions() が返す配列のキー（読み込みはせず、字句から読む）

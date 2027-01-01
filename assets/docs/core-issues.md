@@ -185,14 +185,14 @@
 - **改善案**: ウェブユーザーにも「ログイン状態を維持」が必要なら、#1893 で作る `EvoCookieToken`（cookie に識別子、DB にはハッシュだけ）の上に、ウェブユーザー用の表と、公開側での自動のログインを追加する。必要なければ、働いていない `rememberme` の入力と変数を削除する
 - **関連 Issue**: #1893（管理画面の分だけを作る。ウェブユーザーには広げないと決めた）
 
-## 画面の番号（a）の登録が何か所にも分かれている
+## 画面の番号（a）の登録が何か所にも分かれている [解決済] 2027-01-01（#2655）
 
 - **発見日**: 2026-12-17
 - **発見元**: エレメント管理画面を種類ごとの画面に分ける ExecPlan（`.agent/plans/archive/2026-12-18-element-type-screens.md`、#2089）
 - **ファイル**: `manager/index.php`（ヘッダーを出す番号の一覧・`switch`・フッターを出す番号の一覧）、`manager/includes/extenders/ex_managerapi.php`（`setView()` の番号の一覧・`ROUTE_OPERATIONS`）、`manager/includes/actionlist.inc.php`、`manager/includes/form_flow.class.inc.php`（`SCREENS`）、`manager/includes/csrf_token.php`（`csrfProtectedActions()`）
-- **課題**: 画面を 1 つ足すと、番号を最大で 7 か所に書く（状態を変える処理の番号は、`csrfProtectedActions()` にも書く）。画面にヘッダーとフッターを付けるかは、`manager/index.php` の 2 つの一覧（`switch` の前と後ろ）が別々に持っている。片方に書き漏らしても、シェルの中の移動（断片の応答）では気づかず、URL を直接開いたとき（ページ全体の読み込み）だけ壊れる。今も 2 つの一覧は合っていない。スタイルガイド（a=201。`manager/actions/report/styleguide.static.php`）はヘッダーの一覧にだけあり、ページ全体で開くとフッター（`</main>`・`</body>`・`</html>` と `evoRenderPaneFooterExtras()`）が出ない。`setView()` の一覧（直前の画面の URL を覚える番号）も別に持っていて、足し忘れると、エラーの知らせ（`alert()->dumpError()`）を閉じたあとの行き先が、直前の画面にならない。廃止した画面の番号も消し残しやすく、a=95（HTML のインポート）は、`switch` から消えたあとも 2 つの一覧・`setView()`・`actionlist.inc.php` に残っている
-- **改善案**: 番号ごとの定義（読むファイル・ヘッダーとフッターを付けるか・直前の画面として覚えるか・操作ログの名前）を 1 つの表にまとめ、`manager/index.php`・`setView()`・`actionlist.inc.php` がそれを読む。入口の権限（`ROUTE_OPERATIONS`）と戻り先（`EvoFormFlow::SCREENS`）は役割が別なので、表を分けたままでよい。まとめるまでは、新しい画面の確かめを、シェルの移動と全体の読み込みの両方で行う
-- **関連 Issue**: #2089（a=138〜142 を足し、a=143 をカテゴリー一覧にして、a=76 を消す。表にはまとめない）
+- **課題**: 画面を 1 つ足すと、番号を最大で 7 か所に書いていた。ヘッダーとフッターの一覧が別々で、片方に書き漏らすと、URL を直接開いたとき（ページ全体の読み込み）だけ壊れた（スタイルガイド a=201 はフッターが出なかった）。廃止した番号も一覧に残っていた。
+- **対応**: 番号ごとの定義（読むファイル・ヘッダーとフッター・直前の画面として覚えるか・操作ログ）を `EvoManagerActions`（`manager/includes/manager_actions.class.inc.php`）の 1 つの表にまとめ、`manager/index.php`・`setView()`・`actionlist.inc.php` が読む。入口の権限（`ROUTE_OPERATIONS`）・CSRF（`csrfProtectedActions()`）・戻り先（`EvoFormFlow::SCREENS`）は役割が別なので分けたまま。足し方は `manager-shell.md` の「画面・処理の番号を足す」。
+- **関連 Issue**: #2089、#2655
 
 ## テンプレートの削除の断りが、画面の枠の無い英語の文で出る [解決済] 2027-01-01（#2651）
 

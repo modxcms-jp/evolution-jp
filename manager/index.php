@@ -49,6 +49,7 @@ $modx->error_reporting = $error_reporting ?? 1;
 evo()->loadExtension('ManagerAPI');
 
 require_once MODX_CORE_PATH . 'manager_error_log.inc.php';
+require_once MODX_CORE_PATH . 'manager_actions.class.inc.php';
 // 以降の Fatal（OnGetConfig・accesscontrol 内を含む）でも、ログと案内を出す
 register_shutdown_function('manager_log_shutdown_fatal');
 
@@ -194,7 +195,6 @@ $tmp = ["action" => manager()->action];
 $evtOutOnMPI = evo()->invokeEvent("OnManagerPageInit", $tmp);
 
 $action_path = MODX_MANAGER_PATH . 'actions/';
-$prc_path = MODX_MANAGER_PATH . 'processors/';
 $isRawSystemLogRequest = (int)manager()->action === 114 && (getv('ajax') === 'entries' || getv('download') === '1');
 
 // header/footerを介さず自前で完全な<html>を出力するアクション。
@@ -221,502 +221,68 @@ if (!manager()->canOpenRoute((int)manager()->action, any_strvar('f'))) {
     alert()->dumpError();
 }
 
-// Now we decide what to do according to the action request. This is a BIG list :)
+// 画面・処理の番号ごとの定義（読むファイル・ヘッダーとフッター・操作ログ）
+$actionDefinition = EvoManagerActions::definition(manager()->action);
+$hasLayout = !empty($actionDefinition['layout']) && !$isRawSystemLogRequest && !$isPaneRequest;
 
-if (in_array(manager()->action, [
-    2,
-    3,
-    120,
-    4,
-    72,
-    27,
-    132,
-    131,
-    51,
-    133,
-    7,
-    87,
-    88,
-    11,
-    12,
-    74,
-    28,
-    38,
-    35,
-    16,
-    19,
-    22,
-    23,
-    78,
-    77,
-    18,
-    26,
-    106,
-    107,
-    108,
-    113,
-    100,
-    101,
-    102,
-    117,
-    127,
-    200,
-    201,
-    31,
-    40,
-    91,
-    17,
-    53,
-    13,
-    10,
-    70,
-    71,
-    59,
-    75,
-    99,
-    86,
-    138,
-    139,
-    140,
-    141,
-    142,
-    143,
-    149,
-    151,
-    83,
-    95,
-    9,
-    300,
-    301,
-    114,
-    136,
-    311,
-    998
-]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if ($hasLayout) {
     include_once($action_path . 'header.inc.php');
 }
 
-switch (manager()->action) {
-    case 1: // シェルの部品（メニュー・縦の帯・ツリー・ノード・モジュール・エレメントの行）と ajax.php
-        $frame = anyv('f');
-        if ($frame !== null) {
-            if (!in_array($frame, ['tree', 'menu', 'nodes', 'activity_bar', 'modules', 'element_nodes', 'element_categories', 'palette', 'search_results', 'theme', 'dashboard'], true)) {
-                return;
+if (isset($actionDefinition['file'])) {
+    include_once MODX_MANAGER_PATH . $actionDefinition['file'];
+} else {
+    switch (manager()->action) {
+        case 1: // シェルの部品（メニュー・縦の帯・ツリー・ノード・モジュール・エレメントの行）と ajax.php
+            $frame = anyv('f');
+            if ($frame !== null) {
+                if (!in_array($frame, ['tree', 'menu', 'nodes', 'activity_bar', 'modules', 'element_nodes', 'element_categories', 'palette', 'search_results', 'theme', 'dashboard'], true)) {
+                    return;
+                }
+                // ツリーの行（nodes・element_nodes）・選択肢（element_categories）・コマンドパレットの候補（palette）・検索の結果（search_results）・テーマの保存（theme）・ダッシュボードの表示の保存（dashboard）のほかはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
+                // シェルの断片の要求（shell.js の reloadPartial）以外は、シェルのトップへ送る（URL を直接開いた・古いブックマークなど）
+                if (!$isPaneRequest && !in_array($frame, ['nodes', 'element_nodes', 'element_categories', 'palette', 'search_results', 'theme', 'dashboard'], true)) {
+                    header('Location: ' . MODX_MANAGER_URL);
+                    exit;
+                }
+                include_once MODX_MANAGER_PATH . 'frames/' . $frame . '.php';
+            } elseif (getv('ajaxa') !== null) {
+                include(MODX_MANAGER_PATH . 'ajax.php');
+            } // ajax-action
+            break;
+        case 118: // call settings ajax include
+            ob_clean();
+            include_once "{$core_path}mutate_settings.ajax.php";
+            break;
+        case 202: // スタイルガイドの見本の本体（iframe の中。header を通さず完全な HTML を返す）
+            include_once($action_path . 'report/styleguide_sample.static.php');
+            exit;
+        case 998: // Output of OnManagerPageInit with Header/Footer
+        case 999: // Output of OnManagerPageInit
+            if (is_array($evtOutOnMPI)) {
+                echo implode('', $evtOutOnMPI);
             }
-            // ツリーの行（nodes・element_nodes）・選択肢（element_categories）・コマンドパレットの候補（palette）・検索の結果（search_results）・テーマの保存（theme）・ダッシュボードの表示の保存（dashboard）のほかはシェルの部品で、単独のページとしては動かない（メニューやツリーの操作が互いを前提にしている）。
-            // シェルの断片の要求（shell.js の reloadPartial）以外は、シェルのトップへ送る（URL を直接開いた・古いブックマークなど）
-            if (!$isPaneRequest && !in_array($frame, ['nodes', 'element_nodes', 'element_categories', 'palette', 'search_results', 'theme', 'dashboard'], true)) {
-                header('Location: ' . MODX_MANAGER_URL);
-                exit;
+            break;
+        default: // default action: show not implemented message
+            // say that what was requested doesn't do anything yet
+            if (!$isPaneRequest) {
+                include_once($action_path . 'header.inc.php');
             }
-            include_once MODX_MANAGER_PATH . 'frames/' . $frame . '.php';
-        } elseif (getv('ajaxa') !== null) {
-            include(MODX_MANAGER_PATH . 'ajax.php');
-        } // ajax-action
-        break;
-    case 2: // get the home page
-        include_once($action_path . 'main/welcome.static.php');
-        break;
-    case 3: // get the page to show document's data
-        include_once($action_path . 'document/document_data.static.php');
-        break;
-    case 120: // get the mutate page for changing content
-        include_once($action_path . 'document/resources_list.static.php');
-        break;
-    case 4: // get the mutate page for adding content
-    case 72: // get the weblink page
-    case 27: // get the mutate page for changing content
-        include_once($action_path . 'document/mutate_content.dynamic.php');
-        break;
-    case 132: // get the mutate page for changing draft content
-    case 131: // get the mutate page for changing draft content
-        include_once($action_path . 'document/mutate_draft.dynamic.php');
-        break;
-    case 5: // get the save processor
-        include_once($prc_path . 'document/save_resource.processor.php');
-        break;
-    case 6: // get the delete processor
-        include_once($prc_path . 'document/delete_content.processor.php');
-        break;
-    case 63: // get the undelete processor
-
-        include_once($prc_path . 'document/undelete_content.processor.php');
-        break;
-    case 51: // get the move action
-        include_once($action_path . 'document/move_document.dynamic.php');
-        break;
-    case 52: // get the move document processor
-        include_once($prc_path . 'document/move_document.processor.php');
-        break;
-    case 135: // get the parent resource picker (modal)
-        include_once($action_path . 'document/parent_picker.dynamic.php');
-        break;
-    case 121: // get the batch processor (delete / publish / unpublish checked resources)
-        include_once($prc_path . 'document/batch_content.processor.php');
-        break;
-    case 145: // 移動・削除を元に戻す（知らせの「元に戻す」）
-        include_once($prc_path . 'document/undo_document.processor.php');
-        break;
-    case 146: // リソースを別の親の下へ置く（リソースツリーのドラッグ）
-        include_once($prc_path . 'document/place_document.processor.php');
-        break;
-    case 147: // リソースの名前を変える（リソースツリーの「名前を変更」）
-        include_once($prc_path . 'document/rename_document.processor.php');
-        break;
-    case 61: // get the processor for publishing content
-        include_once($prc_path . 'document/publish_content.processor.php');
-        break;
-    case 62: // get the processor for publishing content
-        include_once($prc_path . 'document/unpublish_content.processor.php');
-        break;
-    case 133: // get the mutate page for changing draft content
-        include_once($action_path . 'document/publish_draft.dynamic.php');
-        break;
-    case 134: // get the processor for unpublishing draft content
-        include_once($prc_path . 'document/unpublish_draft_content.processor.php');
-        break;
-    case 7: // get the wait page (so the tree can reload)
-        include_once($action_path . 'wait.static.php');
-        break;
-    case 8: // get the logout processor
-        include_once($prc_path . 'logout.processor.php');
-        break;
-    case 87: // get the new web user page
-    case 88: // get the edit web user page
-        include_once($action_path . 'permission/mutate_web_user.dynamic.php');
-        break;
-    case 89: // get the save web user processor
-        include_once($prc_path . 'permission/save_web_user.processor.php');
-        break;
-    case 90: // get the delete web user page
-        include_once($prc_path . 'permission/delete_web_user.processor.php');
-        break;
-    case 11: // get the new user page
-    case 12: // get the edit user page
-        include_once($action_path . 'permission/mutate_user.dynamic.php');
-        break;
-    case 32: // get the save user processor
-        include_once($prc_path . 'permission/save_user.processor.php');
-        break;
-    case 74: // get the edit user profile page
-        include_once($action_path . 'permission/mutate_user_pf.dynamic.php');
-        break;
-    case 28: // get the change password page
-        include_once($action_path . 'permission/mutate_password.dynamic.php');
-        break;
-    case 34: // get the save new password page
-        include_once($prc_path . 'permission/save_password.processor.php');
-        break;
-    case 33: // get the delete user page
-        include_once($prc_path . 'permission/delete_user.processor.php');
-        break;
-        // role management
-    case 38: // get the new role page
-    case 35: // get the edit role page
-        include_once($action_path . 'permission/mutate_role.dynamic.php');
-        break;
-    case 36: // get the save role page
-        include_once($prc_path . 'permission/save_role.processor.php');
-        break;
-    case 37: // get the delete role page
-        include_once($prc_path . 'permission/delete_role.processor.php');
-        break;
-    case 16: // get the edit template action
-    case 19: // get the new template action
-        include_once($action_path . 'element/mutate_templates.dynamic.php');
-        break;
-    case 20: // get the save processor
-        include_once($prc_path . 'template/save_template.processor.php');
-        break;
-    case 21: // get the delete processor
-        include_once($prc_path . 'template/delete_template.processor.php');
-        break;
-    case 96: // get the duplicate template processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 117:
-        // change the tv rank for selected template
-        include_once($action_path . 'element/mutate_template_tv_rank.dynamic.php');
-        break;
-    case 22: // get the edit snippet action
-    case 23: // get the new snippet action
-        include_once($action_path . 'element/mutate_snippet.dynamic.php');
-        break;
-    case 24: // get the save processor
-        include_once($prc_path . 'snippet/save_snippet.processor.php');
-        break;
-    case 25: // get the delete processor
-        include_once($prc_path . 'element/delete_element.processor.php');
-        break;
-    case 98: // get the duplicate processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 78: // get the edit snippet action
-    case 77: // get the new chunk action
-        include_once($action_path . 'element/mutate_htmlsnippet.dynamic.php');
-        break;
-    case 79: // get the save processor
-        include_once($prc_path . 'chunk/save_htmlsnippet.processor.php');
-        break;
-    case 80: // get the delete processor
-        include_once($prc_path . 'element/delete_element.processor.php');
-        break;
-    case 97: // get the duplicate processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 26: // get the cache emptying processor
-        include_once($action_path . 'main/refresh_site.dynamic.php');
-        break;
-    case 106: // get module management
-        include_once($action_path . 'element/modules.static.php');
-        break;
-    case 107: // get the new modul
-    case 108: // get the edit module action
-        include_once($action_path . 'element/mutate_module.dynamic.php');
-        break;
-    case 109: // get the save processor
-        include_once($prc_path . 'module/save_module.processor.php');
-        break;
-    case 110: // get the delete processor
-        include_once($prc_path . 'element/delete_element.processor.php');
-        break;
-    case 111: // get the duplicate processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 112:
-        // execute/run the module
-        include_once($prc_path . 'module/execute_module.processor.php');
-        break;
-    case 113: // get the module resources (dependencies) action
-        include_once($action_path . 'element/mutate_module_resources.dynamic.php');
-        break;
-    case 100: // change the plugin priority
-        include_once($action_path . 'element/mutate_plugin_priority.dynamic.php');
-        break;
-    case 101: // get the new plugin action
-    case 102: // get the edit plugin action
-        include_once($action_path . 'element/mutate_plugin.dynamic.php');
-        break;
-    case 103: // get the save processor
-        include_once($prc_path . 'plugin/save_plugin.processor.php');
-        break;
-    case 104: // get the delete processor
-        include_once($prc_path . 'element/delete_element.processor.php');
-        break;
-    case 105: // get the duplicate processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 127: // get review action
-        include_once($action_path . 'document/revision.dynamic.php');
-        break;
-    case 128: // save draft action
-        include_once($prc_path . 'document/save_draft_content.processor.php');
-        break;
-    case 129: // publish draft action
-        include_once($prc_path . 'document/publish_draft_content.processor.php');
-        break;
-    case 130: // delete draft action
-        include_once($prc_path . 'document/delete_draft_content.processor.php');
-        break;
-        // view phpinfo
-    case 200: // show phpInfo
-        include_once($action_path . 'report/phpinfo.static.php');
-        break;
-    case 201: // スタイルガイド（部品の見本を並べる確認用の画面）
-        include_once($action_path . 'report/styleguide.static.php');
-        break;
-    case 202: // スタイルガイドの見本の本体（iframe の中。header を通さず完全な HTML を返す）
-        include_once($action_path . 'report/styleguide_sample.static.php');
-        exit;
-        // file manager
-    case 31: // get the page to manage files
-        include_once($action_path . 'element/file_manager.static.php');
-        break;
-    case 40: // access permissions
-        include_once($action_path . 'permission/access_permissions.dynamic.php');
-        break;
-    case 91:
-        include_once($action_path . 'permission/web_access_permissions.dynamic.php');
-        break;
-    case 41: // access groups processor
-        include_once($prc_path . 'permission/access_groups.processor.php');
-        break;
-    case 92:
-        include_once($prc_path . 'permission/web_access_groups.processor.php');
-        break;
-    case 17: // get the settings editor
-        include_once($action_path . 'tool/mutate_settings.dynamic.php');
-        break;
-    case 118: // call settings ajax include
-        ob_clean();
-        include_once "{$core_path}mutate_settings.ajax.php";
-        break;
-    case 30: // get the save settings processor
-        include_once($prc_path . 'save_settings.processor.php');
-        break;
-    case 53: // get the settings editor
-        include_once($action_path . 'report/sysinfo.static.php');
-        break;
-    case 54: // get the table optimizer/truncate processor
-        include_once($prc_path . 'db/optimize_table.processor.php');
-        break;
-    case 13: // view logging
-        include_once($action_path . 'report/logging.static.php');
-        break;
-    case 136: // view login history
-        include_once($action_path . 'report/login_history.static.php');
-        break;
-    case 153: // 同梱の要素の本体の、ファイルと DB の切り替え
-        include_once($prc_path . 'element/element_body.processor.php');
-        break;
-    case 64: // get the Recycle bin emptier
-        include_once($prc_path . 'document/remove_content.processor.php');
-        break;
-    case 67: // get the lock remover
-        include_once($prc_path . 'remove_locks.processor.php');
-        break;
-    case 70: // get the schedule page
-        include_once($action_path . 'report/site_schedule.static.php');
-        break;
-    case 71: // get the search page
-        include_once($action_path . 'main/search.static.php');
-        break;
-    case 75: // User management
-        include_once($action_path . 'permission/user_management.static.php');
-        break;
-    case 99:
-        include_once($action_path . 'permission/web_user_management.static.php');
-        break;
-    case 86:
-        include_once($action_path . 'permission/role_management.static.php');
-        break;
-    case 138: // テンプレート一覧
-    case 139: // テンプレート変数一覧
-    case 140: // チャンク一覧
-    case 141: // スニペット一覧
-    case 142: // プラグイン一覧
-        include_once($action_path . 'element/element_list.static.php');
-        break;
-    case 144: // エレメントの一覧からの、まとめての操作（削除・カテゴリーの変更・有効と無効・公開と非公開）
-        include_once($prc_path . 'element/element_operation.processor.php');
-        break;
-    case 149: // エレメントのゴミ箱
-        include_once($action_path . 'element/element_trash.static.php');
-        break;
-    case 150: // エレメントのゴミ箱の操作（元に戻す・完全に削除・空にする）
-        include_once($prc_path . 'element/element_trash.processor.php');
-        break;
-    case 148: // エレメントの名前を変える（エレメントツリーの「名前を変更」）
-        include_once($prc_path . 'element/rename_element.processor.php');
-        break;
-    case 151: // 自分の API トークンの一覧と発行
-        include_once($action_path . 'permission/api_tokens.static.php');
-        break;
-    case 152: // API トークンの発行と取り消し
-        include_once($prc_path . 'permission/api_token.processor.php');
-        break;
-    case 155: // リソースの過去の内容の復元と、変更履歴の削除
-        include_once($prc_path . 'document/document_revision.processor.php');
-        break;
-    case 154: // リソースの変更履歴のタブの中身（一覧と比較）
-        include_once($action_path . 'document/document_revisions.static.php');
-        break;
-    case 143: // カテゴリー一覧（名前の変更・削除）
-        include_once($action_path . 'element/category_list.static.php');
-        break;
-    case 83: // Export to file
-        include_once($action_path . 'tool/export_site.static.php');
-        break;
-    case 84: // Resource Selector
-        include_once($action_path . 'element/resource_selector.static.php');
-        break;
-    case 93: // Backup Manager
-        # header and footer will be handled interally
-        include_once($action_path . 'tool/bkmanager.static.php');
-        break;
-    case 305: // Backup Manager
-        include_once($prc_path . 'backup/restore.processor.php');
-        break;
-    case 306: // Backup Manager: download
-        include_once($prc_path . 'backup/download.processor.php');
-        break;
-    case 307: // Backup Manager
-        include_once($prc_path . 'backup/snapshot.processor.php');
-        break;
-    case 308: // HTML export job (JSON)
-        include_once($prc_path . 'export_site.processor.php');
-        break;
-    case 309: // preview draft (JSON)
-        include_once($prc_path . 'document/preview_draft.processor.php');
-        break;
-    case 310: // check for a new version (JSON)
-        include_once($prc_path . 'check_update.processor.php');
-        break;
-    case 311: // system update
-        include_once($action_path . 'tool/system_update.static.php');
-        break;
-    case 312: // system update: check (JSON)
-    case 313: // system update: replace the files (JSON)
-        include_once($prc_path . 'system_update.processor.php');
-        break;
-    case 94: // get the duplicate processor
-        include_once($prc_path . 'document/duplicate_content.processor.php');
-        break;
-    case 9: // get the help page
-        include_once($action_path . 'tool/help.static.php');
-        break;
-        // Template Variables - Based on Apodigm's Docvars
-    case 300: // get the new document variable action
-    case 301: // get the edit document variable action
-        include_once($action_path . 'element/mutate_tmplvars.dynamic.php');
-        break;
-    case 302: // get the save processor
-        include_once($prc_path . 'tmplvars/save_tmplvars.processor.php');
-        break;
-    case 303: // get the delete processor
-        include_once($prc_path . 'tmplvars/delete_tmplvars.processor.php');
-        break;
-    case 304: // get the duplicate processor
-        include_once($prc_path . 'element/duplicate_element.processor.php');
-        break;
-    case 114: // System log viewer
-        include_once($action_path . 'report/eventlog.dynamic.php');
-        break;
-    case 501: //delete category
-        include_once($prc_path . 'delete_category.processor.php');
-        break;
-    case 502: // rename category
-        include_once($prc_path . 'rename_category.processor.php');
-        break;
-    case 998: //Output of OnManagerPageInit with Header/Footer
-        if (is_array($evtOutOnMPI)) {
-            echo implode('', $evtOutOnMPI);
-        }
-        break;
-    case 999: //Output of OnManagerPageInit
-        if (is_array($evtOutOnMPI)) {
-            echo implode('', $evtOutOnMPI);
-        }
-        break;
-    default: // default action: show not implemented message
-        // say that what was requested doesn't do anything yet
-        if (!$isPaneRequest) {
-            include_once($action_path . 'header.inc.php');
-        }
-        echo "
-            <div class='section'>
-            <div class='sectionHeader'>" . lang('functionnotimpl') . "</div>
-            <div class='sectionBody'>
-                <p>" . lang('functionnotimpl_message') . "</p>
-            </div>
-            </div>
-        ";
-        if (!$isPaneRequest) {
-            include_once($action_path . 'footer.inc.php');
-        }
+            echo "
+                <div class='section'>
+                <div class='sectionHeader'>" . lang('functionnotimpl') . "</div>
+                <div class='sectionBody'>
+                    <p>" . lang('functionnotimpl_message') . "</p>
+                </div>
+                </div>
+            ";
+            if (!$isPaneRequest) {
+                include_once($action_path . 'footer.inc.php');
+            }
+    }
 }
 
-if (in_array(manager()->action, [2, 3, 120, 4, 72, 27, 132, 131, 51, 133, 7, 87, 88, 11, 12, 74, 28, 38, 35, 16, 19, 117, 22, 23, 78, 77, 26, 106, 107, 108, 113, 100, 101, 102, 127, 200, 31, 40, 91, 17, 53, 13, 10, 70, 71, 75, 99, 86, 138, 139, 140, 141, 142, 143, 149, 151, 83, 95, 9, 300, 301, 114, 136, 311, 998]) && !$isRawSystemLogRequest && !$isPaneRequest) {
+if ($hasLayout) {
     include_once($action_path . 'footer.inc.php');
 }
 
@@ -725,30 +291,11 @@ if ($isPaneRequest) {
     evoRenderPaneFooterExtras();
 }
 
-// 操作を記録する（シェルの部品の再取得 a=1 など、下に挙げた操作は記録しない）
-switch (manager()->action) {
-    case 1:
-    case 7:
-    case 2:
-    case 998:
-    case 999:
-    case 144: // 1 件ごとに、element_operation.processor.php が ID と名前つきで書く
-    case 145: // 1 件ごとに、undo_document.processor.php が ID と名前つきで書く
-    case 146: // 動かしたときだけ、place_document.processor.php が ID と名前つきで書く
-    case 147: // 変えたときだけ、rename_document.processor.php が ID と名前つきで書く
-    case 148: // 変えたときだけ、rename_element.processor.php が ID と名前つきで書く
-    case 150: // 1 件ごとに、element_trash.processor.php が ID と名前つきで書く
-    case 152: // api_token.processor.php がトークンの ID と名前つきで書く
-    case 155: // 変えたときだけ、document_revision.processor.php が ID つきで書く
-    case 310: // 新しいバージョンの確認。人の操作ではなく、ダッシュボードが呼ぶ
-    case 313: // 差し替えのあとは書けないので、system_update.processor.php が先に書く
-        break;
-    default:
-        if (!$isRawSystemLogRequest) {
-            include_once(MODX_CORE_PATH . 'log.class.inc.php');
-            $log = new logHandler;
-            $log->initAndWriteLog();
-        }
+// 操作を記録する
+if (!$isRawSystemLogRequest && ($actionDefinition['log'] ?? true)) {
+    include_once(MODX_CORE_PATH . 'log.class.inc.php');
+    $log = new logHandler;
+    $log->initAndWriteLog();
 }
 } catch (Throwable $exception) {
     manager_log_uncaught_throwable($exception);

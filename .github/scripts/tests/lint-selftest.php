@@ -80,7 +80,8 @@ function git(string $dir, array $args): void
 function securityBase(): array
 {
     return [
-        'manager/index.php' => "<?php\nswitch (\$a) {\n    case 27:\n        \$prc_path = 'a.php';\n        break;\n}\n",
+        'manager/index.php' => "<?php\necho 1;\n",
+        'manager/includes/manager_actions.class.inc.php' => "<?php\nconst ACTIONS = [\n    2 => ['file' => 'actions/a.php'],\n    27 => ['file' => 'processors/a.php'],\n];\n",
         'manager/includes/csrf_token.php' => "<?php\nfunction csrfProtectedActions()\n{\n    return [27 => true];\n}\n",
         'manager/processors/a.php' => "<?php\n\$id = get_intvar('id');\ndb()->select('*', 't', where('id', '=', \$id));\n",
         'assets/b.php' => "<?php\necho 1;\n",
@@ -287,13 +288,13 @@ $newEvent = static function (array $since): array {
 
 $cases = [
     // security-lint: 6 種の規則。陽性は仕込んだ違反 1 つ、陰性は直した書き方
-    ['security  違反なし', 'security-lint', securityWith([]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ['security  違反なし', 'security-lint', securityWith([]), 0, ['/^scanned files: sql-embed 3, js-escape 4, raw-input 6, superglobal 7$/m', '/^0 violations$/m']],
     ['security  sql-embed', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . getv('id'));\n",
     ]), 1, ['/^manager\/processors\/a\.php:2 \[sql-embed\]/m', '/^1 violations$/m']],
     ['security  sql-embed を escape で直す', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\ndb()->query('SELECT * FROM t WHERE id=' . db()->escape(getv('id')));\n",
-    ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 3, js-escape 4, raw-input 6, superglobal 7$/m', '/^0 violations$/m']],
     ['security  sql-embed: run() の SQL への埋め込み', 'security-lint', securityWith([
         'manager/processors/a.php' => "<?php\n\$x = getv('id');\ndb()->run(\$x, [1]);\n",
     ]), 1, ['/^manager\/processors\/a\.php:3 \[sql-embed\]/m', '/^1 violations$/m']],
@@ -306,10 +307,13 @@ $cases = [
     ]), 1, ['/^manager\/d\.php:2 \[js-escape\]/m', '/^1 violations$/m']],
     ['security  js-escape を js_literal で直す', 'security-lint', securityWith([
         'manager/d.php' => "<?php\necho '<script>var a = ' . js_literal(\$x) . ';</script>';\n",
-    ]), 0, ['/^scanned files: sql-embed 2, js-escape 4, raw-input 6, superglobal 7$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 3, js-escape 5, raw-input 7, superglobal 8$/m', '/^0 violations$/m']],
     ['security  csrf-action', 'security-lint', securityWith([
-        'manager/index.php' => "<?php\nswitch (\$a) {\n    case 27:\n        \$prc_path = 'a.php';\n        break;\n    case 28:\n        \$prc_path = 'b.php';\n        break;\n}\n",
-    ]), 1, ['/^manager\/index\.php:6 \[csrf-action\]/m', '/^1 violations$/m']],
+        'manager/includes/manager_actions.class.inc.php' => "<?php\nconst ACTIONS = [\n    2 => ['file' => 'actions/a.php'],\n    27 => ['file' => 'processors/a.php'],\n    28 => ['file' => 'processors/b.php'],\n];\n",
+    ]), 1, ['/^manager\/includes\/manager_actions\.class\.inc\.php:5 \[csrf-action\]/m', '/^1 violations$/m']],
+    ['security  csrf-action: 番号の表を読み取れない', 'security-lint', securityWith([
+        'manager/includes/manager_actions.class.inc.php' => "<?php\nconst ACTIONS = [];\n",
+    ]), 2, ['/processor を読む番号を読み取れません/']],
     ['security  csrf-get', 'security-lint', securityWith([
         'manager/e.php' => "<?php\n\$url = csrfUrl('index.php?a=1');\n",
     ]), 1, ['/^manager\/e\.php:2 \[csrf-get\]/m', '/^1 violations$/m']],
@@ -318,7 +322,7 @@ $cases = [
     ]), 1, ['/^assets\/b\.php:2 \[raw-input\]/m', '/^1 violations$/m']],
     ['security  raw-input を型つきで直す', 'security-lint', securityWith([
         'assets/b.php' => "<?php\n\$x = trim(get_strvar('x'));\n",
-    ]), 0, ['/^scanned files: sql-embed 2, js-escape 3, raw-input 5, superglobal 6$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 3, js-escape 4, raw-input 6, superglobal 7$/m', '/^0 violations$/m']],
     ['security  superglobal', 'security-lint', securityWith([
         'assets/b.php' => "<?php\n\$x = \$_GET['x'];\n",
     ]), 1, ['/^assets\/b\.php:2 \[superglobal\]/m', '/^1 violations$/m']],
@@ -327,7 +331,7 @@ $cases = [
     ]), 0, ['/^0 violations$/m']],
     ['security  superglobal の除外（helpers.php）', 'security-lint', securityWith([
         'manager/includes/helpers.php' => "<?php\nfunction getv(\$k) { return \$_GET[\$k]; }\n",
-    ]), 0, ['/^scanned files: sql-embed 3, js-escape 4, raw-input 6, superglobal 6$/m', '/^0 violations$/m']],
+    ]), 0, ['/^scanned files: sql-embed 4, js-escape 5, raw-input 7, superglobal 7$/m', '/^0 violations$/m']],
     ['security  index.php が無い', 'security-lint', securityWith(['index.php' => null]), 2, ['/走査するファイルがありません: .*index\.php/']],
     ['security  processors のディレクトリが無い', 'security-lint', securityWith(['manager/processors/a.php' => null]), 2, ['/走査するディレクトリがありません: .*manager\/processors/']],
 
