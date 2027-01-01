@@ -174,7 +174,7 @@ DB のスキーマも既存の設定値も変えないので、マイグレー�
 - Issue: #2680
 - マイルストーン: 1.4
 - ブランチ: `feat/2680-settings-modal`（M1 で使う。Issue に紐づくので、M1 の PR をマージして Issue が閉じたら開き直す）。M2 と M3 は、前の PR のマージ後に main から `feat/2680-settings-reset`・`feat/2680-settings-modal-view` を作る
-- PR: 1 段階を 1 PR。M1 と M2 は `Refs #2680`、M3 で `Closes #2680`
+- PR: M1 は #2697。1 段階を 1 PR。M1 と M2 は `Refs #2680`、M3 で `Closes #2680`
 - M1 と M3 は使い勝手が変わるので、マージの前に本人がお試し環境で触る
 
 想定するコミット:
