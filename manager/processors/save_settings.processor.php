@@ -190,27 +190,37 @@ function invalidPageWarning($key, $name)
 }
 
 /**
- * フォームから送られてくるが、設定ではないキー（保存しない）
+ * 保存してよい設定名。本体の設定（定義と default.config.php）と、画面を表示したときに
+ * プラグインのイベントの出力から覚えた欄の名前（セッション pluginSettingNames.system）
  */
-function nonSettingKeys()
+function allowedSettingNames(array $default_config): array
 {
-    return [
-        'a',
-        'csrf_token',
-        'reload_site_unavailable',
-        'reload_captcha_words',
-        'reload_emailsubject',
-        'reload_websignupemail_message',
-        'reload_system_email_webreminder_message',
-        // 設定画面の補助項目（テンプレートの一括変更、言語ごとの初期文面）
-        'reset_template',
-        'old_template',
-        'captcha_words_default',
-        'emailsubject_default',
-        'siteunavailable_message_default',
-        'system_email_websignup_default',
-        'system_email_webreminder_default',
-    ];
+    return array_merge(
+        EvoSettingsForm::names('system'),
+        array_map('strval', array_keys($default_config)),
+        ['site_id'],
+        (array)sessionv('pluginSettingNames.system', [])
+    );
+}
+
+/**
+ * 保存しないキーのうち、画面の HTML に無かったもの（プラグインが JS で足した欄など）をシステムログに残す。
+ * 画面にある補助の欄（テンプレートの一括変更、言語ごとの初期文面など）は設定ではないので残さない
+ */
+function logUnknownKeys(array $allowed): void
+{
+    $unknown = array_diff(
+        array_map('strval', array_keys(postv())),
+        $allowed,
+        (array)sessionv('settingsScreenFields', []),
+        ['a', 'csrf_token']
+    );
+    if (!$unknown) {
+        return;
+    }
+    evo()->logEvent(0, 2, 'Settings not saved because the settings screen did not output these fields', 'Settings', [
+        'names' => array_values($unknown),
+    ]);
 }
 
 // 文字列として加工してから保存する設定（配列は受け付けない）
@@ -226,19 +236,13 @@ function stringSettingKeys()
 function save_settiongs()
 {
     $default_config = include(MODX_CORE_PATH . 'default.config.php');
-    $form_v = postv() + $default_config;
+    $allowed = allowedSettingNames($default_config);
+    logUnknownKeys($allowed);
+    $form_v = array_intersect_key(postv(), array_flip($allowed)) + $default_config;
     $form_v['settings_version'] = evo()->getVersionData('version');
 
     $savethese = [];
-    $non_settings = nonSettingKeys();
     foreach ($form_v as $k => $v) {
-        if (in_array($k, $non_settings, true)) {
-            continue;
-        }
-        // 空のキーと 0 のキー（'0' は整数 0 として届く）は設定名にならないので保存しない
-        if ($k === '' || $k === 0 || $k === '0') {
-            continue;
-        }
         // 文字列として扱う設定は、配列で送られたら保存しない（今の値のまま）
         if (is_array($v) && in_array($k, stringSettingKeys(), true)) {
             continue;
@@ -291,12 +295,6 @@ function save_settiongs()
                 if (trim($v) !== '' && !is_numeric($v)) {
                     $v = post_strvar('site_start');
                 }
-                break;
-
-            case 'lst_custom_contenttype':
-            case 'txt_custom_contenttype':
-                // Skip these
-                continue 2;
                 break;
             case 'manager_language':
                 if (evo()->languageFile(MODX_CORE_PATH . 'lang/', $v) === '') {
