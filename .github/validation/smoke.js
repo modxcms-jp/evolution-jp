@@ -12,6 +12,7 @@ const { checkDrafts } = require('./smoke-drafts');
 const { checkRevisions } = require('./smoke-revisions');
 const { checkRestore } = require('./smoke-restore');
 const { checkManagerManager } = require('./smoke-managermanager');
+const { checkUsers } = require('./smoke-users');
 const { checkManagerUrl } = require('./smoke-manager-url');
 
 const results = [];
@@ -5106,6 +5107,7 @@ function updateRecord(tags) {
         await checkRevisions(browser, check);
         await checkRestore(browser, check);
         await checkManagerManager(browser, check);
+        await checkUsers(browser, check);
         await checkManagerUrl(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）

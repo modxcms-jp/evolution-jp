@@ -21,40 +21,34 @@ $updategroupaccess = false;
 switch (any_choicevar('operation', ['add_user_group', 'add_document_group', 'delete_user_group', 'delete_document_group', 'rename_user_group', 'rename_document_group', 'add_document_group_to_user_group', 'remove_document_group_from_user_group'], '')) {
     case "add_user_group" :
         $groupname = post_strvar('newusergroup');
-        if (empty($groupname)) {
-            warning("no group name specified");
-        } else {
-            $f['name'] = db()->escape($groupname);
-            $groupid = db()->insert_ignore($f, $tbl_membergroup_names);
-            if (!$groupid) {
-                warning("Failed to insert new group. Possible duplicate group name?");
-            }
-            // invoke OnManagerCreateGroup event
-            $tmp = [
-                'groupid' => $groupid,
-                'groupname' => $groupname,
-            ];
-            evo()->invokeEvent('OnManagerCreateGroup', $tmp);
+        refuseGroupName(manager()->groupNameError('membergroup_names', $groupname));
+        $f['name'] = db()->escape($groupname);
+        $groupid = db()->insert_ignore($f, $tbl_membergroup_names);
+        if (!$groupid) {
+            warning("Failed to insert new group. Possible duplicate group name?");
         }
+        // invoke OnManagerCreateGroup event
+        $tmp = [
+            'groupid' => $groupid,
+            'groupname' => $groupname,
+        ];
+        evo()->invokeEvent('OnManagerCreateGroup', $tmp);
         break;
     case "add_document_group" :
         $groupname = post_strvar('newdocgroup');
-        if (empty($groupname)) {
-            warning("no group name specified");
-        } else {
-            $f['name'] = db()->escape($groupname);
-            $groupid = db()->insert_ignore($f, $tbl_documentgroup_names);
-            if (!$groupid) {
-                warning("Failed to insert new group. Possible duplicate group name?");
-            }
-
-            // invoke OnCreateDocGroup event
-            $tmp = [
-                'groupid' => $groupid,
-                'groupname' => $groupname,
-            ];
-            evo()->invokeEvent('OnCreateDocGroup', $tmp);
+        refuseGroupName(manager()->groupNameError('documentgroup_names', $groupname));
+        $f['name'] = db()->escape($groupname);
+        $groupid = db()->insert_ignore($f, $tbl_documentgroup_names);
+        if (!$groupid) {
+            warning("Failed to insert new group. Possible duplicate group name?");
         }
+
+        // invoke OnCreateDocGroup event
+        $tmp = [
+            'groupid' => $groupid,
+            'groupname' => $groupname,
+        ];
+        evo()->invokeEvent('OnCreateDocGroup', $tmp);
         break;
     case "delete_user_group" :
         $updategroupaccess = true;
@@ -89,15 +83,11 @@ switch (any_choicevar('operation', ['add_user_group', 'add_document_group', 'del
         break;
     case "rename_user_group" :
         $newgroupname = post_strvar('newgroupname');
-        if (empty($newgroupname)) {
-            warning("no group name specified");
-        }
-
         $groupid = post_intvar('user_group');
         if (empty($groupid)) {
             warning("No group id specified");
         }
-
+        refuseGroupName(manager()->groupNameError('membergroup_names', $newgroupname, $groupid));
         $f['name'] = db()->escape($newgroupname);
         if (!db()->update($f, $tbl_membergroup_names, "id='{$groupid}'", '', '1')) {
             warning("Failed to update group name. Possible duplicate group name?");
@@ -105,14 +95,11 @@ switch (any_choicevar('operation', ['add_user_group', 'add_document_group', 'del
         break;
     case "rename_document_group" :
         $newgroupname = post_strvar('newgroupname');
-        if (empty($newgroupname)) {
-            warning("no group name specified");
-        }
-
         $groupid = post_intvar('document_group');
         if (empty($groupid)) {
             warning("No group id specified");
         }
+        refuseGroupName(manager()->groupNameError('documentgroup_names', $newgroupname, $groupid));
         $f['name'] = db()->escape($newgroupname);
         if (!db()->update($f, $tbl_documentgroup_names, "id='{$groupid}'", '', '1')) {
             warning("Failed to update group name. Possible duplicate group name?");
@@ -134,8 +121,6 @@ switch (any_choicevar('operation', ['add_user_group', 'add_document_group', 'del
             if (!db()->insert_ignore($f, $tbl_membergroup_access)) {
                 warning("Failed to link document group to user group");
             }
-        } else {
-            warning("User that coupling already exists"); //alert user that coupling already exists?
         }
         break;
     case "remove_document_group_from_user_group" :
@@ -168,4 +153,12 @@ header('Location: index.php?a=40');
 function warning($msg)
 {
     exit($msg);
+}
+
+// 使えない名前なら、理由を知らせてグループの画面に戻す
+function refuseGroupName(string $error): void
+{
+    if ($error !== '') {
+        evo()->webAlertAndQuit($error, 'index.php?a=40');
+    }
 }

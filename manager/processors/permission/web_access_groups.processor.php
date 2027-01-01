@@ -20,39 +20,33 @@ $operation = any_choicevar('operation', ['add_user_group', 'add_document_group',
 switch ($operation) {
     case 'add_user_group' :
         $newgroup = post_strvar('newusergroup');
-        if (empty($newgroup)) {
-            exit('no group name specified');
-        } else {
-            $f['name'] = db()->escape($newgroup);
-            if (!$id = db()->insert($f, '[+prefix+]webgroup_names')) {
-                exit('Failed to insert new group. Possible duplicate group name?');
-            }
-
-            // invoke OnWebCreateGroup event
-            $tmp = [
-                'groupid' => $id,
-                'groupname' => $newgroup,
-            ];
-            evo()->invokeEvent('OnWebCreateGroup', $tmp);
+        refuseGroupName(manager()->groupNameError('webgroup_names', $newgroup));
+        $f['name'] = db()->escape($newgroup);
+        if (!$id = db()->insert($f, '[+prefix+]webgroup_names')) {
+            exit('Failed to insert new group. Possible duplicate group name?');
         }
+
+        // invoke OnWebCreateGroup event
+        $tmp = [
+            'groupid' => $id,
+            'groupname' => $newgroup,
+        ];
+        evo()->invokeEvent('OnWebCreateGroup', $tmp);
         break;
     case 'add_document_group' :
         $newgroup = post_strvar('newdocgroup');
-        if (empty($newgroup)) {
-            exit('no group name specified');
-        } else {
-            $f['name'] = db()->escape($newgroup);
-            if (!$id = db()->insert($f, $tbl_documentgroup_names)) {
-                exit("Failed to insert new group. Possible duplicate group name?");
-            }
-
-            // invoke OnCreateDocGroup event
-            $tmp = [
-                'groupid' => $id,
-                'groupname' => $newgroup,
-            ];
-            evo()->invokeEvent('OnCreateDocGroup', $tmp);
+        refuseGroupName(manager()->groupNameError('documentgroup_names', $newgroup));
+        $f['name'] = db()->escape($newgroup);
+        if (!$id = db()->insert($f, $tbl_documentgroup_names)) {
+            exit("Failed to insert new group. Possible duplicate group name?");
         }
+
+        // invoke OnCreateDocGroup event
+        $tmp = [
+            'groupid' => $id,
+            'groupname' => $newgroup,
+        ];
+        evo()->invokeEvent('OnCreateDocGroup', $tmp);
         break;
     case 'delete_user_group' :
         $updategroupaccess = true;
@@ -87,13 +81,11 @@ switch ($operation) {
         break;
     case 'rename_user_group' :
         $newgroupname = post_strvar('newgroupname');
-        if (empty($newgroupname)) {
-            exit("no group name specified");
-        }
         $groupid = post_intvar('user_group');
         if (empty($groupid)) {
             exit("No group id specified");
         }
+        refuseGroupName(manager()->groupNameError('webgroup_names', $newgroupname, $groupid));
         $f['name'] = db()->escape($newgroupname);
         if (!$rs = db()->update($f, '[+prefix+]webgroup_names', "id='{$groupid}'", '', 1)) {
             exit("Failed to update group name. Possible duplicate group name?");
@@ -101,13 +93,11 @@ switch ($operation) {
         break;
     case 'rename_document_group' :
         $newgroupname = post_strvar('newgroupname');
-        if (empty($newgroupname)) {
-            exit("no group name specified");
-        }
         $groupid = post_intvar('document_group');
         if (empty($groupid)) {
             exit("No group id specified");
         }
+        refuseGroupName(manager()->groupNameError('documentgroup_names', $newgroupname, $groupid));
         $f['name'] = db()->escape($newgroupname);
         if (!$rs = db()->update($f, $tbl_documentgroup_names, "id='{$groupid}'", '', 1)) {
             exit("Failed to update group name. Possible duplicate group name?");
@@ -160,3 +150,11 @@ if ($updategroupaccess == true) {
 }
 
 header('Location: index.php?a=91');
+
+// 使えない名前なら、理由を知らせてグループの画面に戻す
+function refuseGroupName(string $error): void
+{
+    if ($error !== '') {
+        evo()->webAlertAndQuit($error, 'index.php?a=91');
+    }
+}

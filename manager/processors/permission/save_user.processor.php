@@ -10,7 +10,13 @@ if (!canSaveUser()) {
 
 // verify email
 if (!validEmail()) {
-    webAlert("E-mail address doesn't seem to be valid!");
+    webAlert(lang('user_email_invalid'));
+    exit;
+}
+
+$lengthError = EvoUserProfile::lengthError('userformv_str');
+if ($lengthError !== '') {
+    webAlert($lengthError);
     exit;
 }
 
@@ -36,15 +42,15 @@ $mode = saveUserMode();
 
 if ($mode === 'new') { // new user
     if (trim(userformv_str('newusername')) === '') {
-        webAlert('Missing user name!');
+        webAlert(lang('user_name_required'));
         exit;
     }
     if (userid_byname(userformv_str('newusername'))) {
-        webAlert('User name is already in use!');
+        webAlert(lang('user_name_in_use'));
         exit;
     }
     if (userid_byemail(post_strvar('email'))) {
-        webAlert('Email is already in use!');
+        webAlert(lang('user_email_in_use'));
         exit;
     }
     // 新規はロールを選んでいること（空・存在しないロールは、ロール 0 の権限なしのユーザーになってしまう）
@@ -77,20 +83,20 @@ if (in_array($mode, ['edit', 'profile'], true)) {
     }
     $username = userformv_str('newusername');
     if (trim($username) === '') {
-        webAlert('Missing user name!');
+        webAlert(lang('user_name_required'));
         exit;
     }
     // check if the username already exist
     $found = userid_byname($username);
     if ($found && (int)$found !== $userid) {
-        webAlert('User name is already in use!');
+        webAlert(lang('user_name_in_use'));
         exit;
     }
 
     // check if the email address already exists
     $found = userid_byemail(post_strvar('email'));
     if ($found && (int)$found !== $userid) {
-        webAlert('Email is already in use!');
+        webAlert(lang('user_email_in_use'));
         exit;
     }
 
