@@ -20,10 +20,13 @@ final class EvoSettingsForm
     const PASSWORD_MASK = '********************';
 
     /**
-     * メールの文面の設定名 => 言語キー（SSOT）。設定画面の定義と、インストール・アップデートが
-     * 行の無いときに言語ファイルの文面を入れる処理（EvoSetup::seedMailTexts()）の両方がこれを使う
+     * 言語ごとに文面が違う設定名 => 言語キー（SSOT）。設定画面の定義と、インストール・アップデートが
+     * 行の無いときに言語ファイルの文面を入れる処理（EvoSetup::seedLanguageTexts()）の両方がこれを使う
      */
-    const MAIL_TEXT_LANG_KEYS = [
+    const LANGUAGE_TEXT_KEYS = [
+        'site_slogan' => 'site_slogan_default',
+        'site_unavailable_message' => 'siteunavailable_message_default',
+        'emailsubject' => 'emailsubject_default',
         'websignupemail_message' => 'system_email_websignup',
         'webpwdreminder_message' => 'system_email_webreminder',
     ];

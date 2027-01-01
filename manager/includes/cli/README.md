@@ -167,7 +167,7 @@ php evo.php make:migration add_example_column
   Element snippet Ditto: installed (2.1.4+r2)
   ...
   Recalculated private flags of documents
-  Added mail text settings: websignupemail_message, webpwdreminder_message
+  Added language-dependent text settings: site_slogan, site_unavailable_message, emailsubject, websignupemail_message, webpwdreminder_message
   Recorded all migrations as applied
   Placed .htaccess from sample.htaccess (RewriteBase /)
   Cleared cache
@@ -181,7 +181,7 @@ php evo.php make:migration add_example_column
 `migrate` は、サイトがアップデート待ち（`manager/includes/migrations/` に未適用のマイグレーションがある、または DB の `settings_version` が本体のバージョンと違う）のときに、Web のアップデーター（`install/`）と同じ手順を最後まで行います。1.0.0J 以降のサイトは、ファイルを差し替えたあと、このコマンドだけで上げられます（`install/` を消したサイトも同じです）。開発中に足したマイグレーションを流すときも同じです。
 - 使い方: `php evo.php migrate [--convert-utf8mb4|--skip-utf8mb4] [--convert-innodb] [--offset-timezone=keep|shift|tokyo|php] [--base-url=<path>]`。ウェブサーバーと同じユーザーで実行してください（`config.inc.php` を書き直し、キャッシュのファイルを消すため。別のユーザーで動かすと、書き直したファイルの所有者が変わり、ウェブ側から書けなくなることがあります）。
 - アップデート待ちでなければ、`Nothing to migrate.` と表示して何もしません（終了コード 0）。`--base-url` を付けたときだけ、続けて `.htaccess` の手順（下の「`.htaccess`（`--base-url`）」）を行います。
-- 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → メールの文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。`--convert-innodb` を付けたときは、その前に InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、表ごとに `Converting modx_site_content to InnoDB (1.2 MB) ...` と `Converted modx_site_content (3.41 s)` を表示します（下の「InnoDB への変換」）。
+- 行う手順は、マイグレーション → `manager/includes/setup/create_tables.sql`（足りない表を作る）→ イベント名の同期 → utf8mb4 への変換 → `config.inc.php` の書き直し → 同梱の要素の入れ直し → 非公開の印の計算し直し → 言語ごとに違う文面の補い・管理画面のテーマの切り替え・`settings_version` の更新・マイグレーションの記録 → キャッシュの後片付け、です（順序の正本は `EvoSetup::upgrade()`）。手順ごとに 1 行ずつ表示します。`--convert-innodb` を付けたときは、その前に InnoDB でない本体の表を 1 表ずつ InnoDB に変換し、表ごとに `Converting modx_site_content to InnoDB (1.2 MB) ...` と `Converted modx_site_content (3.41 s)` を表示します（下の「InnoDB への変換」）。
 
   ```
   Applied 20261214_120000_add_login_history_menu

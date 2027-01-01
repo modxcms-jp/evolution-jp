@@ -470,13 +470,13 @@ final class EvoSetup
     }
 
     /**
-     * メールの文面は言語ごとに違うので default.config.php に置けない。system_settings に行が無いときだけ、
+     * メールの文面やメンテナンス中メッセージなどは、言語ごとに違うので default.config.php に置けない。system_settings に行が無いときだけ、
      * そのサイトの管理画面の言語ファイルの文面を入れる（利用者が書き換えた文面・空にした文面は触らない）。
      * 失敗しても、呼ぶ側は処理を止めない
      *
      * @param string $fallbackLanguage system_settings に manager_language が無いときに使う言語
      */
-    public function seedMailTexts(string $fallbackLanguage): array
+    public function seedLanguageTexts(string $fallbackLanguage): array
     {
         try {
             require_once __DIR__ . '/settings_form.class.inc.php';
@@ -485,10 +485,10 @@ final class EvoSetup
             ) ?: $fallbackLanguage;
             $messages = evo()->getLexicon($language ?: 'en');
             if (!is_array($messages)) {
-                return self::event('mail_texts', 'skipped', ['language' => $language]);
+                return self::event('language_texts', 'skipped', ['language' => $language]);
             }
             $added = [];
-            foreach (EvoSettingsForm::MAIL_TEXT_LANG_KEYS as $name => $langKey) {
+            foreach (EvoSettingsForm::LANGUAGE_TEXT_KEYS as $name => $langKey) {
                 if (!isset($messages[$langKey])) {
                     continue;
                 }
@@ -505,12 +505,12 @@ final class EvoSetup
                 $added[] = $name;
             }
             if ($added) {
-                $this->log('Added mail text settings', ['settings' => $added, 'language' => $language]);
+                $this->log('Added language-dependent text settings', ['settings' => $added, 'language' => $language]);
             }
-            return self::event('mail_texts', 'ok', ['settings' => $added, 'language' => $language]);
+            return self::event('language_texts', 'ok', ['settings' => $added, 'language' => $language]);
         } catch (Throwable $e) {
-            $this->log('Failed to add mail text settings', ['error' => $e->getMessage()], 'error');
-            return self::event('mail_texts', 'failed', ['error' => $e->getMessage()]);
+            $this->log('Failed to add language-dependent text settings', ['error' => $e->getMessage()], 'error');
+            return self::event('language_texts', 'failed', ['error' => $e->getMessage()]);
         }
     }
 
@@ -779,7 +779,7 @@ final class EvoSetup
      * @param array $options
      *   - charset (string)・collation (string): 表の文字セットと照合順序
      *   - admin (array): 管理者の username・email・password_hash（EvoPasswordPolicy::hash() の値）
-     *   - manager_language (string): 管理画面の言語（初期設定とメールの文面に使う）
+     *   - manager_language (string): 管理画面の言語（初期設定と言語ごとの文面に使う）
      *   - config (array): config.inc.php に書く DB の値（database_server・database_user・database_password・dbase・
      *     table_prefix）。database_type と database_connection_charset はここで足す
      *   - sample_data (bool): サンプルサイトを入れるか
@@ -866,7 +866,7 @@ final class EvoSetup
         $result['events'][] = $this->recalcPrivateFlags();
 
         if ($result['errors'] === 0) {
-            $result['events'][] = $this->seedMailTexts($language);
+            $result['events'][] = $this->seedLanguageTexts($language);
             $result['events'][] = $event = $this->recordAllMigrations();
             if ($event['status'] === 'failed') {
                 $result['errors'] += 1;
@@ -909,7 +909,7 @@ final class EvoSetup
      *     null か省くと直し方を当てない（時差から時間帯を決められないサイトでは、移し替えのマイグレーションが
      *     直し方を含む文で止まる。利用者が選んでいないのに、既定を黙って当てないため）
      *   - elements (?array): 入れ直す要素。種類 => 名前の配列。null か省くと selectedByDefault() に従う
-     *   - manager_language (?string): system_settings に manager_language が無いときに、メールの文面に使う言語
+     *   - manager_language (?string): system_settings に manager_language が無いときに、言語ごとの文面に使う言語
      *   - switch_revostyle (bool): 管理画面のテーマが RevoStyle のサイトを AuroraFlow に切り替えるか
      *     （対象かどうかは EvoRevoStyleSwitch::pending()）。省くと切り替えない
      *   - htaccess (?array): ['base_url' => サイトの設置場所, 'server_software' => serverv('SERVER_SOFTWARE')]。
@@ -995,7 +995,7 @@ final class EvoSetup
         $result['events'][] = $this->recalcPrivateFlags();
 
         if ($result['errors'] === 0) {
-            $result['events'][] = $this->seedMailTexts((string) ($options['manager_language'] ?? ''));
+            $result['events'][] = $this->seedLanguageTexts((string) ($options['manager_language'] ?? ''));
             // settings_version を上げる前に判定する（上げたあとは対象でなくなる）
             $result['events'][] = $this->switchRevoStyle(!empty($options['switch_revostyle']));
             $result['events'][] = $event = $this->updateSettingsVersion();

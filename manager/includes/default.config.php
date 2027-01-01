@@ -1,6 +1,6 @@
 <?php
 // 既定の設定値の正本。DB に行が無い設定は DocumentParser::getSettings() がこれで補う。
-// 言語に依らない値だけを置く（メールの文面は言語ごとに違うので、インストーラー・アップデーターが行の無いときに入れる）
+// 言語に依らない値だけを置く（言語ごとに違う文面は、インストーラー・アップデーターが行の無いときに入れる。EvoSettingsForm::LANGUAGE_TEXT_KEYS）
 $default_config = [
     'site_url' => defined('MODX_SITE_URL') ? MODX_SITE_URL : '',
     'base_url' => defined('MODX_BASE_URL') ? MODX_BASE_URL : '',
@@ -27,7 +27,6 @@ $default_config = [
     'docid_incrmnt_method' => '0',
     'editor_css_path' => '',
     'editor_css_selectors' => '',
-    'emailsubject' => 'サイトからのお知らせ',
     'failed_login_attempts' => '5',
     'friendly_alias_urls' => '1',
     'friendly_url_prefix' => '',
@@ -58,13 +57,11 @@ $default_config = [
     'send_errormail' => '3',
     'site_name' => 'My MODX Site',
     'site_timezone' => 'Asia/Tokyo',
-    'site_slogan' => 'ここにサイトのスローガン文を表示します。',
     'site_start' => '1',
     'site_status' => "1",
     'api_enabled' => '0',
     'api_public_documents' => '0',
     'api_public_tvs' => '',
-    'site_unavailable_message' => 'サイトは現在メンテナンス中です。しばらくお待ちください。',
     'strip_image_paths' => '0',
     'suffix_mode' => '1',
     'system_log_keep_days' => '90',
