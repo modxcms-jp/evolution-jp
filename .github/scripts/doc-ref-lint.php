@@ -136,6 +136,7 @@ $allow = [
     ],
     'assets/docs/template-system.md' => [
         'assets/images/photo.jpg' => '@DIRECTORY の値の例',
+        'assets/templates/foo/style.css' => 'テンプレートの素材の URL の書き方の例',
     ],
 ];
 
