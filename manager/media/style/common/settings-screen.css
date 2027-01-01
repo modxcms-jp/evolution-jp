@@ -157,39 +157,54 @@
     overflow-y: auto;
 }
 
+/* 縦の間は、項目の中 < 中見出しと項目 < 項目どうし < 小見出しのまとまりどうし < 大分類どうし の順に広げる。
+   項目の上下の padding（マウスを載せたときの地の余白）も間に含まれる */
 .settings-screen .settings-category__title {
     margin: 0 0 var(--space-3, 12px);
-    padding: 0 var(--space-3, 12px);
+    padding: 0 var(--space-3, 12px) var(--space-1, 4px);
     border: 0;
+    border-bottom: 1px solid var(--color-border-light, #ededed);
     background: none;
     color: var(--color-text-primary, #333);
-    font-size: 1.7em;
+    font-size: 1.5em;
     font-weight: bold;
 }
 
-.settings-screen .settings-category + .settings-category {
+/* 検索で隠れたものは数えず、見えている先頭には付けない */
+.settings-screen .settings-category:not([hidden], [data-search-miss]) ~ .settings-category {
+    margin-top: var(--space-8, 32px);
+}
+
+.settings-screen .settings-group:not([data-search-miss]) ~ .settings-group {
     margin-top: var(--space-6, 24px);
 }
 
-.settings-screen .settings-group + .settings-group {
-    margin-top: var(--space-5, 20px);
-}
-
 .settings-screen .settings-section {
-    margin: 0 0 var(--space-2, 8px);
+    position: relative;
+    margin: 0 0 var(--space-1, 4px);
     padding: 0 var(--space-3, 12px);
     border: 0;
     background: none;
     color: var(--color-text-primary, #333);
-    font-size: 1.25em;
+    font-size: 1.15em;
     font-weight: bold;
+}
+
+/* 左端の線。文字の位置は項目名とそろえたままにする */
+.settings-screen .settings-section::before {
+    content: "";
+    position: absolute;
+    inset-block: 0.15em;
+    inset-inline-start: 0;
+    width: 3px;
+    background: var(--color-primary, #375665);
 }
 
 /* 検索中に、隠れている項目を表示させる元の項目に添える案内 */
 .settings-screen .settings-search-hint {
     margin: var(--space-2, 8px) 0 0;
     padding-inline-start: var(--space-2, 8px);
-    border-inline-start: 2px solid var(--color-primary, #375665);
+    border-inline-start: 2px solid var(--color-border-default, #ccc);
 }
 
 .settings-screen .is-visually-hidden {
@@ -218,8 +233,8 @@
 }
 
 .field-row--stacked {
-    margin-bottom: var(--space-2, 8px);
-    padding: var(--space-3, 12px);
+    margin-bottom: var(--space-1, 4px);
+    padding: var(--space-2, 8px) var(--space-3, 12px);
     border-radius: 4px;
 }
 
@@ -271,7 +286,7 @@
 }
 
 .field-row--stacked > .field-value {
-    margin-top: var(--space-2, 8px);
+    margin-top: var(--space-1, 4px);
 }
 
 .field-row--stacked input[type=text] {

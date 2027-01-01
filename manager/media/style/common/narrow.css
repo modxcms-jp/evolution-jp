@@ -243,9 +243,13 @@ body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .u
     padding-inline: 0;
 }
 
-/* システム設定（モーダル）: 項目の左右の余白を詰める */
-body.is-phone #evoShellModalBody .settings-screen :is(.field-row--stacked, .settings-category__title, .settings-section) {
+/* システム設定（モーダル）: 項目の左右の余白を詰める。中見出しは、左端の線の分だけ空ける */
+body.is-phone #evoShellModalBody .settings-screen :is(.field-row--stacked, .settings-category__title) {
     padding-inline: 0;
+}
+
+body.is-phone #evoShellModalBody .settings-screen .settings-section {
+    padding-inline: var(--space-2, 8px) 0;
 }
 
 /* ファイルマネージャーの枠 */

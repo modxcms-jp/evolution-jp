@@ -15,7 +15,7 @@
 | 変数 | 役割 | 共通部での参照 |
 | --- | --- | --- |
 | `--font-size-base` | 本文の文字の大きさ（`body` の `font-size`）。`75%` のようなブラウザの既定に掛ける割合では書かない | テーマの `body` が読む |
-| `--color-primary` | 主な操作の色。主ボタンの地の単色 | evo-dialog.js の OK ボタンの地と枠・フォーカスの枠、filebrowser.css の主ボタン・選択行・選択項目、datepicker.css の選択日 |
+| `--color-primary` | 主な操作の色。主ボタンの地の単色 | evo-dialog.js の OK ボタンの地と枠・フォーカスの枠、filebrowser.css の主ボタン・選択行・選択項目、datepicker.css の選択日、settings-screen.css（システム設定の中見出しの左の線） |
 | `--color-primary-start` / `--color-primary-end` | 主な操作の色を 2 色で描くときの組。グラデーションの始点・終点、または地と枠。使い方はテーマが決める | shell.css のモーダルの見出し、filebrowser.css の主ボタンのホバー |
 | `--color-primary-hover-start` / `--color-primary-hover-end` | 同じ組の、ホバー時の色 | 共通部は参照しない（テーマの主ボタンが使う） |
 | `--color-primary-active-start` / `--color-primary-active-end` | 同じ組の、押したときの色 | 共通部は参照しない（テーマの主ボタンが使う） |
@@ -25,8 +25,8 @@
 | `--color-section-bg` | セクションの箱（`.sectionBody`）の地の色 | sections.css（`--section-body-bg` の既定） |
 | `--color-text-primary` | 本文の文字の色 | shell.css（設定画面の小見出し `.settings-section`、表の選択の帯 `.data-table-selection-body`）、selection-dock.css（操作の帯 `.selection-dock` の文字と背景の color-mix）、filebrowser.css、datepicker.css、notice.css（知らせの文字） |
 | `--color-text-muted` | 補助的な文字の色 | search.css（検索の結果 `.search-hit-*`）、filebrowser.css、datepicker.css、notice.css（知らせの × ボタン） |
-| `--color-border-default` | 通常の枠の色 | sections.css（箱の中の `legend` の枠）、theme-base.css（設定の表 `.settings-table` などの行の間の点線）、filebrowser.css、datepicker.css |
-| `--color-border-light` | 薄い枠・区切り線の色 | shell.css（設定画面の小見出しの下線、表の選択の帯の枠）、selection-dock.css（操作の帯 `.selection-dock` の枠）、filebrowser.css、datepicker.css |
+| `--color-border-default` | 通常の枠の色 | sections.css（箱の中の `legend` の枠）、theme-base.css（設定の表 `.settings-table` などの行の間の点線）、settings-screen.css（検索の案内の左の線）、filebrowser.css、datepicker.css |
+| `--color-border-light` | 薄い枠・区切り線の色 | shell.css（設定画面の小見出しの下線、表の選択の帯の枠）、settings-screen.css（システム設定の大見出しの下線と、一覧との境の線）、selection-dock.css（操作の帯 `.selection-dock` の枠）、filebrowser.css、datepicker.css |
 | `--color-link` | リンクの色 | filebrowser.css、datepicker.css |
 | `--color-error` | エラー・削除の色 | selection-dock.css（操作の帯 `.selection-dock` の削除ボタン）、filebrowser.css、datepicker.css |
 
