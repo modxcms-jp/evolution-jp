@@ -24,6 +24,7 @@ $values = EvoSettingsForm::systemValues($stored);
     var lang_chg = <?= js_literal(stripcslashes(lang('confirm_setting_language_change'))) ?>;
 </script>
 <script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/functions.js') ?>"></script>
+<script type="text/javascript" src="<?= manager_asset('actions/tool/mutate_settings/navigation.js') ?>"></script>
 <form name="settings" action="index.php" method="post" enctype="multipart/form-data">
     <input type="hidden" name="a" value="30"/>
     <h1><?= lang('system_settings') ?></h1>
@@ -50,26 +51,37 @@ $values = EvoSettingsForm::systemValues($stored);
             <?php
         }
         ?>
-        <div class="tab-pane" id="settingsPane">
-            <?php
-            $settingsForm = new EvoSettingsForm(EvoSettingsForm::definition(), $values, $stored);
-            $settingsHtml = $settingsForm->render();
-            $evtOut = evo()->invokeEvent('OnSystemSettingsRender');
-            $pluginHtml = is_array($evtOut) ? implode('', $evtOut) : '';
-            echo $settingsHtml, $pluginHtml;
-            // 保存の処理（save_settings.processor.php）が、プラグインの欄だけを設定として受け、画面に無いキーをログに残すために使う
-            sessionv('*pluginSettingNames.system', array_values(array_unique(array_merge(
-                $settingsForm->pluginFieldNames(),
-                EvoSettingsForm::fieldNames($pluginHtml)
-            ))));
-            sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
-            ?>
+        <?php
+        $settingsForm = new EvoSettingsForm(EvoSettingsForm::definition(), $values, $stored);
+        $settingsHtml = $settingsForm->render();
+        $evtOut = evo()->invokeEvent('OnSystemSettingsRender');
+        $pluginHtml = is_array($evtOut) ? implode('', $evtOut) : '';
+        $pluginCategory = $settingsForm->renderPluginCategory($pluginHtml);
+        // 保存の処理（save_settings.processor.php）が、プラグインの欄だけを設定として受け、画面に無いキーをログに残すために使う
+        sessionv('*pluginSettingNames.system', array_values(array_unique(array_merge(
+            $settingsForm->pluginFieldNames(),
+            EvoSettingsForm::fieldNames($pluginHtml)
+        ))));
+        sessionv('*settingsScreenFields', array_values(array_unique(EvoSettingsForm::fieldNames($settingsHtml))));
+        ?>
+        <div class="settings-screen" id="settingsScreen"
+             data-remember="<?= config('remember_last_tab') == 0 ? '0' : '1' ?>"
+             data-count-text="<?= hsc(lang('settings_search_count')) ?>"
+             data-empty-text="<?= hsc(lang('settings_search_empty')) ?>">
+            <div class="settings-sentinel"></div>
+            <div class="settings-toolbar">
+                <input type="search" class="settings-search" autocomplete="off"
+                       placeholder="<?= hsc(lang('settings_search_placeholder')) ?>"
+                       aria-label="<?= hsc(lang('settings_search_placeholder')) ?>"/>
+                <p class="settings-search-status" role="status" aria-live="polite"></p>
+                <?= $settingsForm->renderCategorySelect() ?>
+            </div>
+            <div class="settings-body">
+                <?= $settingsForm->renderNavigation() ?>
+                <div class="settings-content">
+                    <?= $settingsHtml, $pluginCategory ?>
+                </div>
+            </div>
         </div>
     </div>
 </form>
-<script>
-    tpSettings = new WebFXTabPane(
-        document.getElementById("settingsPane"),
-        <?= config('remember_last_tab') == 0 ? 'false' : 'true' ?>
-    );
-</script>

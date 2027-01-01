@@ -1,13 +1,83 @@
 // システム設定の保存が受けるキーのスモーク（#2661）。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-settings.js
 // プラグインが HTML で出した欄は保存され、画面の HTML に無いキーは保存されずにシステムログに名前が残ることと、
-// 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる
+// 画面の補助の欄（テンプレートの一括変更など）が保存もログへの記録もされないことを確かめる。
+// あわせて、大分類の切り替えと検索を確かめる
 const { config, sql, appExec, login, waitForIdle, refreshCache } = require('./lib');
 
 const t = name => config.tablePrefix + name;
 const PLUGIN_ID = 99977;
 // 保存しなかったキーを知らせるシステムログの行
 const logLines = () => appExec(['sh', '-c', 'cat $(find temp/logs/system -name "system-*.php") /dev/null | grep "Settings not saved" || true']).toString().split('\n').filter(Boolean);
+
+// 大分類の切り替えと検索。表示だけを切り替え、入力した値と未保存の印を変えない
+async function checkScreen(page, check) {
+    await page.goto(config.manager + 'index.php?a=17');
+    await waitForIdle(page);
+    const search = page.locator('.settings-search');
+    const shown = () => page.evaluate(() => [...document.querySelectorAll('.field-row--stacked')]
+        .filter(row => row.getClientRects().length > 0).map(row => row.dataset.field));
+    const visibleCategories = () => page.evaluate(() => [...document.querySelectorAll('.settings-category')]
+        .filter(category => category.getClientRects().length > 0).map(category => category.id));
+
+    const fields = await page.evaluate(() => [...document.querySelectorAll('.field-row--stacked')].map(row => row.dataset.field));
+    const first = await visibleCategories();
+    await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
+    const mail = await visibleCategories();
+    const current = await page.locator('.settings-nav button[aria-current]').getAttribute('data-settings-category');
+    await page.evaluate(() => { document.forms.settings.querySelector('[name="site_name"]').value = 'smoke typed'; });
+    check('システム設定: 大分類を押すと、そのカテゴリだけを表示する。各項目の行は 1 つずつ',
+        first.join() === 'settingsTabSite' && mail.join() === 'settingsTabMail' && current === 'settingsTabMail'
+        && fields.length > 80 && new Set(fields).size === fields.length, JSON.stringify({ first, mail, current, fields: fields.length }));
+
+    await search.fill('ｓｉｔｅ＿ＮＡＭＥ');
+    const byKey = await shown();
+    const status = await page.locator('.settings-search-status').textContent();
+    await search.fill('smtp_host');
+    const hidden = await shown();
+    await page.check('input[name="email_method"][value="smtp"]');
+    const revealed = await shown();
+    await page.check('input[name="email_method"][value="mail"]');
+    await search.fill('smoke-no-such-setting');
+    const none = await shown();
+    await search.press('Enter');
+    await search.press('Escape');
+    const cleared = [await search.inputValue(), await visibleCategories()];
+    check('システム設定: 設定キーで全カテゴリから探し、条件で隠れた項目は表示させる元の項目を出す。Esc で検索を消す',
+        byKey.includes('site_name') && /\d/.test(status) && hidden.join() === 'email_method' && revealed.join() === 'email_method,smtp_host'
+        && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
+        JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
+
+    // プラグインの欄の中の条件の要素（TinyMCE 7 の表。use_editor が「はい」のときだけ出る）
+    await page.click('.settings-nav button[data-settings-category="settingsTabEditor"]');
+    await page.check('input[name="use_editor"][value="0"]');
+    await search.fill('tinymce7_toolbar_preset');
+    const editorOff = await shown();
+    await page.check('input[name="use_editor"][value="1"]');
+    const editorOn = await page.locator('select[name="tinymce7_toolbar_preset"]').isVisible();
+    await search.press('Escape');
+    await page.click('.settings-nav button[data-settings-category="settingsTabMail"]');
+    check('システム設定: プラグインの欄の隠れた中に当たったら、表示させる元の項目を出し、切り替えると欄が出る',
+        editorOff.join() === 'use_editor' && editorOn, JSON.stringify({ editorOff, editorOn }));
+
+    await page.evaluate(() => { window.documentDirty = false; });
+    await search.fill('キャッシュ');
+    await search.blur();
+    await search.fill('');
+    await search.blur();
+    const kept = await page.evaluate(() => [document.forms.settings.querySelector('[name="site_name"]').value, window.documentDirty,
+        [...new FormData(document.forms.settings).keys()].filter(key => key === '')]);
+    check('システム設定: 検索は、入力した値を残し、未保存の印を立てず、何も送らない',
+        kept[0] === 'smoke typed' && kept[1] === false && kept[2].length === 0, JSON.stringify(kept));
+
+    await page.goto(config.manager + 'index.php?a=2');
+    await waitForIdle(page);
+    await page.evaluate(() => EvoShell.go('index.php?a=17'));
+    await page.waitForSelector('#settingsScreen[data-ready]');
+    await waitForIdle(page);
+    const remembered = await visibleCategories();
+    check('システム設定: 画面を移って戻っても、最後に見ていたカテゴリを表示する', remembered.join() === 'settingsTabMail', remembered.join());
+}
 
 async function checkSettings(browser, check) {
     const clear = () => {
@@ -30,6 +100,7 @@ async function checkSettings(browser, check) {
         await refreshCache(page);
         const before = logLines().length;
 
+        await checkScreen(page, check);
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         const extras = await page.evaluate(() => {

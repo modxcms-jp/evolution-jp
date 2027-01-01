@@ -3,6 +3,9 @@
 /**
  * システム設定の画面を、設定の定義（settings_form.definition.inc.php）から HTML にする。
  *
+ * scope が system のときは、タブを大分類（section.settings-category）、小見出しをその下の区切りにして、
+ * 行を縦並びで出す。ほかの scope は、タブ（.tab-page）と表で出す。
+ *
  * 出力のエスケープ:
  * - 見出し・説明・ラジオのラベル・前後の文字・タブ名は、言語ファイルとコードからだけ来る信頼する HTML としてそのまま出す
  * - 設定の値、select の選択肢の値と表示、属性の値は、出力の直前にここで hsc() する
@@ -35,6 +38,8 @@ final class EvoSettingsForm
     private $scope;
     /** @var string[] render() の中でプラグインのイベントが出した欄の名前 */
     private $pluginFieldNames = [];
+    /** @var array[] system で出した大分類 [['id' => , 'title' => , 'sections' => [id => 小見出し]]] */
+    private $categories = [];
 
     /**
      * @param array $values 欄に出す値（system は systemValues() の結果、user・profile はそのユーザーの値。差し戻しを含む）
@@ -360,41 +365,150 @@ final class EvoSettingsForm
     }
 
     /**
-     * すべてのタブ（.tab-page）
+     * 定義のすべてのタブ。system は大分類、ほかの scope はタブ（.tab-page）
      */
     public function render(): string
     {
         $html = '';
         foreach ($this->tabs as $tab) {
-            $html .= $this->renderTab($tab);
+            $html .= $this->isSystem() ? $this->renderCategory($tab) : $this->renderTab($tab);
         }
         return $html;
     }
 
     /**
-     * 1 つのタブ（.tab-page）
+     * プラグインの大分類（system）。$html は OnSystemSettingsRender の出力で、空なら何も出さない
      */
-    public function renderTab(array $tab): string
+    public function renderPluginCategory(string $html): string
+    {
+        if ($html === '') {
+            return '';
+        }
+        $id = 'settingsTabPlugins';
+        return $this->category(
+            $id,
+            lang('settings_section_plugins'),
+            [],
+            '<div class="settings-group" data-settings-item data-settings-plugin>' . "\n" . $html . "</div>\n"
+        );
+    }
+
+    /**
+     * 大分類と小見出しの一覧。render() と renderPluginCategory() の後に呼ぶ
+     */
+    public function renderNavigation(): string
+    {
+        $html = '<nav class="settings-nav" aria-label="' . hsc(lang('settings_categories')) . '">' . "\n<ul>\n";
+        foreach ($this->categories as $category) {
+            $sections = '';
+            foreach ($category['sections'] as $id => $title) {
+                $sections .= sprintf(
+                    '<li><button type="button" data-settings-category="%s" data-settings-section="%s">%s</button></li>' . "\n",
+                    hsc($category['id']),
+                    hsc($id),
+                    $title
+                );
+            }
+            $html .= sprintf(
+                '<li><button type="button" data-settings-category="%s"%s>%s</button>%s</li>' . "\n",
+                hsc($category['id']),
+                $sections === '' ? '' : ' aria-expanded="false"',
+                $category['title'],
+                $sections === '' ? '' : "\n<ul>\n{$sections}</ul>\n"
+            );
+        }
+        return $html . "</ul>\n</nav>\n";
+    }
+
+    /**
+     * 狭い幅で一覧の代わりに出す select（名前が無いので送信しない）。render() と renderPluginCategory() の後に呼ぶ
+     */
+    public function renderCategorySelect(): string
+    {
+        $options = '';
+        foreach ($this->categories as $category) {
+            $options .= sprintf(
+                '<option value="%s">%s</option>' . "\n",
+                hsc($category['id']),
+                strip_tags($category['title'])
+            );
+            foreach ($category['sections'] as $id => $title) {
+                $options .= sprintf('<option value="%s">　%s</option>' . "\n", hsc($id), strip_tags($title));
+            }
+        }
+        return '<select class="settings-category-select" aria-label="' . hsc(lang('settings_categories')) . '">'
+            . "\n{$options}</select>\n";
+    }
+
+    /**
+     * 1 つの大分類（system）。小見出しごとの区切りと、末尾にプラグインの欄
+     */
+    private function renderCategory(array $tab): string
+    {
+        $html = '';
+        $sections = [];
+        foreach ($tab['sections'] ?? [] as $index => $section) {
+            $rows = $this->scopedRows($section);
+            if (!$rows) {
+                continue;
+            }
+            $id = "{$tab['id']}-{$index}";
+            $html .= '<div class="settings-group" id="' . hsc($id) . '">' . "\n";
+            if (!empty($section['title'])) {
+                $sections[$id] = $section['title'];
+                $html .= '<h3 class="settings-section">' . $section['title'] . "</h3>\n";
+            }
+            foreach ($rows as $row) {
+                $html .= $this->renderRow($row);
+            }
+            $html .= "</div>\n";
+        }
+        $event = $this->renderEventSection($tab);
+        if ($event !== '') {
+            $id = "{$tab['id']}-plugins";
+            if ($this->hasSectionTitle($tab)) {
+                $sections[$id] = lang('settings_section_plugins');
+            }
+            $html .= '<div class="settings-group" id="' . hsc($id) . '" data-settings-item data-settings-plugin>' . "\n"
+                . $event . "</div>\n";
+        }
+        return $html === '' ? '' : $this->category($tab['id'], $tab['title'], $sections, $html);
+    }
+
+    private function category(string $id, string $title, array $sections, string $body): string
+    {
+        $this->categories[] = ['id' => $id, 'title' => $title, 'sections' => $sections];
+        return sprintf(
+            '<section class="settings-category" id="%1$s" aria-labelledby="%1$s-title">' . "\n"
+            . '<h2 class="settings-category__title" id="%1$s-title">%2$s</h2>' . "\n"
+            . '%3$s</section>' . "\n",
+            hsc($id),
+            $title,
+            $body
+        );
+    }
+
+    /**
+     * 1 つのタブ（.tab-page。user・profile・web）
+     */
+    private function renderTab(array $tab): string
     {
         $html = '';
         $visible = false;
-        $tableClass = $this->isSystem() ? 'settings-table' : 'settings-table user-scope';
         foreach ($tab['sections'] ?? [] as $section) {
-            $rows = array_filter($section['rows'], function (array $row): bool {
-                return in_array($this->scope, $row['scope'] ?? ['system'], true);
-            });
+            $rows = $this->scopedRows($section);
             if (!$rows) {
                 // その scope に出す行が無い小見出しは出さない
                 continue;
             }
-            // user・profile は、行が条件ですべて隠れるとき、小見出しと表も隠す（行は送るために残す）
-            $hidden = !$this->isSystem() && count(array_filter($rows, [$this, 'isConditionHidden'])) === count($rows);
+            // 行が条件ですべて隠れるとき、小見出しと表も隠す（行は送るために残す）
+            $hidden = count(array_filter($rows, [$this, 'isConditionHidden'])) === count($rows);
             $visible = $visible || !$hidden;
             $style = $hidden ? ' style="display:none"' : '';
             if (!empty($section['title'])) {
                 $html .= '<h3 class="settings-section"' . $style . '>' . $section['title'] . "</h3>\n";
             }
-            $html .= '<table class="' . $tableClass . '"' . $style . ">\n";
+            $html .= '<table class="settings-table user-scope"' . $style . ">\n";
             foreach ($rows as $row) {
                 $html .= $this->renderRow($row);
             }
@@ -407,10 +521,27 @@ final class EvoSettingsForm
             return '';
         }
         // 中身がすべて隠れるタブは、タブの見出しも隠す（tabpane.js は隠れた見出しのタブを選ばない）
-        $tabStyle = !$this->isSystem() && !$visible && $event === '' ? ' style="display:none"' : '';
+        $tabStyle = !$visible && $event === '' ? ' style="display:none"' : '';
         return '<div class="tab-page" id="' . hsc($tab['id']) . '">' . "\n"
             . '<h2 class="tab"' . $tabStyle . '>' . $tab['title'] . "</h2>\n"
             . $html . "</div>\n";
+    }
+
+    private function scopedRows(array $section): array
+    {
+        return array_filter($section['rows'], function (array $row): bool {
+            return in_array($this->scope, $row['scope'] ?? ['system'], true);
+        });
+    }
+
+    private function hasSectionTitle(array $tab): bool
+    {
+        foreach ($tab['sections'] ?? [] as $section) {
+            if (!empty($section['title'])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -442,13 +573,9 @@ final class EvoSettingsForm
             return '';
         }
         $this->pluginFieldNames = array_merge($this->pluginFieldNames, self::fieldNames($output));
-        $heading = '';
-        foreach ($tab['sections'] ?? [] as $section) {
-            if (!empty($section['title'])) {
-                $heading = '<h3 class="settings-section">' . lang('settings_section_plugins') . "</h3>\n";
-                break;
-            }
-        }
+        $heading = $this->hasSectionTitle($tab)
+            ? '<h3 class="settings-section">' . lang('settings_section_plugins') . "</h3>\n"
+            : '';
         return $heading . "<table class=\"settings-table\">\n"
             . '<tr style="border-bottom:none;"><td colspan="2"' . (empty($tab['eventPadded']) ? ' style="padding:0;"' : '') . '>'
             . $output . "</td></tr>\n</table>\n";
@@ -472,6 +599,7 @@ final class EvoSettingsForm
             'body' => $this->renderCell($row),
             'help' => $this->desc($row),
             'attr' => $attr,
+            'stacked' => $this->isSystem(),
         ]) . "\n";
     }
 
@@ -536,9 +664,11 @@ final class EvoSettingsForm
                 return $this->template($row);
             case 'yesno':
                 $row['options'] = ['1' => lang('yes'), '0' => lang('no')];
+                $row['inline'] = $row['inline'] ?? $this->isSystem();
                 return $this->radio($row);
             case 'enabled':
                 $row['options'] = ['1' => lang('enabled'), '0' => lang('disabled')];
+                $row['inline'] = $row['inline'] ?? $this->isSystem();
                 return $this->radio($row);
             case 'radio':
                 return $this->radio($row);

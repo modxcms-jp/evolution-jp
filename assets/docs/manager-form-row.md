@@ -28,13 +28,17 @@ echo EvoFieldRow::render([
 - 種類ごとの違いは、呼び出し側が配列で表す。部品の中に画面ごとの分岐を足さない。文書の編集画面の値のセルの `.field-inline` の包みは、呼び出し側の `renderFieldTr()`（`manager/actions/document/mutate_content/functions.php`）が行う。
 - 使っている画面: 文書の編集（`renderFieldTr()` 経由）・下書きの公開・システム設定とユーザーの設定の表（`EvoSettingsForm`）・システム情報・スタイルガイド・管理ログの検索・サイトの書き出し・バックアップのスナップショット・スニペット・チャンク・プラグイン・テンプレート・モジュール・TV の編集（エレメントの 6 画面）・文書の編集画面の TV の行（`fieldsTV()`。`class` は `mutate-tv-row`）・DocManager の TV の一括変更の表（`assets/modules/docmanager/classes/dm_frontend.class.php` の `renderTemplateVarFields()`）・管理ユーザー・Web ユーザー・プロフィールの編集（プロフィールの行・パスワード・メール・名前・ログインの状態の行は、3 画面が共有する `manager/actions/permission/mutate_user/user_form_rows.php` の関数が部品で出す）・管理ユーザーと Web ユーザーの編集の「ユーザー」タブ（設定の定義）。
 
+## 縦並びの行
+
+`stacked` を `true` にすると、`tr` でなく、「項目名（と `label_extra`）→ 説明（`help`）→ 値」の順に縦に並べる `div.field-row.field-row--stacked` を、tpl `manager/media/style/common/field_row_stacked.tpl` で出す。使うのはシステム設定（`EvoSettingsForm` の `system`）だけ。`data-field`・`data-field-part` は表の行と同じに付くが、`help` は値の中でなく、値の前に置く。見た目は `theme-base.css` の `.field-row--stacked` が決め、表の行の見出しの列の決まり（下の節）は当たらない。
+
 ## data-field の決まり
 
-行は `tr.field-row[data-field]` で出る。`data-field`・`data-field-part` の決まりと、探す JS（`Evo.fieldRow()`・`Evo.fieldPart()`）は `jquery-migration.md` の「編集画面の行と data-field 属性」を正本とする。部品を使う画面すべてで同じ決まりになる。
+行は `tr.field-row[data-field]`（縦並びの行は `div.field-row[data-field]`）で出る。`data-field`・`data-field-part` の決まりと、探す JS（`Evo.fieldRow()`・`Evo.fieldPart()`）は `jquery-migration.md` の「編集画面の行と data-field 属性」を正本とする。部品を使う画面すべてで同じ決まりになる。
 
 ## custom_tpl_dir
 
-設定 `custom_tpl_dir` のフォルダに `field_row.tpl` があれば、部品はそれを読む。文書の画面だけでなく、部品を使うすべての画面（文書の編集画面の TV の行を含む）に効く。読む処理は `helpers.php` の `tpl_read()` で、文書の編集画面の `file_get_tpl()` も同じ関数を使う。差し替える tpl には、`data-field`・`data-field-part` と、`[+class+]`・`[+attr+]` の置き場所を書く。
+設定 `custom_tpl_dir` のフォルダに `field_row.tpl`（縦並びの行は `field_row_stacked.tpl`）があれば、部品はそれを読む。文書の画面だけでなく、部品を使うすべての画面（文書の編集画面の TV の行を含む）に効く。読む処理は `helpers.php` の `tpl_read()` で、文書の編集画面の `file_get_tpl()` も同じ関数を使う。差し替える tpl には、`data-field`・`data-field-part` と、`[+class+]`・`[+attr+]` の置き場所を書く。
 
 ## 見出しの列の幅と色
 
@@ -48,8 +52,8 @@ echo EvoFieldRow::render([
 ## 見出しの縦の揃えと見出しの無い行
 
 - 見出しの 1 行目の文字は、値の 1 行目の文字に共通の CSS（`theme-base.css`）でそろえる。値が文字・チェックボックス・ラジオの行は基準線でそろえる。文字を入れる欄（入力欄・セレクト・textarea）のある行は上揃えにし、見出しの上の余白を欄の中の文字の高さに合わせる（textarea の基準線は下端なので、基準線ではそろわない）。複数行の欄でも見出しは上に来る。画面ごとに `padding-top`・`valign` を直書きしない。「文字を入れる欄」は `forms.css` の欄の高さの規則と同じ一覧にする。
-- 設定の表（システム設定・要素のプロパティ・プラグインの設定は `class="settings-table"`、ユーザー編集は `class="user-edit-table"`、書き出しは `class="export-table"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の同じ規則が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
-- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、システム設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings-table`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="field-fixed-width"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings-table td input[type=text]`、250px）で決まり、システム設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
+- 設定の表（システム設定のプラグインの欄・ユーザーごとの設定・要素のプロパティ・プラグインの設定は `class="settings-table"`、ユーザー編集は `class="user-edit-table"`、書き出しは `class="export-table"`）は、全幅・見出しは本文と同じ大きさ（列の幅は `--form-label-width` を 200px に上書きする）・行の間に点線で、`theme-base.css` の同じ規則が決める。セルの余白は 1px に変数 `--field-row-gap`（設定の表は 4px）を足した値。ただし見出しの右は `.field-label` の `--space-3`、文字を入れる欄のある行の見出しの上は揃えの規則が決め、そこにも同じ変数が足されるので、上の揃えは崩れない。設定の表の説明（`EvoSettingsForm` の `desc`）は `help` に入る。
+- 要素の「プロパティ」タブ（`EvoElementPropertiesForm::tab()`）も、ユーザーごとの設定と同じ組み方（小見出し `h3.settings-section` ごとに `table.settings-table`）で、行は `EvoFieldRow`。文字の入力欄は、画面ごとの幅も `class="field-fixed-width"` も付けない。要素の編集画面は `form#mutate` だが、`form#mutate` の欄の既定の幅（300px。`common/forms.css` の層 `evo-components`）は層の外の規則に負けるので、設定の表の規則（`.settings-table td input[type=text]`、250px）で決まり、ユーザーごとの設定と同じ幅になる。テーマは `form#mutate` の欄の幅を決めない。textarea も画面ごとの幅は直書きせず、`form#mutate` の欄の既定（300px。置き場所は `theme-variables.md` の「フォーム部品」）に従う。セレクトは中身の幅のまま。画面ごとの幅は足さない。
 - 見出しの無い行（スニペットのパラメーターの表の行など）は、`label` を空にして渡し、値を入力欄の列にそろえる。部品に「見出しの無い行」の形は足さない。
 - 見出しにコロンは付けない。
 

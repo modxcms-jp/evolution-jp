@@ -44,7 +44,7 @@
 - `after`: `text` の欄の後ろに出す文字列（単位など）。`toInput`・`fromInput`: 保存の形と欄の形が違う設定（`upload_maxsize` はバイトで保存し、欄は MB の数）の変換の関数。`toInput` は保存の値 → 欄の値、`fromInput` は欄の値 → 保存の値（読めない値は `null`）。変換は行だけに書く。保存処理（`save_settiongs()`・`saveUserSettings()`）は全部の名前を `EvoSettingsForm::storedValue($key, $value)` に通し（`fromInput` の無い名前はそのまま返る。null は保存せず今の値を残す）、差し戻しは `EvoSettingsForm::restoredValues($formValues)` でまとめて保存の形に戻す
 - `rule`: `text` の値の決まり。種類と書き方は `assets/docs/request-input.md` の「値の決まりを確かめる」。保存のときに、今の値から変えた項目だけを `EvoSettingsForm::problems()` が確かめ、合わなければ何も保存せずに、入力を残して設定画面へ戻す。比べるのは欄に入力した形の値（`fromInput` を通す前）。確かめるのはシステム設定の画面だけで、ユーザー編集画面・プロフィールは、まだ確かめない
 - `showIf`: `['use_browser', '1']` のように書くと、そのラジオがその値のときだけ行を出す。出し入れは `manager/actions/tool/mutate_settings/functions.js` が `data-show-if` を見て行う。プラグインが出す HTML も同じ属性を付ければ、読み込み時とラジオを切り替えたときに一緒に出し入れされる
-- タブの中を小見出しで分けるときは、`sections` の section の `title` に `lang('settings_section_…')` を書く。`<h3 class="settings-section">` の次に表が続く形で出る（`null` なら見出しなしの 1 つの表）。見た目は `manager/media/style/common/shell.css` の `.tab-page .settings-section` の 2 つの規則（小見出しの `.tab-page .settings-section` と、直前の表の下の余白の `.tab-page > :has(+ .settings-section)`）で決まり、テーマには足さない。文言は `label` と同じ信頼する HTML
+- タブの中を小見出しで分けるときは、`sections` の section の `title` に `lang('settings_section_…')` を書く（`null` なら見出しなし）。文言は `label` と同じ信頼する HTML
 - 設定でない欄（hidden など）は、`key` の行にしなければ保存されない（保存されるキーは「5. 保存されるキー」）
 
 入力エラーで保存が止まって画面に戻ったときの打った値は、`EvoSettingsForm::systemValues()` が行に重ねるので、行ごとの対応は要らない。ただし `password` 型（`smtppw`）は伏せ字のまま。
@@ -91,18 +91,29 @@ user・profile の描き方（システム設定との違い）:
 
 プラグインの欄は、イベントの HTML に書く。JS であとから足した欄と、`disabled` を付けて出した欄（JS で有効にしても）は保存されない。画面の HTML に無いキーが送られたときは、保存せずに、名前をシステムログに残す（`Settings not saved because …`）。前からある行は消さない。
 
+## システム設定の画面の組み方
+
+システム設定は、定義のタブを大分類（`section.settings-category`。id はタブの id）、小見出しをその下の区切り（`div.settings-group`。id は `<タブの id>-<小見出しの順番>`、プラグインの欄は `<タブの id>-plugins`）にし、行を「項目名 → 説明 → 入力欄」の縦並びで出す（`manager-form-row.md` の「縦並びの行」）。はい／いいえ・有効／無効のラジオは横に並べる。ユーザー編集画面・プロフィール・Web ユーザーは、タブと表（`table.settings-table`）のまま。
+
+- 左の一覧（`EvoSettingsForm::renderNavigation()`）は定義から作る。大分類を押すとその大分類だけを出し、小見出しを押すとその位置へ移る。選んでいるものに `aria-current` を付ける。狭い幅では `select`（`renderCategorySelect()`）に替える。どちらも `render()` と `renderPluginCategory()` の後に呼ぶ
+- `OnSystemSettingsRender` の出力は、出力があるときだけ、最後の大分類「プラグイン」（`settingsTabPlugins`）に出す
+- 最後に見ていた大分類は、`remember_last_tab` が 0 でなければ、ブラウザのセッションの間、Cookie（`evo_settings_category`）に覚える
+- 検索は、項目名・説明・設定キー（`data-field`）・大分類・小見出しを対象に、NFKC でそろえて小文字にし、空白で区切った語をすべて含む項目を、全部の大分類から出す。条件（`showIf`）で隠れている項目に当たったら、表示させる元の項目を出す。プラグインの欄は、1 つの出力をまとめて 1 項目として、文字と欄の名前から探す
+- 表示の切り替えは `navigation.js`（`manager/actions/tool/mutate_settings/`）が、大分類は `hidden` 属性、検索は `data-search-miss` 属性で行う。`data-show-if` が書き換える `style.display` とは混ぜない。項目はすべて 1 つのフォームに残るので、入力中の値は消えず、保存の内容は変わらない
+- 検索欄と `select` は `name` を持たない（送らない）。`change` は本文の欄に届く前に止め、未保存の印に数えない
+
 ## 設定画面のタブ構成
 
-すべて `manager/includes/settings_form.definition.inc.php` に書かれている。タブの id は `settingsTab` に英語の名前を付けたもの。「末尾のイベント」は、タブの定義の `event`（`'event' => 'OnSiteSettingsRender'`）で、そのタブの末尾に出るプラグインの欄。最後の小見出しの表とは別の表に出し、タブに小見出しがあるときだけ小見出し「プラグイン」（`settings_section_plugins`）を付ける。出力が空なら何も出さない。`OnSystemSettingsRender` だけは全タブの後ろ・表の外で呼ぶ。
+すべて `manager/includes/settings_form.definition.inc.php` に書かれている。タブの id は `settingsTab` に英語の名前を付けたもの。「末尾のイベント」は、タブの定義の `event`（`'event' => 'OnSiteSettingsRender'`）で、そのタブの末尾に出るプラグインの欄。最後の小見出しの後ろに別の表で出し、タブに小見出しがあるときだけ小見出し「プラグイン」（`settings_section_plugins`）を付ける。出力が空なら何も出さない。`OnSystemSettingsRender` だけは全タブの後ろ・表の外で呼ぶ。システム設定では、タブは大分類として出る。
 
 | タブの id | タブ名（言語キー） | 小見出し（`settings_section_*`） | 末尾のイベント |
 | --- | --- | --- | --- |
 | `settingsTabUser` | ユーザー（`settings_users`）。管理ユーザーの新規（`a=11`）と編集（`a=12`）、Web ユーザーの新規（`a=87`）と編集（`a=88`）の画面だけ。プロフィールとシステム設定には出ない | なし | |
-| `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻・API | `OnSiteSettingsRender` |
-| `settingsTabResources` | リソース（`settings_resources`） | 新しいリソースの初期値・作成と編集 | |
+| `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻・エラー・API | `OnSiteSettingsRender` |
+| `settingsTabResources` | リソース（`settings_resources`） | 新しいリソースの初期値・作成と編集・テンプレート変数 | |
 | `settingsTabCache` | キャッシュ（`settings_cache`） | なし | |
 | `settingsTabFurls` | フレンドリーURL（`settings_furls`） | なし | `OnFriendlyURLSettingsRender` |
-| `settingsTabSecurity` | セキュリティ（`settings_users`） | ユーザーとグループ・ログイン・エラー・テンプレート変数 | `OnUserSettingsRender` |
+| `settingsTabSecurity` | セキュリティ（`settings_users`） | ユーザーとグループ・ログイン | `OnUserSettingsRender` |
 | `settingsTabMail` | メール（`settings_mail`） | 送信・メールの文面 | |
 | `settingsTabManager` | 管理画面（`settings_ui`） | 表示・ツリー・件数・その他 | |
 | `settingsTabEditor` | エディター（`settings_editor`） | なし | `OnInterfaceSettingsRender` |

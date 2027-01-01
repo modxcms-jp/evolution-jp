@@ -51,6 +51,35 @@
     padding-bottom: 0;
 }
 
+/* システム設定: 大分類の一覧を、検索欄の下の select に替える */
+#mainPane.is-narrow .settings-screen {
+    --settings-toolbar-height: calc(2 * var(--control-height, 32px) + 3 * var(--space-3, 12px));
+}
+
+#mainPane.is-narrow .settings-nav {
+    display: none;
+}
+
+#mainPane.is-narrow .settings-toolbar .settings-category-select {
+    display: block;
+    flex: 1 0 100%;
+}
+
+#mainPane.is-narrow .settings-screen.is-searching .settings-category-select {
+    display: none;
+}
+
+#mainPane.is-narrow .settings-content {
+    padding-inline-start: 0;
+    border: 0;
+}
+
+#mainPane.is-narrow .field-row--stacked .field-value table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
 /* 欄は、決まった幅のものも本文の幅に収める */
 #mainPane.is-narrow :is(input, select, textarea) {
     max-width: 100%;
@@ -218,6 +247,19 @@ body.is-phone #mainPane .has-cards tr {
 
 /* フォームの行のセルは、上下の余白だけにする */
 body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr > :is(th, td) {
+    padding-inline: 0;
+}
+
+/* システム設定: 見出しの帯だけを上に残し、検索欄は本文と一緒に流す。項目の左右の余白も詰める */
+body.is-phone #mainPane .settings-toolbar {
+    position: static;
+}
+
+body.is-phone #mainPane .settings-screen.is-stuck .settings-toolbar {
+    padding-inline-end: 0;
+}
+
+body.is-phone #mainPane :is(.field-row--stacked, .settings-category__title, .settings-section) {
     padding-inline: 0;
 }
 

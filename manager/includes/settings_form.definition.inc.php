@@ -272,6 +272,56 @@ return [
                 ],
             ],
             [
+                'title' => lang('settings_section_errors'),
+                'rows' => [
+                    [
+                        'key' => 'error_reporting',
+                        'type' => 'radio',
+                        'label' => lang('a17_error_reporting_title'),
+                        'options' => EvoErrorReporting::levelOptions(),
+                        'desc' => lang('a17_error_reporting_msg'),
+                    ],
+                    [
+                        'key' => 'warning_visibility',
+                        'type' => 'radio',
+                        'label' => lang('warning_visibility'),
+                        'options' => [
+                            '0' => lang('administrators'),
+                            '2' => lang('a17_warning_opt2'),
+                            '1' => lang('everybody'),
+                        ],
+                        'desc' => lang('warning_visibility_message'),
+                    ],
+                    [
+                        'key' => 'send_errormail',
+                        'type' => 'radio',
+                        'label' => lang('send_errormail_title'),
+                        'options' => [
+                            '0' => lang('send_errormail_none'),
+                            '3' => 'error',
+                            '2' => 'error + warning',
+                            '1' => 'error + warning + information',
+                        ],
+                        // 送信者は DB の値なので hsc() する
+                        'desc' => static function (array $values) {
+                            return evo()->parseText(
+                                lang('send_errormail_message'),
+                                ['emailsender' => hsc($values['emailsender'] ?? '')]
+                            );
+                        },
+                    ],
+                    [
+                        'key' => 'system_log_keep_days',
+                        'type' => 'text',
+                        'rule' => ['type' => 'int', 'min' => 0],
+                        'size' => 5,
+                        'label' => lang('system_log_keep_days_title'),
+                        'desc' => lang('system_log_keep_days_message'),
+                        'after' => lang('system_log_keep_days_unit'),
+                    ],
+                ],
+            ],
+            [
                 'title' => lang('settings_section_api'),
                 'rows' => [
                     [
@@ -401,6 +451,17 @@ return [
                         'type' => 'content_types',
                         'label' => lang('custom_contenttype_title'),
                         'desc' => lang('custom_contenttype_message'),
+                    ],
+                ],
+            ],
+            [
+                'title' => lang('settings_section_template_variables'),
+                'rows' => [
+                    [
+                        'key' => 'enable_bindings',
+                        'type' => 'yesno',
+                        'label' => lang('enable_bindings_title'),
+                        'desc' => lang('enable_bindings_message'),
                     ],
                 ],
             ],
@@ -660,67 +721,6 @@ return [
                         'label' => lang('login_log_keep_days_title'),
                         'desc' => lang('login_log_keep_days_message'),
                         'after' => lang('login_log_keep_days_unit'),
-                    ],
-                ],
-            ],
-            [
-                'title' => lang('settings_section_errors'),
-                'rows' => [
-                    [
-                        'key' => 'error_reporting',
-                        'type' => 'radio',
-                        'label' => lang('a17_error_reporting_title'),
-                        'options' => EvoErrorReporting::levelOptions(),
-                        'desc' => lang('a17_error_reporting_msg'),
-                    ],
-                    [
-                        'key' => 'warning_visibility',
-                        'type' => 'radio',
-                        'label' => lang('warning_visibility'),
-                        'options' => [
-                            '0' => lang('administrators'),
-                            '2' => lang('a17_warning_opt2'),
-                            '1' => lang('everybody'),
-                        ],
-                        'desc' => lang('warning_visibility_message'),
-                    ],
-                    [
-                        'key' => 'send_errormail',
-                        'type' => 'radio',
-                        'label' => lang('send_errormail_title'),
-                        'options' => [
-                            '0' => lang('send_errormail_none'),
-                            '3' => 'error',
-                            '2' => 'error + warning',
-                            '1' => 'error + warning + information',
-                        ],
-                        // 送信者は DB の値なので hsc() する
-                        'desc' => static function (array $values) {
-                            return evo()->parseText(
-                                lang('send_errormail_message'),
-                                ['emailsender' => hsc($values['emailsender'] ?? '')]
-                            );
-                        },
-                    ],
-                    [
-                        'key' => 'system_log_keep_days',
-                        'type' => 'text',
-                        'rule' => ['type' => 'int', 'min' => 0],
-                        'size' => 5,
-                        'label' => lang('system_log_keep_days_title'),
-                        'desc' => lang('system_log_keep_days_message'),
-                        'after' => lang('system_log_keep_days_unit'),
-                    ],
-                ],
-            ],
-            [
-                'title' => lang('settings_section_template_variables'),
-                'rows' => [
-                    [
-                        'key' => 'enable_bindings',
-                        'type' => 'yesno',
-                        'label' => lang('enable_bindings_title'),
-                        'desc' => lang('enable_bindings_message'),
                     ],
                 ],
             ],
