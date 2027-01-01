@@ -6,6 +6,7 @@ const { config, sql, login, waitForIdle } = require('./lib');
 const table = name => config.tablePrefix + name;
 const USER = 'smoke-profile';
 const GROUP = 'smoke <b>"group"';
+const OTHER = 'smoke other';
 const quoted = GROUP.replace(/'/g, "''");
 const KINDS = [
     { label: '管理ユーザー', create: 11, users: 'manager_users', attributes: 'user_attributes' },
@@ -22,7 +23,7 @@ function cleanUp() {
             DELETE FROM ${table(users)} WHERE username='${USER}'`);
     }
     for (const name of ['membergroup_names', 'webgroup_names', 'documentgroup_names']) {
-        sql(`DELETE FROM ${table(name)} WHERE name='${quoted}'`);
+        sql(`DELETE FROM ${table(name)} WHERE name IN ('${quoted}', '${OTHER}')`);
     }
 }
 
@@ -100,7 +101,21 @@ async function checkUsers(browser, check) {
                     problems.push({ names, rows });
                 }
             }
-            check(`${label}: すでにある名前と空の名前は、作らずに元の画面で知らせる`, problems.length === 0, JSON.stringify(problems));
+            // 名前の変更は、同じ名前のままなら通り、ほかのグループの名前なら断る
+            sql(`INSERT INTO ${table(userGroups)} (name) VALUES ('${OTHER}')`);
+            for (const [value, expected] of [[OTHER, ''], [GROUP, `「${GROUP}」`]]) {
+                await open(`a=${screen}`);
+                const message = await submit(() => page.evaluate(([from, to]) => {
+                    const input = [...document.querySelectorAll('#mainPane [name="newgroupname"]')].find(field => field.value === from);
+                    input.value = to;
+                    input.form.requestSubmit();
+                }, [OTHER, value]));
+                const rows = sql(`SELECT COUNT(*) FROM ${table(userGroups)} WHERE name='${OTHER}'`);
+                if (rows !== '1' || (expected === '' ? message !== '' : !message.includes(expected))) {
+                    problems.push({ rename: value, rows, message });
+                }
+            }
+            check(`${label}: すでにある名前と空の名前は、作る・名前を変えるときに断り、元の画面で知らせる`, problems.length === 0, JSON.stringify(problems));
         }
     } finally {
         sql(original === ''
