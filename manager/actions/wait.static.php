@@ -5,6 +5,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 $ph['_lang_cleaningup'] = lang('cleaningup');
 $ph['_lang_actioncomplete'] = lang('actioncomplete');
 
+// 本体の保存は refresh=page を付けない。付けて開かれたときは、管理画面ごと読み直す
 if (get_choicevar('refresh', ['page'], '') === 'page') {
     $ph['reload'] = "EvoShell.refresh('page');";
 } else {

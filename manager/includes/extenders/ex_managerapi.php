@@ -1265,7 +1265,7 @@ class ManagerAPI
     public function renderNotices(): string
     {
         // 知らせを読まずに残す応答（出しても、読み直しや移動、別の部分の応答で消える）:
-        // - 管理画面ごと読み直す画面（refresh=page。システム設定の保存のあとの待ちの画面など）
+        // - 管理画面ごと読み直す画面（refresh=page。読み直した先で出す）
         // - 断片を差し込まずに、その画面を管理画面ごと読み直す応答（シェルの断片で refresh=reload。プラグインの保存のあとなど）。読み直した画面で出す。全体の読み込みならその場で出す
         // - シェルの部品（ツリーなど）の再取得（a=1）。本文ではないので、読むと知らせが消える
         $refresh = get_choicevar('refresh', ['page', 'reload'], '');
