@@ -109,15 +109,16 @@ user・profile の描き方（システム設定との違い）:
 | タブの id | タブ名（言語キー） | 小見出し（`settings_section_*`） | 末尾のイベント |
 | --- | --- | --- | --- |
 | `settingsTabUser` | ユーザー（`settings_users`）。管理ユーザーの新規（`a=11`）と編集（`a=12`）、Web ユーザーの新規（`a=87`）と編集（`a=88`）の画面だけ。プロフィールとシステム設定には出ない | なし | |
-| `settingsTabSite` | サイト（`settings_site`） | 基本・URL・特別なページ・文字コードと時刻・エラー・API | `OnSiteSettingsRender` |
-| `settingsTabResources` | リソース（`settings_resources`） | 新しいリソースの初期値・作成と編集・テンプレート変数 | |
-| `settingsTabCache` | キャッシュ（`settings_cache`） | なし | |
-| `settingsTabFurls` | フレンドリーURL（`settings_furls`） | なし | `OnFriendlyURLSettingsRender` |
-| `settingsTabSecurity` | セキュリティ（`settings_users`） | ユーザーとグループ・ログイン | `OnUserSettingsRender` |
+| `settingsTabSite` | サイト（`settings_site`） | 基本・公開とメンテナンス・特別なページ・API | `OnSiteSettingsRender` |
+| `settingsTabFurls` | URL（`settings_url`） | 基本・フレンドリーURL | `OnFriendlyURLSettingsRender` |
 | `settingsTabMail` | メール（`settings_mail`） | 送信・メールの文面 | |
-| `settingsTabManager` | 管理画面（`settings_ui`） | 表示・ツリー・件数・その他 | |
+| `settingsTabSecurity` | ユーザーとログイン（`settings_users_login`） | ロールとグループ・ログイン | `OnUserSettingsRender` |
+| `settingsTabManager` | 管理画面（`settings_ui`） | 表示・リソースツリー・編集画面と一覧 | |
+| `settingsTabResources` | リソース（`settings_resources`） | 新しいリソース・編集と保存 | |
 | `settingsTabEditor` | エディター（`settings_editor`） | なし | `OnInterfaceSettingsRender` |
-| `settingsTabFiles` | ファイル（`settings_files`） | ファイルピッカー・ファイルマネージャー・アップロード・HTMLエクスポート・スナップショット | `OnMiscSettingsRender` |
+| `settingsTabFiles` | ファイル（`settings_files`） | ファイルピッカー・アップロード・ファイルマネージャー・エクスポートとスナップショット | `OnMiscSettingsRender` |
+| `settingsTabCache` | キャッシュ（`settings_cache`） | なし | |
+| `settingsTabLogs` | エラーとログ（`settings_errors_logs`） | エラー・ログ・アクセス解析 | |
 
 - ユーザー編集画面（`a=12`）とプロフィール（`a=74`）の設定のタブも、同じ定義から同じタブ名・小見出し・順で描く（`a=12` は管理画面・エディター・ファイル、`a=74` は管理画面・エディター）。行の書き方は「3. 設定画面への表示」の「ユーザー編集画面・プロフィールにも出す行」
 - 設定を足すときは、行の役割に合うタブと小見出しに置く。合うものが無ければ小見出しを足す（`settings_section_…` を日本語と英語の言語ファイルの両方に足す）
