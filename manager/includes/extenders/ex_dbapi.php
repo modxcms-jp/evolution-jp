@@ -31,7 +31,10 @@ $this->db->table_prefix = $table_prefix;
 
 $rs = $this->db->connect();
 if (!$rs) {
-    exit('Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : ''));
+    exit_with_error(
+        'Cannot access db' . ($this->db->connectError ? ': ' . $this->db->connectError : ''),
+        'Cannot access db' . ($this->db->connectError ? ': ' . hsc($this->db->connectError) : '')
+    );
 }
 // alias for backward compatibility
 $this->dbConfig = &$this->db->config;

@@ -6600,6 +6600,11 @@ class DocumentParser
             return false;
         }
 
+        // CLI ではリダイレクトが効かないので、インストールの手順を案内して止める
+        if (PHP_SAPI === 'cli') {
+            exit_with_error('This site is not installed. Open install/ in a web browser to install it.');
+        }
+
         if (is_file(MODX_BASE_PATH . 'install/index.php')) {
             header(
                 sprintf('Location: %sinstall/index.php?action=mode', MODX_SITE_URL)
