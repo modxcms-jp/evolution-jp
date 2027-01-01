@@ -48,18 +48,66 @@
     },
     {
       "name": "broken-expression",
-      "title": "式の形が崩れた条件は、ページ全体が 500 になる",
+      "title": "計算できない式は、式でない文字と同じく真にして、ログに残す",
       "doc": {
-        "content": "<@IF:1+>T<@ENDIF>"
+        "content": "<@IF:1+>T<@ELSE>F<@ENDIF> <@IF:5%0>T<@ELSE>F<@ENDIF> <@IF:!(1)()>T<@ELSE>F<@ENDIF>"
       },
       "expect": {
-        "status": 500,
+        "status": 200,
+        "body": "T T F",
         "log": [
           {
-            "level": "critical",
-            "exception": "ParseError"
+            "level": "warning",
+            "message": "条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %id:self% / 条件: 1+"
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %id:self% / 条件: 5%0"
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %id:self% / 条件: (1)()"
           }
-        ]
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "phone-and-date",
+      "title": "電話番号と日付。計算できる形なら、引き算の結果で決まる",
+      "doc": {
+        "content": "<@IF:090-1234-5678>T<@ELSE>F<@ENDIF> <@IF:2027-08-01>T<@ELSE>F<@ENDIF> <@IF:03-1234-5678>T<@ELSE>F<@ENDIF> <@IF:2027-01-01>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T T F T",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %id:self% / 条件: 090-1234-5678"
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの条件を式として計算できないため、真として扱いました。文書ID: %id:self% / 条件: 2027-08-01"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "filled-field",
+      "title": "値があるかどうかは isnotempty で確かめる",
+      "doc": {
+        "longtitle": "03-1234-5678",
+        "content": "<@IF:[*longtitle:isnotempty*]>T<@ELSE>F<@ENDIF> <@IF:[*introtext:isnotempty*]>T<@ELSE>F<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T F"
       }
     },
     {
