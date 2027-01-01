@@ -68,7 +68,7 @@ Evo.ready(() => {
         });
     };
 
-    // 検索中は、左の一覧と select を、当たった項目のある大分類と小見出しだけにし、件数を添える
+    // 検索中は、左の一覧を、当たった項目のある大分類と小見出しだけにして件数を添え、狭い幅の select は隠す
     const markResults = () => {
         const countIn = (id) => {
             const area = document.getElementById(id);
@@ -85,18 +85,7 @@ Evo.ready(() => {
                 button.append(label);
             }
         });
-        Array.from(select.options).forEach((option) => {
-            const count = words.length ? countIn(option.value) : 0;
-            option.dataset.label = option.dataset.label || option.textContent;
-            option.textContent = option.dataset.label + (count ? ` (${count})` : '');
-            // hidden の option を隠さないブラウザでは、選べない表示にする
-            option.hidden = option.disabled = words.length > 0 && count === 0;
-        });
-        if (words.length) {
-            select.selectedIndex = -1;
-        } else {
-            select.value = currentSection || current;
-        }
+        select.hidden = words.length > 0;
     };
 
     // 条件に合わず隠れている、いちばん内側の data-show-if の要素

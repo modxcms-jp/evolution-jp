@@ -46,10 +46,10 @@ async function checkScreen(page, check) {
         [...document.querySelectorAll('.settings-nav button[aria-current]')].map(button => button.dataset.settingsCategory).join(),
         document.querySelectorAll('.settings-nav button[aria-expanded="true"]').length,
     ].join('/'));
-    // 検索中に左の一覧と select に出ているもの（文字）と、大分類ごとの件数の合計
+    // 検索中に左の一覧に出ているもの（文字）、select を隠しているかと、大分類ごとの件数の合計
     const results = () => page.evaluate(() => ({
         nav: [...document.querySelectorAll('.settings-nav button')].filter(button => button.getClientRects().length).map(button => button.textContent.trim()),
-        select: [...document.querySelectorAll('.settings-category-select option')].filter(option => !option.hidden && !option.disabled).map(option => option.textContent.trim()),
+        selectHidden: document.querySelector('.settings-category-select').hidden,
         total: [...document.querySelectorAll('.settings-nav button:not([data-settings-section]) .settings-nav__count')].reduce((sum, node) => sum + Number(node.textContent.replace(/\D/g, '')), 0),
         shown: [...document.querySelectorAll('.settings-content .field-row--stacked, .settings-content [data-settings-item]')].filter(item => item.getClientRects().length).length,
     }));
@@ -91,9 +91,9 @@ async function checkScreen(page, check) {
         byKey.includes('site_name') && /\d/.test(status) && hidden.join() === 'email_method' && revealed.join() === 'email_method,smtp_host'
         && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
         JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
-    check('システム設定: 検索中は、左の一覧と select を当たった大分類と小見出しだけにして件数を添え、検索を消すと戻る',
+    check('システム設定: 検索中は、左の一覧を当たった大分類と小見出しだけにして件数を添え、狭い幅の select を隠し、検索を消すと戻る',
         searchingNav.startsWith('/') && narrowed.nav.length > 0 && narrowed.nav.every(text => /\(\d+\)$/.test(text))
-        && narrowed.nav.join() === narrowed.select.join() && narrowed.total === narrowed.shown && many.total === many.shown
+        && narrowed.selectHidden && !clearedResults.selectHidden && narrowed.total === narrowed.shown && many.total === many.shown
         && clearedNav === 'settingsTabMail/1' && clearedResults.nav.every(text => !/\(\d+\)$/.test(text)) && afterSearch === beforeSearch,
         JSON.stringify({ searchingNav, narrowed, many, clearedNav, clearedResults }));
     check('システム設定: 検索中に左の一覧を押すと、検索を残して結果の中のその場所へ移り、検索を消すとその大分類を出す',
