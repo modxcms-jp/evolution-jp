@@ -90,9 +90,8 @@ final class EvoSettingsForm
         $values = $stored;
 
         foreach (['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'] as $key) {
-            $path = (string)($values[$key] ?? '');
-            if (MODX_BASE_PATH !== '' && strpos($path, MODX_BASE_PATH) === 0) {
-                $values[$key] = self::BASE_PATH_TOKEN . substr($path, strlen(MODX_BASE_PATH));
+            if (isset($values[$key])) {
+                $values[$key] = self::tokenizePath((string)$values[$key]);
             }
         }
 
@@ -109,6 +108,29 @@ final class EvoSettingsForm
             $values['site_url'] = MODX_SITE_URL;
         }
         return $values;
+    }
+
+    /** 設置先の中のパスを、置き換え文字で始まる形にする */
+    private static function tokenizePath(string $path): string
+    {
+        if (MODX_BASE_PATH !== '' && strpos($path, MODX_BASE_PATH) === 0) {
+            return self::BASE_PATH_TOKEN . substr($path, strlen(MODX_BASE_PATH));
+        }
+        return $path;
+    }
+
+    /** default.config.php の値 */
+    private static function defaults(): array
+    {
+        static $defaults = null;
+        return $defaults = $defaults ?? include __DIR__ . '/default.config.php';
+    }
+
+    /** パスの設定の既定値（欄に出る形） */
+    private static function defaultPath(string $key): string
+    {
+        $defaults = self::defaults();
+        return isset($defaults[$key]) ? self::tokenizePath((string)$defaults[$key]) : '';
     }
 
     /**
@@ -592,6 +614,7 @@ final class EvoSettingsForm
             $attr['style'] = 'display:none';
         }
         $default = $this->resetValue($row);
+        $reset = $default === null ? '' : $this->resetButton();
         if ($default !== null) {
             $attr['data-default'] = $default;
         }
@@ -599,29 +622,27 @@ final class EvoSettingsForm
         return EvoFieldRow::render([
             'field' => $row['key'] ?? '',
             'label' => $this->resolve($row['label'] ?? ''),
-            'label_extra' => $this->renderLabelExtra($row),
+            'label_extra' => $reset . $this->renderLabelExtra($row),
             'body' => $this->renderCell($row),
             'help' => $this->desc($row),
             'attr' => $attr,
             'stacked' => $this->isSystem(),
-            'reset' => $default === null ? '' : $this->resetButton(),
         ]) . "\n";
     }
 
     /**
      * 既定値に戻すと欄に入る値（欄に出る形）。リセットを付けない行は null。
-     * default.config.php、行の default、言語ファイルの文面の順に引く。path は欄に添えて表示する既定値（defaultPath）
+     * default.config.php、行の default、言語ファイルの文面の順に引く。path は [(base_path)] の形にする
      */
     private function resetValue(array $row): ?string
     {
-        static $defaults = null;
         if (!$this->isSystem() || in_array($row['type'], ['password', 'static'], true)
             || !empty($this->resolve($row['disabled'] ?? false))) {
             return null;
         }
-        $defaults = $defaults ?? include __DIR__ . '/default.config.php';
+        $defaults = self::defaults();
         if ($row['type'] === 'path') {
-            $value = $this->resolve($row['defaultPath']);
+            $value = self::defaultPath($row['key']);
         } elseif (array_key_exists($row['key'], $defaults)) {
             $value = $defaults[$row['key']];
         } elseif (isset($row['default'])) {
@@ -640,11 +661,11 @@ final class EvoSettingsForm
     private function resetButton(): string
     {
         return sprintf(
-            '<button type="button" class="setting-reset" title="%1$s" aria-label="%1$s" hidden>'
+            '<button type="button" class="icon-button setting-reset" title="%1$s" aria-label="%1$s" hidden>'
             . '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">'
             . '<path d="M6 2.5 2.5 6 6 9.5M2.5 6H9a4 4 0 0 1 0 8H6" fill="none" stroke="currentColor"'
             . ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>',
-            hsc(lang('settings_reset_default'))
+            hsc(lang('element_prop_reset'))
         );
     }
 
@@ -986,14 +1007,14 @@ final class EvoSettingsForm
     private function path(array $row): string
     {
         $key = $row['key'];
-        $default = (string)$this->resolve($row['defaultPath']);
+        $default = self::defaultPath($key);
         $hint = '';
         if (!empty($row['absHint'])) {
             $hint = ' (' . hsc(str_replace(self::BASE_PATH_TOKEN, MODX_BASE_PATH, $default)) . ')';
         }
-        return lang('default') . sprintf(' <span id="default_%s">%s</span>%s<br/>', hsc($key), hsc($default), $hint) . "\n"
+        return lang('default') . ' ' . hsc($default) . $hint . "<br/>\n"
             . sprintf(
-                '<input type="text" name="%1$s" value="%2$s" maxlength="255" id="%1$s" />',
+                '<input type="text" name="%1$s" value="%2$s" maxlength="255" />',
                 hsc($key),
                 hsc($this->value($key, $row))
             ) . "\n";

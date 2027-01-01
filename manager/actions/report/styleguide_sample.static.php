@@ -220,23 +220,29 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
     <div class="sectionHeader">システム設定のファイルの欄（既定値・リセット・前に付く文字）</div>
     <div class="sectionBody">
         <?php if (!$proposal) { ?>
-            <!-- 今の書き方（EvoSettingsForm が EvoFieldRow に渡す行。path と、before の付いた text と同じ） -->
-            <table class="settings-table">
+            <!-- 今の書き方（EvoSettingsForm が EvoFieldRow に渡す縦並びの行。path と、before の付いた text と同じ。
+                 既定値に戻すボタンは label_extra。画面では reset.js が、値が既定値と違うときだけ出す） -->
+            <div class="settings-screen">
                 <?= EvoFieldRow::render([
                     'field' => 'rb_base_dir',
                     'label' => 'ファイルの置き場所',
-                    'body' => '既定値 <span id="default_rb_base_dir">[(base_path)]content/</span> (/var/www/html/content/)<br/>
-                        <input type="text" name="rb_base_dir" value="[(base_path)]content/" maxlength="255" id="rb_base_dir" />
-                        <input type="button" value="リセット" name="reset_rb_base_dir"><br/>
-                        ファイルブラウザで扱うファイルを置く場所です。サーバーの中の位置で書きます。',
+                    'label_extra' => '<button type="button" class="icon-button setting-reset" title="既定値に戻す" aria-label="既定値に戻す">'
+                        . '<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">'
+                        . '<path d="M6 2.5 2.5 6 6 9.5M2.5 6H9a4 4 0 0 1 0 8H6" fill="none" stroke="currentColor"'
+                        . ' stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>',
+                    'help' => 'ファイルブラウザで扱うファイルを置く場所です。サーバーの中の位置で書きます。',
+                    'body' => '既定値 [(base_path)]content/ (/var/www/html/content/)<br/>
+                        <input type="text" name="rb_base_dir" value="[(base_path)]files/" maxlength="255" />',
+                    'stacked' => true,
                 ]) ?>
                 <?= EvoFieldRow::render([
                     'field' => 'rb_base_url',
                     'label' => 'ファイルの URL',
-                    'body' => 'http://localhost/<input type="text" name="rb_base_url" value="content/" maxlength="255" /><br/>
-                        上の置き場所を、ブラウザから開くときの URL です。',
+                    'help' => '上の置き場所を、ブラウザから開くときの URL です。',
+                    'body' => 'http://localhost/<input type="text" name="rb_base_url" value="content/" maxlength="255" />',
+                    'stacked' => true,
                 ]) ?>
-            </table>
+            </div>
         <?php } else { ?>
             <!-- 案の書き方: 行の部品（ラベルの列と欄の列）、前に付く文字とボタンをつなぐ input-group、説明文の form-text -->
             <div class="form-row">

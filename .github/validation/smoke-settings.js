@@ -307,6 +307,84 @@ async function checkReset(page, check) {
     }
 }
 
+// 表示できる「既定値に戻す」をすべて押して保存すると、開き直した画面にボタンが 1 つも出ない
+async function checkResetAll(page, check) {
+    const table = t('system_settings');
+    const backup = t('smoke_settings_backup');
+    sql(`DROP TABLE IF EXISTS ${backup}; CREATE TABLE ${backup} LIKE ${table}; INSERT INTO ${backup} SELECT * FROM ${table}`);
+    const arrows = () => page.evaluate(() => [...document.querySelectorAll('.setting-reset:not([hidden])')]
+        .map(button => button.closest('.field-row--stacked').dataset.field));
+    try {
+        await page.goto(config.manager + 'index.php?a=17');
+        await waitForIdle(page);
+        const pressed = await arrows();
+        await page.evaluate(() => document.querySelectorAll('.setting-reset:not([hidden])').forEach(button => button.click()));
+        const remaining = await arrows();
+        await Promise.all([
+            page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
+            page.click('li.primary a'),
+        ]);
+        await waitForIdle(page);
+        await page.goto(config.manager + 'index.php?a=17');
+        await waitForIdle(page);
+        const reopened = await arrows();
+        check('システム設定: ボタンをすべて押して保存すると、開き直した画面にボタンが出ない',
+            pressed.length > 0 && remaining.length === 0 && reopened.length === 0,
+            JSON.stringify({ pressed, remaining, reopened }).slice(0, 500));
+    } finally {
+        sql(`DELETE FROM ${table}; INSERT INTO ${table} SELECT * FROM ${backup}; DROP TABLE ${backup}`);
+        await refreshCache(page);
+    }
+}
+
+// ブラウザの「戻る」で欄の値が戻ったときも、ボタンを出す
+async function checkResetBack(page, check) {
+    await page.goto(config.manager + 'index.php?a=17');
+    await waitForIdle(page);
+    await openCategoryOf(page, 'site_name');
+    await page.fill('[name="site_name"]', 'smoke back');
+    await page.evaluate(() => { window.documentDirty = false; });
+    await page.goto(config.manager + 'index.php?a=2');
+    await waitForIdle(page);
+    await page.goBack();
+    await waitForIdle(page);
+    await openCategoryOf(page, 'site_name');
+    const restored = await resetState(page, 'site_name');
+    check('システム設定: 「戻る」で欄の値が戻ると、既定値に戻すボタンも出る',
+        restored.value === 'smoke back' && restored.shown, JSON.stringify(restored));
+    await page.evaluate(() => { window.documentDirty = false; });
+}
+
+// 既定のテンプレートをボタンで戻すと、一括変更の選択は外れる（選び直しでは外れない）
+async function checkResetTemplate(page, check) {
+    const where = "WHERE setting_name='default_template'";
+    const before = sql(`SELECT setting_value FROM ${t('system_settings')} ${where}`);
+    const checked = () => page.evaluate(() => [...document.querySelectorAll('[name="reset_template"]:checked')].map(radio => radio.value).join());
+    try {
+        // 保存している値と既定値（1）が違うようにする
+        const ids = sql(`SELECT id FROM ${t('site_templates')} WHERE id<>1 ORDER BY id LIMIT 1`);
+        sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('default_template', '${Number(ids)}')`);
+        await refreshCache(page);
+        await page.goto(config.manager + 'index.php?a=17');
+        await waitForIdle(page);
+        await openCategoryOf(page, 'default_template');
+        await page.selectOption('[name="default_template"]', '');
+        await page.check('[name="reset_template"][value="1"]');
+        await page.selectOption('[name="default_template"]', '1');
+        const reselected = await checked();
+        await page.selectOption('[name="default_template"]', '');
+        await page.click(resetButton('default_template'));
+        const reset = await checked();
+        const state = await resetState(page, 'default_template');
+        check('システム設定: 既定のテンプレートをボタンで戻すと一括変更の選択が外れ、選び直しでは外れない',
+            ids !== '' && reselected === '1' && reset === '' && state.value === '1', JSON.stringify({ ids, reselected, reset, state }));
+        await page.evaluate(() => { window.documentDirty = false; });
+    } finally {
+        sql(`REPLACE INTO ${t('system_settings')} (setting_name, setting_value) VALUES ('default_template', '${Number(before)}')`);
+        await refreshCache(page);
+    }
+}
+
 async function checkSettings(browser, check) {
     const clear = () => {
         sql(`DELETE FROM ${t('site_plugins')} WHERE id=${PLUGIN_ID}`);
@@ -332,6 +410,9 @@ async function checkSettings(browser, check) {
         await checkJump(page, check);
         await checkForget(page, check);
         await checkReset(page, check);
+        await checkResetAll(page, check);
+        await checkResetBack(page, check);
+        await checkResetTemplate(page, check);
         await page.goto(config.manager + 'index.php?a=17');
         await waitForIdle(page);
         const extras = await page.evaluate(() => {

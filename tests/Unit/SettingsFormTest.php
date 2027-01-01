@@ -73,7 +73,7 @@ final class SettingsFormTest extends TestCase
                         $row('k_checkboxes', 'checkboxes'),
                         $row('k_password', 'password'),
                         $row('k_types', 'content_types'),
-                        $row('k_path', 'path', ['defaultPath' => 'dir/']),
+                        $row('k_path', 'path'),
                     ]],
                 ],
             ],
@@ -152,7 +152,7 @@ final class SettingsFormTest extends TestCase
         foreach ($m as $found) {
             $defaults[$found[1]] = isset($found[2]) ? htmlspecialchars_decode($found[2], ENT_QUOTES) : null;
         }
-        $this->assertSame(count(array_filter($defaults, 'is_string')), substr_count($html, 'class="setting-reset"'));
+        $this->assertSame(count(array_filter($defaults, 'is_string')), substr_count($html, 'class="icon-button setting-reset"'));
         return $defaults;
     }
 
@@ -189,12 +189,33 @@ final class SettingsFormTest extends TestCase
         );
     }
 
-    public function testPathResetValueIsTheShownDefault(): void
+    /**
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     */
+    public function testPathDefaultsComeFromDefaultConfig(): void
     {
-        $this->assertSame(
-            ['export_dir' => '[(base_path)]temp/export/'],
-            $this->defaults([['key' => 'export_dir', 'type' => 'path', 'defaultPath' => '[(base_path)]temp/export/']])
-        );
+        define('MODX_BASE_PATH', '/smoke/base/');
+        $expected = [
+            'filemanager_path' => '[(base_path)]',
+            'rb_base_dir' => '[(base_path)]content/',
+            'export_dir' => '[(base_path)]temp/export/',
+            'snapshot_path' => '[(base_path)]temp/backup/',
+        ];
+        $rows = [];
+        foreach (array_keys($expected) as $key) {
+            // 行に書いた値は使わない
+            $rows[] = ['key' => $key, 'type' => 'path', 'default' => 'row-default/'];
+        }
+
+        $this->assertSame($expected, $this->defaults($rows));
+
+        $tabs = [['id' => 'tab', 'title' => 'T', 'sections' => [['rows' => $rows]]]];
+        $html = (new EvoSettingsForm($tabs, [], []))->render();
+        foreach ($expected as $value) {
+            // 欄に添える「既定値」の表示も同じ値
+            $this->assertStringContainsString('default ' . $value . '<br/>', $html);
+        }
     }
 
     /**

@@ -106,9 +106,10 @@ user・profile の描き方（システム設定との違い）:
 
 システム設定の行は、欄の値が既定値と違うときだけ、項目名のすぐ右に戻る矢印（「既定値に戻す」）を出す。押すと欄の値を戻すだけで、保存するまで反映しない。ユーザー編集画面・プロフィール・Web ユーザーには付けない。
 
-- 行の属性 `data-default` に、欄に出る形の既定値を持つ（`toInput` がある行は、通した後の値）。`default.config.php`、行の `default`、言語ファイルの文面（`langKey`）の順に引く。`path` 型は、欄に添えて表示する `defaultPath`
+- 行の属性 `data-default` に、欄に出る形の既定値を持つ（`toInput` がある行は、通した後の値）。`default.config.php`、行の `default`、言語ファイルの文面（`langKey`）の順に引く。`path` 型は `default.config.php` の値を `[(base_path)]` の形にしたもの（欄に添える「既定値」の表示も同じ。定義には書かない）
 - 付けない行: `password`・`static` の型、押せない（`disabled`）欄、どこにも既定値が無い行、既定値が選択肢に無い行（消したテンプレートなど）、プラグインの欄
-- 比べ方と戻し方は `reset.js`（`manager/actions/tool/mutate_settings/`）が欄の種類ごとに持つ。複数の選択とコンテンツタイプは、並びを比べない。戻すときは `change` を発火し、条件の行・未保存の印・テンプレートの一括変更の選択を追随させる。欄の値を JS で書き換える処理は、`input` か `change` を発火する
+- 比べ方と戻し方は `reset.js`（`manager/actions/tool/mutate_settings/`）が欄の種類ごとに持つ。複数の選択とコンテンツタイプは、並びを比べない。戻すときは `change` を発火し、条件の行・未保存の印・テンプレートの一括変更の欄を追随させる（一括変更の選択は外す）。欄の値を JS で書き換える処理は、`input` か `change` を発火する。ブラウザの「戻る」などで戻った値は `pageshow` で見直す
+- ボタンは `.icon-button` に `setting-reset` を重ねる。名前（`title` と `aria-label`）は要素のプロパティの表と同じ言語キー `element_prop_reset`
 - `data-default` は画面の HTML に出る。秘密になりうる値の行には既定値を付けない
 
 ## 設定画面のタブ構成

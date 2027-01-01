@@ -23,7 +23,6 @@ return [
     "settings_section_mail_texts" => 'Message texts',
     "settings_section_new_resources" => 'New resources',
     "settings_section_plugins" => 'Plugins',
-    "settings_reset_default" => 'Reset to default',
     "settings_search_placeholder" => 'Search settings',
     "settings_search_count" => 'Settings found: %s',
     "settings_search_empty" => 'No matching settings',

@@ -113,6 +113,10 @@ Evo.ready(() => {
         const row = button.closest('.field-row--stacked');
         const {controls, type, value} = parts(row);
         type.write(controls, value);
+        // テンプレートの一括変更の選択は、戻す前に選んでいたテンプレートについてのものなので外す
+        row.querySelectorAll('[name="reset_template"]').forEach((radio) => {
+            radio.checked = false;
+        });
         // ボタンは隠れるので、フォーカスを欄へ移す
         const target = type.focus ? type.focus(controls) : controls.find((control) => control.checked) || controls[0];
         target.focus({preventScroll: true});
@@ -121,8 +125,9 @@ Evo.ready(() => {
 
     const updateAll = () => screen.querySelectorAll('.field-row--stacked[data-default]').forEach(update);
     updateAll();
-    // 読み込み直しで、ブラウザが欄の値を戻すのは、この時点より後のことがある
+    // 読み込み直しや「戻る」で、ブラウザが欄の値を戻すのは、この時点より後（pageshow まで）のことがある。
+    // シェルの画面遷移で開いたときは読み込みが済んでいるので、window にリスナーを足さない
     if (document.readyState !== 'complete') {
-        window.addEventListener('load', updateAll, {once: true});
+        window.addEventListener('pageshow', updateAll, {once: true});
     }
 });
