@@ -661,11 +661,11 @@ function cli_print_setup_event(array $event, bool $fresh = false): void
             cli_out('Recalculated private flags of documents');
             return;
 
-        case 'mail_texts':
+        case 'language_texts':
             if ($status === 'failed') {
-                cli_err("Warning: could not add the mail text settings: {$data['error']}");
+                cli_err("Warning: could not add the language-dependent text settings: {$data['error']}");
             } elseif (!empty($data['settings'])) {
-                cli_out('Added mail text settings: ' . implode(', ', $data['settings']));
+                cli_out('Added language-dependent text settings: ' . implode(', ', $data['settings']));
             }
             return;
 
