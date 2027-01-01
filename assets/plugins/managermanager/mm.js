@@ -92,6 +92,22 @@
             });
         },
 
+        // 欄の形に合わせて値を入れる。チェックボックス・ラジオ・複数選択では、|| で区切った値のどれかと一致する選択肢を選ぶ
+        setField: function (x, value) {
+            const values = String(value).split('||');
+            return each(x, function (el) {
+                if (el.type === 'checkbox' || el.type === 'radio') {
+                    el.checked = values.includes(el.value);
+                } else if (el.type === 'select-multiple') {
+                    Array.from(el.options).forEach(function (option) {
+                        option.selected = values.includes(option.value);
+                    });
+                } else {
+                    el.value = value;
+                }
+            });
+        },
+
         // 利用者が変えた欄（change・input が起きた欄）の名前を集め、コンマ区切りで送信の mm_changed に添える。
         // names は、開き直す前の画面から引き継いだ名前。mm_default() と mm_inherit() が、変えた欄に値を入れないために使う
         trackChanges: function (form, names) {

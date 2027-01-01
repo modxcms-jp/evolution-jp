@@ -1,7 +1,7 @@
 // ManagerManager のルールが新規リソースの画面に効くかのスモーク。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-managermanager.js
 // mm_default() で公開日の値を省略すると今の日時、指定するとその値が入り、
-// mm_inherit() で親の値が入ること、開き直した画面では利用者が変えた欄だけを初期値・親の値に戻さないことを確かめる
+// mm_inherit() で親の値が入り、そのとおりに保存されること、開き直した画面では利用者が変えた欄だけを初期値・親の値に戻さないことを確かめる
 const { config, sql, appExec, login, waitForIdle } = require('./lib');
 
 const chunks = config.tablePrefix + 'site_htmlsnippets';
@@ -18,6 +18,38 @@ async function checkManagerManager(browser, check) {
     // mm_inherit の親にするリソース（id=1）の欄。値を借りて、最後に戻す
     const parentFields = ['longtitle', 'description'];
     const originalParent = parentFields.map(name => sql(`SELECT HEX(${name}) FROM ${contents} WHERE id=1`));
+    const tvValuesTable = config.tablePrefix + 'site_tmplvar_contentvalues';
+    const settingsTable = config.tablePrefix + 'system_settings';
+    // mm_inherit で引き継ぐ TV。value は親の値、display は出力ウィジェット（入力欄には、ウィジェットを通さない値が入る）
+    const inheritTvs = [
+        { id: 99961, name: 'smoke_mm_checkbox', type: 'checkbox', value: 'A||C', display: '' },
+        { id: 99962, name: 'smoke_mm_radio', type: 'option', value: 'B', display: '' },
+        { id: 99963, name: 'smoke_mm_multiple', type: 'listbox-multiple', value: 'A||C', display: 'delim' },
+        { id: 99964, name: 'smoke_mm_text', type: 'text', value: 'raw', display: 'htmltag' },
+    ];
+    const inheritTvIds = inheritTvs.map(tv => tv.id).join();
+    const parentSettings = sql(`SELECT CONCAT_WS(',', searchable, cacheable, hidemenu) FROM ${contents} WHERE id=1`).trim().split(',');
+    const setParentSettings = ([searchable, cacheable, hidemenu]) => sql(`UPDATE ${contents} SET searchable=${searchable}, cacheable=${cacheable}, hidemenu=${hidemenu} WHERE id=1`);
+    const defaults = ['search_default', 'cache_default'].map(name => [name, sql(`SELECT setting_value FROM ${settingsTable} WHERE setting_name='${name}'`).trim()]);
+    const setDefault = ([name, value]) => sql(value === '' ? `DELETE FROM ${settingsTable} WHERE setting_name='${name}'` : `REPLACE INTO ${settingsTable} (setting_name, setting_value) VALUES ('${name}', '${value}')`);
+    const setInheritTvs = () => {
+        clearInheritTvs();
+        inheritTvs.forEach(({ id, name, type, value, display }) => {
+            sql(`INSERT INTO ${config.tablePrefix}site_tmplvars (id, name, caption, description, type, elements, display) VALUES (${id}, '${name}', '${name}', '', '${type}', '${type === 'text' ? '' : 'A||B||C'}', '${display}')`);
+            sql(`INSERT INTO ${config.tablePrefix}site_tmplvar_templates (tmplvarid, templateid) SELECT ${id}, id FROM ${config.tablePrefix}site_templates`);
+            sql(`INSERT INTO ${tvValuesTable} (tmplvarid, contentid, value) VALUES (${id}, 1, '${value}')`);
+        });
+        setParentSettings([1, 1, 1]);
+        defaults.forEach(([name]) => setDefault([name, '0']));
+    };
+    const clearInheritTvs = () => {
+        sql(`DELETE FROM ${tvValuesTable} WHERE tmplvarid IN (${inheritTvIds})`);
+        sql(`DELETE FROM ${config.tablePrefix}site_tmplvar_templates WHERE tmplvarid IN (${inheritTvIds})`);
+        sql(`DELETE FROM ${config.tablePrefix}site_tmplvars WHERE id IN (${inheritTvIds})`);
+        sql(`DELETE FROM ${contents} WHERE pagetitle IN ('smoke_mm_inherit_a', 'smoke_mm_inherit_b')`);
+        setParentSettings(parentSettings);
+        defaults.forEach(setDefault);
+    };
     const page = await login(browser);
     try {
         setRules(Buffer.from("mm_default('pub_date');\nmm_default('unpub_date', '2037/01/02 03:04:05');\n").toString('hex'));
@@ -138,7 +170,40 @@ async function checkManagerManager(browser, check) {
         await switchTemplate({}, other);
         const emptied = await values(parentFields);
         check('ManagerManager: 空にした欄は、テンプレートを続けて切り替えても親の値に戻らない', emptied === ',parent description', emptied);
+
+        // 選ぶ形の項目の引き継ぎ。サイトの既定がオフの設定と、親が「メニューに表示しない」、値を 2 つ選んだ TV を、画面から保存した値まで見る
+        setInheritTvs();
+        setRules(Buffer.from(`mm_inherit('searchable,cacheable,show_in_menu,${inheritTvs.map(tv => tv.name).join()}');\n`).toString('hex'));
+        const saveInherited = async (title, change = () => {}) => {
+            await page.goto(inheritUrl);
+            await waitForIdle(page);
+            await page.evaluate(title => {
+                document.querySelector('form[name="mutate"]').elements.pagetitle.value = title;
+            }, title);
+            await page.evaluate(change);
+            await Promise.all([
+                page.waitForResponse(res => res.request().method() === 'POST' && /index\.php/.test(res.url()), { timeout: 15000 }),
+                page.click('li.primary a'),
+            ]);
+            await waitForIdle(page);
+            const settings = sql(`SELECT CONCAT_WS(',', searchable, cacheable, hidemenu) FROM ${contents} WHERE pagetitle='${title}'`).trim();
+            const tvValues = inheritTvs.map(tv => sql(`SELECT v.value FROM ${tvValuesTable} v JOIN ${contents} c ON c.id=v.contentid WHERE c.pagetitle='${title}' AND v.tmplvarid=${tv.id}`).trim());
+            return [settings, ...tvValues].join(' ');
+        };
+        const savedAsIs = await saveInherited('smoke_mm_inherit_a');
+        check('ManagerManager: mm_inherit で引き継いだ設定・チェックボックス・ラジオ・複数選択の TV が、親と同じ値で保存される', savedAsIs === '1,1,1 A||C B A||C raw', savedAsIs);
+        const savedChanged = await saveInherited('smoke_mm_inherit_b', () => {
+            const form = document.querySelector('form[name="mutate"]');
+            form.elements.searchablecheck.click();
+            document.querySelectorAll('[name="tv99961[]"]').forEach(el => {
+                if (el.checked !== (el.value === 'B')) {
+                    el.click();
+                }
+            });
+        });
+        check('ManagerManager: mm_inherit で引き継いだあとに選び直した値が保存される', savedChanged === '0,1,1 B B A||C raw', savedChanged);
     } finally {
+        clearInheritTvs();
         parentFields.forEach((name, i) => sql(`UPDATE ${contents} SET ${name}=UNHEX('${originalParent[i]}') WHERE id=1`));
         setRules(original);
         await page.context().close();
