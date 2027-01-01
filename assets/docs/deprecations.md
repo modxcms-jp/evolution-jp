@@ -1032,6 +1032,16 @@ Issue: #2608
 - 自分のテンプレート・スニペット・`mm_rules.inc.php` で、消したファイル（QuickManager+ の `jquery.colorbox-min.js`、ManagerManager の色の選択の `farbtastic.js` など）のパスを読んでいるサイトは、アップデートの前に取った控えから取り出して、要素のフォルダーの外に置く
 - 1.0.14J〜1.0.22J で Forgot Manager Login のメールの文面（`assets/plugins/fmp/` の直下の `sendmail.tpl`）を直していたら、アップデートの前に取っておき、同じフォルダーの `template/` の `sendmail.tpl` へ移す
 
+### 公開側で、管理者に見える非公開の文書
+
+管理画面にログインしたまま公開側を見ている管理者に、Web 側で非公開の文書を見せるのは、開いたページだけにした。文書グループを使っていないサイトには影響しない。
+
+- `getDocumentObject()`・`getDocument()`・`getDocuments()`・`getAllChildren()`・`getField()` と、ほかの文書の値の埋め込み（`[*pagetitle@5*]` など）は、管理者にも訪問者と同じ結果を返す。今までは、管理者にだけ非公開の文書を返していた
+- URL を直接開いたページは、今までどおり内容と TV が出る。ただし、親も非公開のときは、`[*x@parent*]`・`[*x@inherit*]` などで親から引き継ぐ値は出ない
+- 公開側の QuickManager の TV の編集では、TinyMCE 7 の「ひな形のリソース ID」に書いた非公開のリソースが、ひな形の一覧に出なくなる（管理画面の編集では出る）
+- グループに所属する会員の見え方は変わらない
+- 非公開の文書を管理者にだけ一覧で見せていたスニペットは、`db()->table('site_content')` で自分で読む
+
 ### システム設定の保存が受けるキー
 
 システム設定の保存は、送られたキーをすべて書くのをやめ、本体の設定と、プラグインが設定画面のイベント（`OnSiteSettingsRender` など）の HTML で出した欄だけを書く（`global-settings.md` の「5. 保存されるキー」）。

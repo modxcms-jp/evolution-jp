@@ -63,20 +63,9 @@ trait DocumentParserDocumentTreeTrait
         }
 
         // get document (add so)
-        // 絞り込みを受けない管理者は条件なし。管理画面側の判定は ManagerAPI に置く（#1338）
-        $access = '';
-        if ($this->isFrontend()) {
-            if (!$this->managerBypassesDocumentGroups()) {
-                $_ = ['sc.privateweb=0'];
-                $docgrp = $this->getUserDocGroups();
-                if ($docgrp) {
-                    $_[] = where_in('dg.`document_group`', $docgrp);
-                }
-                $access = implode(' OR ', $_);
-            }
-        } else {
-            $access = manager()->documentAccessCondition('sc');
-        }
+        $access = $this->isFrontend()
+            ? $this->webDocumentAccessCondition('sc', $identifier)
+            : manager()->documentAccessCondition('sc');
 
         $conditions = [where('`sc`.`id`', '=', (int)$identifier)];
         if ($access !== '') {
@@ -409,6 +398,8 @@ trait DocumentParserDocumentTreeTrait
         foreach ($ids as $i => $id) {
             $ids[$i] = trim($id);
         }
+        // getDocument() で今開いているページを読むとき（TV の読み込みなど）のため
+        $onlyId = count($ids) === 1 ? reset($ids) : 0;
 
         $where = [];
         if ($this->getUserDocGroups()) {
@@ -418,18 +409,11 @@ trait DocumentParserDocumentTreeTrait
             }
             $where[] = sprintf('AND sc.deleted=%d', $deleted);
 
-            if ($this->isFrontend()) {
-                if (!$this->managerBypassesDocumentGroups()) {
-                    $where[] = sprintf(
-                        'AND (sc.privateweb=0 OR dg.document_group IN (%s))',
-                        implode(',', $this->getUserDocGroups())
-                    );
-                }
-            } else {
-                $cond = manager()->documentAccessCondition('sc');
-                if ($cond !== '') {
-                    $where[] = 'AND ' . $cond;
-                }
+            $cond = $this->isFrontend()
+                ? $this->webDocumentAccessCondition('sc', $onlyId)
+                : manager()->documentAccessCondition('sc');
+            if ($cond !== '') {
+                $where[] = 'AND ' . $cond;
             }
             if ($extra_where) {
                 $where[] = sprintf('AND %s', $extra_where);
@@ -453,15 +437,11 @@ trait DocumentParserDocumentTreeTrait
             }
             $where[] = sprintf('AND deleted=%d', $deleted);
 
-            if ($this->isFrontend()) {
-                if (!$this->managerBypassesDocumentGroups()) {
-                    $where[] = 'AND privateweb=0';
-                }
-            } else {
-                $cond = manager()->documentAccessCondition('');
-                if ($cond !== '') {
-                    $where[] = 'AND ' . $cond;
-                }
+            $cond = $this->isFrontend()
+                ? $this->webDocumentAccessCondition('', $onlyId)
+                : manager()->documentAccessCondition('');
+            if ($cond !== '') {
+                $where[] = 'AND ' . $cond;
             }
             if ($extra_where) {
                 $where[] = sprintf('AND %s', $extra_where);
@@ -541,17 +521,9 @@ trait DocumentParserDocumentTreeTrait
             return false;
         }
 
-        // get document groups for current user
-        if ($this->isFrontend()) {
-            $access = "sc.privateweb='0'";
-            $docgrp = $this->getUserDocGroups();
-            if ($docgrp) {
-                $access .= sprintf(' OR dg.document_group IN (%s)', implode(',', $docgrp));
-            }
-        } else {
-            // 管理画面側の判定は ManagerAPI に置く（#1338）
-            $access = manager()->documentAccessCondition('sc');
-        }
+        $access = $this->isFrontend()
+            ? $this->webDocumentAccessCondition('sc', $docid)
+            : manager()->documentAccessCondition('sc');
 
         $result = db()->select(
             $this->join(
@@ -753,21 +725,9 @@ trait DocumentParserDocumentTreeTrait
         // build query
         $from = '[+prefix+]site_content sc LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
         if ($where === false) {
-            if ($modx->isFrontend()) {
-                // 絞り込みを受けない管理者は条件なし（#1338）
-                $access = '';
-                if (!$modx->managerBypassesDocumentGroups()) {
-                    $access = 'sc.privateweb=0';
-                    if ($modx->getUserDocGroups()) {
-                        $access .= sprintf(
-                            ' OR dg.document_group IN (%s)',
-                            implode(',', $modx->getUserDocGroups())
-                        );
-                    }
-                }
-            } else {
-                $access = manager()->documentAccessCondition('sc');
-            }
+            $access = $modx->isFrontend()
+                ? $modx->webDocumentAccessCondition('sc')
+                : manager()->documentAccessCondition('sc');
             $where = sprintf('sc.parent=%d', $id);
             if ($access !== '') {
                 $where .= " AND ({$access})";
@@ -810,20 +770,11 @@ trait DocumentParserDocumentTreeTrait
             'AND sc.published=1',
             'AND sc.deleted=0'
         ];
-        if ($modx->isFrontend()) {
-            if ($modx->getUserDocGroups()) {
-                $where[] = sprintf(
-                    "AND (sc.privateweb=0 OR dg.document_group IN (%s))",
-                    implode(',', $modx->getUserDocGroups())
-                );
-            } else {
-                $where[] = 'AND sc.privateweb=0';
-            }
-        } else {
-            $cond = manager()->documentAccessCondition('sc');
-            if ($cond !== '') {
-                $where[] = 'AND ' . $cond;
-            }
+        $cond = $modx->isFrontend()
+            ? $modx->webDocumentAccessCondition('sc')
+            : manager()->documentAccessCondition('sc');
+        if ($cond !== '') {
+            $where[] = 'AND ' . $cond;
         }
         $where[] = "GROUP BY sc.id";
 
@@ -856,15 +807,9 @@ trait DocumentParserDocumentTreeTrait
 
         $from = '[+prefix+]site_content sc LEFT JOIN [+prefix+]document_groups dg on dg.document = sc.id';
 
-        if ($modx->isFrontend()) {
-            $access = 'sc.privateweb=0';
-            if ($docgrp = $modx->getUserDocGroups()) {
-                $access .= sprintf(' OR dg.document_group IN (%s)', implode(',', $docgrp));
-            }
-        } else {
-            // 管理画面側の判定は ManagerAPI に置く（#1338）
-            $access = manager()->documentAccessCondition('sc');
-        }
+        $access = $modx->isFrontend()
+            ? $modx->webDocumentAccessCondition('sc')
+            : manager()->documentAccessCondition('sc');
 
         $_ = [];
         $_[] = sprintf('sc.parent=%d', $parentid);

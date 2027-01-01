@@ -188,7 +188,9 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 公開側では、`privateweb` と `DocumentParser::getUserDocGroups()` が返す所属（Web 側の `webDocgroups`。`allow_mgr2web` が有効なら管理側の所属も足す）で絞る。
 
 - 所属があるときは `privateweb=0` または所属のグループに入っている文書を返す。所属が無いときは `privateweb=0` の文書だけ
-- 管理画面にログインしていて `managerBypassesDocumentGroups()` が真の利用者に絞り込みを外すかは、関数ごとに違う。`getDocumentObject()`・`getDocuments()`・`getAllChildren()`・ページキャッシュの読み込みの確認は外し、`getPageInfo()`・`getActiveChildren()`・`getDocumentChildren()` は外さない（`core-issues.md` の「公開側の文書の取得で、Web 側の非公開の扱いが関数ごとに違う」）
+- 条件の式は `DocumentParser::webDocumentAccessCondition()` の 1 か所。取得の関数（`getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()`）と Ditto が使う
+- 管理画面にログイン中の管理者（`managerBypassesDocumentGroups()` が真）にも同じ条件を使い、一覧・メニュー・埋め込みは訪問者と同じ結果にする。外すのは、今開いているページ（`documentIdentifier`）を `getDocumentObject()`・`getDocument()`・`getPageInfo()` で 1 件だけ読むときと、そのページのキャッシュを読むときだけ。非公開のページも、管理者が URL を直接開けば内容を確かめられる
+- Wayfinder は所属を見ず、`&showPrivate` を指定しなければ `privateweb=0` の文書だけを出す
 - ページキャッシュの文書オブジェクトには文書グループ（`__MODxDocGroups__`）を入れ、キャッシュを読み込むときに `privateweb` と所属を確かめる
 - 公開中のリソースを返す API（`/api/v1/documents`）は、ログインを見ず、`published=1`・`deleted=0`・`privateweb=0` の文書だけを返す。条件は `EvoApiDocuments::visible()` の 1 か所（`api.md`）
 
@@ -296,7 +298,8 @@ Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接�
 | --- | --- |
 | `checkPermissions($docid, $duplicateDoc)` | 文書グループの面で扱ってよいか。管理者・`use_udperms` が無効・ルートの扱いを先に決め、それ以外は `canAccessDocument()`。モジュール・プラグインからも呼べる公開の API |
 | `managerBypassesDocumentGroups()` | 公開側で、管理画面にログイン中の利用者が絞り込みを受けないか（`isLoggedIn('mgr')` かつ `bypassesDocumentGroups()`）。ログインしていなければ ManagerAPI を読み込まない。`use_udperms` は見ない（`privateweb` の判定に使う） |
-| `getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()` | 取得の関数。管理画面側（`isFrontend()` が偽）の分岐は `documentAccessCondition()`、公開側の分岐は `privateweb` と `managerBypassesDocumentGroups()` を使う。公開側で絞り込みを外す関数は、関数ごとに違う（課題の節） |
+| `webDocumentAccessCondition($alias, $docid)` | 公開側で見せてよい文書の条件の式。今開いているページを 1 件で読むときだけ、管理者に条件を外す |
+| `getDocumentObject()`・`getDocuments()`・`getPageInfo()`・`getAllChildren()`・`getActiveChildren()`・`getDocumentChildren()` | 取得の関数。管理画面側（`isFrontend()` が偽）は `documentAccessCondition()`、公開側は `webDocumentAccessCondition()` を使う |
 
 ページキャッシュの読み込みの確認（`manager/includes/traits/document.parser.cache-config.trait.php` の `getCache()`）も、公開側の分岐と同じく `managerBypassesDocumentGroups()` を使う。
 

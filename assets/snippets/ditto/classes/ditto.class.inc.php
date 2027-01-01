@@ -1058,11 +1058,7 @@ class ditto
         if (!evo()->isFrontend()) {
             return manager()->documentAccessCondition('sc');
         }
-        $docGroups = evo()->getUserDocGroups();
-        if (!$docGroups) {
-            return '(sc.privateweb=0)';
-        }
-        return sprintf('(sc.privateweb=0 OR dg.document_group IN (%s))', implode(',', array_map('intval', $docGroups)));
+        return evo()->webDocumentAccessCondition('sc');
     }
 
     // ---------------------------------------------------
