@@ -26,6 +26,9 @@ class ManagerAPI
 
     public $action; // action directive
 
+    /** @var array|null recordActiveUser() が置き換える前の active_users の行（無かったときは空の配列、置き換えていなければ null） */
+    private $previousActiveUser = null;
+
     public function __construct()
     {
         global $action;
@@ -345,6 +348,59 @@ class ManagerAPI
             '[+prefix+]active_users',
             sprintf('%s lasthit < %s', $action, $limit_time)
         );
+    }
+
+    /**
+     * 今の利用者が開いている画面（action と id）を active_users に記録する。編集画面なら、これが「編集中」の印になる。
+     * 権限や編集中のほかの人を確かめるより前に動くので、画面を開けずに断ったときは restoreActiveUser() で戻す。
+     */
+    public function recordActiveUser(): void
+    {
+        $userId = (int) evo()->getLoginUserID();
+        $previous = db()->getRow(
+            db()->select('*', '[+prefix+]active_users', where('internalKey', '=', $userId), '', 1)
+        );
+        $this->replaceActiveUser([
+            'internalKey' => $userId,
+            'username'    => (string) sessionv('mgrShortname'),
+            'lasthit'     => (int) serverv('REQUEST_TIME', time()),
+            'action'      => (int) $this->action,
+            'id'          => request_intvar('id'),
+            'ip'          => (string) real_ip(),
+        ]);
+        $this->previousActiveUser = $previous ?: [];
+    }
+
+    /**
+     * この要求で recordActiveUser() が置き換えた行を、置き換える前に戻す（前の行が無ければ消す）。
+     * 断られた人が「編集中」に数えられ、先に開いている人が開き直しを断られるのを防ぐ。errorHandler::dumpError() が呼ぶ
+     */
+    public function restoreActiveUser(): void
+    {
+        if ($this->previousActiveUser === null) {
+            return;
+        }
+        if ($this->previousActiveUser) {
+            $this->replaceActiveUser($this->previousActiveUser);
+        } else {
+            db()->delete('[+prefix+]active_users', where('internalKey', '=', (int) evo()->getLoginUserID()));
+        }
+        $this->previousActiveUser = null;
+    }
+
+    private function replaceActiveUser(array $row): void
+    {
+        // DBAPI は値を呼び出し側で安全化する取り決め。SQL を組み立てる直前にまとめてエスケープする
+        db()->query(sprintf(
+            "REPLACE INTO %s (internalKey, username, lasthit, id, action, ip) VALUES (%d, '%s', %d, %d, %d, '%s')",
+            evo()->getFullTableName('active_users'),
+            $row['internalKey'],
+            db()->escape($row['username']),
+            $row['lasthit'],
+            $row['id'],
+            $row['action'],
+            db()->escape($row['ip'])
+        ));
     }
 
     /**
