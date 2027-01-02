@@ -79,6 +79,8 @@
     /* 入力欄とボタン */
     --button-radius: var(--radius-field);
     --button-focus-ring-color: var(--color-link);
+    /* 暗い配色の主色は地に沈むので、文字の色を混ぜて見えるようにする */
+    --field-focus-color: color-mix(in oklab, var(--color-primary) 60%, var(--color-base-content));
     --readonly-bg: var(--color-base-300);
     --mutate-field-title-color: var(--color-base-content);
 

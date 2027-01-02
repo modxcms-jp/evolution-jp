@@ -42,8 +42,11 @@
         select,
         textarea
     ):not([class^="d-"], [class*=" d-"]):focus {
-        --d-input-color: var(--button-focus-ring-color, var(--color-primary));
-        /* 詰めて並ぶ欄で隣と重ならないよう、枠の外側に付ける */
+        /* 枠をテーマの色にし、外側を淡く囲む。入力中はずっと出ているので、ボタンのフォーカスの線より弱くする */
+        --d-input-color: var(--field-focus-color, var(--color-primary));
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus-color, var(--color-primary)) 20%, transparent);
+        /* 色を置き換える表示（Windows のハイコントラスト）では影が消えるので、線を残す */
+        outline: 2px solid transparent;
         outline-offset: -1px;
     }
 

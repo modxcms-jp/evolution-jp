@@ -119,6 +119,10 @@
   --label-disabled-color: var(--gray-500);
   --button-radius: var(--radius-field);
   --button-focus-ring-color: var(--color-link);
+  --field-focus-color: var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --field-focus-color: color-mix(in oklab, var(--color-primary) 60%, var(--color-base-content));
+  }
   --readonly-bg: var(--color-base-300);
   --mutate-field-title-color: var(--color-base-content);
   --page-title-draft-bg: var(--color-draft-start);

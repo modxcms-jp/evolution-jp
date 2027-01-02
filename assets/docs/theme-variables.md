@@ -126,7 +126,8 @@
 | `--control-padding-y` | 高さの計算に使う上下の余白 | `4px` |
 | `--button-radius` | 入力欄・セレクト・ボタンの角（daisyUI の `--radius-field` になる） | `4px` |
 | `--button-backdrop-filter` | ボタンの後ろのぼかし。地が半透明のテーマ（AromaHop・SakuraFlow）が使う | なし |
-| `--button-focus-ring-color` | 入力欄・セレクトを選んだときの枠と、ツリー・縦の帯・検索をキーボードで選んだときの枠の色 | 入力欄は `--color-primary`、ほかは `--color-text-primary` |
+| `--button-focus-ring-color` | ツリー・縦の帯・タブ・検索をキーボードで選んだときの枠の色（入力欄は `--field-focus-color`） | `--color-text-primary`（タブは `--color-primary`） |
+| `--field-focus-color` | 入力欄・セレクトのフォーカスの枠と、外側の淡い囲みの色。主色が地に沈むテーマ（暗い配色）だけが決める | `--color-primary` |
 
 `input[type=submit|button|reset]` も、`.button` と同じ部品として、daisyUI のボタンとして描く（主ボタンの `.primary` は付けない）。テーマは `input` のボタンだけの規則を書かない。
 
