@@ -49,12 +49,12 @@ async function checkDocManager(browser, check) {
         const setDates = fields => post({ tabAction: 'changeOther', pids: String(ID), setoption: '0', newvalue: '', ...fields });
         sql(`UPDATE ${t('site_content')} SET published=1,publishedon=1 WHERE id=${ID}`);
         const states = [];
-        for (const fields of [{ pubdate: '2037/01/02 03:04:00' }, { pubdate: '2020/01/02 03:04:00' }, { createdon: '2020/01/02 03:04:00' }, { unpubdate: '2021/01/02 03:04:00' }]) {
+        for (const fields of [{ pubdate: '2037/01/02 03:04:00' }, { pubdate: '2020/01/02 03:04:00' }, { createdon: '2020/01/02 03:04:00' }, { unpubdate: '2021/01/02 03:04:00' }, { unpubdate: '2037/01/02 03:04:00' }]) {
             await setDates(fields);
             states.push(state());
         }
-        check('Doc Manager: 公開日・公開終了日の一括変更は、編集画面と同じく公開の状態も変える（未来の公開日は非公開、過ぎた公開日は公開、過ぎた公開終了日は公開日を残して非公開）',
-            states[0].startsWith('0,') && states[0].endsWith(',1') && states[1] === '1,1,1' && states[2] === '1,1,1' && states[3] === '0,0,1', JSON.stringify(states));
+        check('Doc Manager: 公開日・公開終了日の一括変更は、編集画面と同じく公開の状態も変える（未来の公開日は非公開、過ぎた公開日は公開、過ぎた公開終了日は公開日を残して非公開、延ばせば公開日のまま再公開）',
+            states[0].startsWith('0,') && states[0].endsWith(',1') && states[1] === '1,1,1' && states[2] === '1,1,1' && states[3] === '0,0,1' && states[4] === '1,1,1', JSON.stringify(states));
     } finally {
         remove();
         await page.context().close();

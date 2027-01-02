@@ -546,7 +546,7 @@ class DocManagerBackend
         $problems = [];
         if ($ids && ($state !== '' || $changesPubDates)) {
             evo()->loadExtension('DocAPI');
-            $rs = db()->select('id,pagetitle,published,deleted,pub_date,unpub_date', $tbl_site_content, $values);
+            $rs = db()->select('id,pagetitle,published,deleted,pub_date,unpub_date,publishedon', $tbl_site_content, $values);
             while ($row = db()->getRow($rs)) {
                 $id = (int)$row['id'];
                 $trashes = $state === 'deleted' && (int)$row['deleted'] !== $newvalue;
@@ -575,7 +575,11 @@ class DocManagerBackend
                     $targets[] = $id;
                 }
                 if ($changesPubDates) {
-                    $pubDates[$id] = ['pub_date' => $fields['pub_date'], 'unpub_date' => $fields['unpub_date']];
+                    $pubDates[$id] = [
+                        'pub_date' => $fields['pub_date'],
+                        'unpub_date' => $fields['unpub_date'],
+                        'publishedon' => (int)evo()->doc->publishedonForSave($fields, (int)$row['publishedon'], true),
+                    ];
                 }
                 if ($changesPublished) {
                     $publishTargets[$fields['published']][] = $id;
@@ -609,7 +613,7 @@ class DocManagerBackend
         if ($publishTargets[0]) {
             evo()->doc->unpublish($publishTargets[0]);
         }
-        // 公開の操作は予約の日付を外すことがあるので、公開日・公開終了日はそのあとに書く
+        // 公開の操作は予約の日付を外すことがあるので、公開日・公開終了日と公開した日時はそのあとに書く
         foreach ($pubDates as $id => $dates) {
             db()->update($dates, $tbl_site_content, 'id=' . (int)$id);
         }
@@ -621,10 +625,6 @@ class DocManagerBackend
 
         if ($ids && count($dateval) > 0) {
             db()->update(db()->escape($dateval), $tbl_site_content, $values);
-            // 過ぎた公開日で公開している文書は、公開した日時も公開日にする（DocAPI::publishedonForSave() と同じ）
-            if (isset($dateval['pub_date']) && $dateval['pub_date'] && $dateval['pub_date'] <= request_time()) {
-                db()->update(['publishedon' => (int)$dateval['pub_date']], $tbl_site_content, "{$values} AND published=1");
-            }
             $new = true;
             $this->logDocumentChange('dates');
         }
