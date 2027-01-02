@@ -174,6 +174,8 @@ $_lang["revostyle_switch_failed"] = 'Did not change the manager theme from RevoS
 $_lang["install_failed_tables_removed"] = 'The tables created during this installation have been removed. Fix the cause and run the installation again with the same settings.';
 $_lang["install_failed_tables_left"] = 'The following tables created during this installation could not be removed. Remove them with a tool such as phpMyAdmin, then run the installation again.';
 $_lang["status_checking_database"] = 'Checking database: ';
+$_lang['status_enter_database'] = 'Enter the database connection information.';
+$_lang['status_enter_host'] = 'Enter the database host name.';
 $_lang["status_connecting"] = ' Connection to host: ';
 $_lang["status_failed"] = 'failed!';
 $_lang["status_failed_could_not_create_database"] = 'failed - could not create database';
@@ -209,6 +211,9 @@ $_lang['utf8mb4_conversion_skip'] = 'Skip conversion and keep existing utf8 tabl
 $_lang['utf8mb4_conversion_tables_intro'] = 'Tables targeted for conversion:';
 $_lang['utf8mb4_conversion_align_intro'] = 'Tables whose collation will also be changed to utf8mb4_general_ci (already utf8mb4; mixed collations cause errors in queries across tables):';
 $_lang['utf8mb4_conversion_tables_none'] = 'No tables require conversion.';
+$_lang['utf8mb4_converting'] = 'Converting the collation of the tables to utf8mb4_general_ci.';
+$_lang['utf8mb4_converting_table'] = 'Converting %s';
+$_lang['utf8mb4_converted_none'] = 'No tables have been converted to utf8mb4_general_ci.';
 $_lang['database_default_charset_failed'] = 'The default character set of the database could not be changed to utf8mb4 (the account may lack the privilege). Japanese and other text may be saved as "?". Ask the database administrator to run: ALTER DATABASE `%s` CHARACTER SET utf8mb4 COLLATE %s';
 
 $_lang['checking_if_content_exists'] = 'Checking if <span class="mono">/content</span> directory exists: ';

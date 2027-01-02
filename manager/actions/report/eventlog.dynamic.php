@@ -41,8 +41,8 @@ $level = to_choicevar(strtolower(get_strvar('level')), SystemLogViewer::levelFil
 $source = trim(get_strvar('source'));
 $query = trim(get_strvar('q'));
 $minLevelOptions = [
-    SystemLogViewer::minLevelFilter('error') => lang('system_log_level_min_error', 'エラー以上'),
-    SystemLogViewer::minLevelFilter('warning') => lang('system_log_level_min_warning', '警告以上'),
+    SystemLogViewer::minLevelFilter('error') => lang('system_log_level_min_error'),
+    SystemLogViewer::minLevelFilter('warning') => lang('system_log_level_min_warning'),
 ];
 $sourceOptions = [
     '' => lang('all'),
@@ -74,7 +74,7 @@ $deleteError = '';
 $clearNotice = '';
 if (is_post() && postv('clear_logs') === '1') {
     if (!$canDeleteLog) {
-        $deleteError = lang('access_permission_denied', 'アクセス権限がありません。');
+        $deleteError = lang('access_permission_denied');
     } else {
         $result = SystemLogViewer::clear($logRoot);
         $redirectUrl = 'index.php?' . http_build_query([
@@ -91,12 +91,12 @@ if (is_post() && postv('clear_logs') === '1') {
     }
 } elseif (getv('cleared', '') !== '') {
     $clearNotice = sprintf(
-        lang('system_log_cleared', 'システムログのファイルを %d 件削除しました。'),
+        lang('system_log_cleared'),
         get_intvar('cleared')
     );
     if (get_intvar('clear_failed') > 0) {
         $clearNotice .= ' ' . sprintf(
-            lang('system_log_clear_failed', '%d 件は削除できませんでした。'),
+            lang('system_log_clear_failed'),
             get_intvar('clear_failed')
         );
     }
@@ -104,7 +104,7 @@ if (is_post() && postv('clear_logs') === '1') {
 
 if (is_post() && postv('delete_log') === '1') {
     if (!$canDeleteLog) {
-        $deleteError = lang('access_permission_denied', 'アクセス権限がありません。');
+        $deleteError = lang('access_permission_denied');
     } elseif ($selectedPath !== '' && SystemLogViewer::deleteFiles([$selectedPath], $logRoot)['deleted'] === 1) {
         // 今日の書き込み中のファイルを消したときは記録しない（記録すると、消したファイルがすぐに作り直される）
         $deleted = EvoLogFile::parse(basename($selectedPath));
@@ -139,7 +139,7 @@ if (is_post() && postv('delete_log') === '1') {
         }
         exit;
     } else {
-        $deleteError = lang('failed_delete', '削除に失敗しました。');
+        $deleteError = lang('failed_delete');
     }
 }
 
@@ -169,14 +169,14 @@ if (getv('download') === '1' && $selectedPath !== '') {
 }
 
 ?>
-<h1><?= hsc(lang('system_log', 'システムログ')) ?></h1>
+<h1><?= hsc(lang('system_log')) ?></h1>
 
 <div id="actions">
     <ul class="actionButtons">
         <?php if ($canDeleteLog) { ?>
         <li>
             <a href="#" id="systemLogClearButton">
-                <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_system_logs', 'すべて削除')) ?>
+                <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_system_logs')) ?>
             </a>
         </li>
         <?php } ?>
@@ -315,7 +315,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
 </style>
 
 <div class="section"><div class="sectionBody">
-    <p><?= hsc(lang('system_log_msg', 'システムログはJSONLines形式で保存されたエラー・警告・情報メッセージを表示します。')) ?></p>
+    <p><?= hsc(lang('system_log_msg')) ?></p>
 
         <?php if ($clearNotice !== '') { ?>
             <div class="system-log-summary"><?= hsc($clearNotice) ?></div>
@@ -331,8 +331,8 @@ if (getv('download') === '1' && $selectedPath !== '') {
                 <label>
                     <?= hsc(lang('period')) ?>
                     <select name="period" id="systemLogPeriod">
-                        <option value="latest"<?= $period === 'latest' ? ' selected' : '' ?>><?= hsc(lang('latest_log', '最新ログ')) ?></option>
-                        <option value="recent30"<?= $period === 'recent30' ? ' selected' : '' ?>><?= hsc(lang('recent_30_days', '直近30日')) ?></option>
+                        <option value="latest"<?= $period === 'latest' ? ' selected' : '' ?>><?= hsc(lang('latest_log')) ?></option>
+                        <option value="recent30"<?= $period === 'recent30' ? ' selected' : '' ?>><?= hsc(lang('recent_30_days')) ?></option>
                         <?php foreach ($years as $year) { ?>
                             <?php $yearPeriod = 'year:' . $year; ?>
                             <option value="<?= hsc($yearPeriod) ?>"<?= $period === $yearPeriod ? ' selected' : '' ?>>
@@ -346,7 +346,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
                     <select name="month" id="systemLogMonth"<?= $isYearPeriod ? '' : ' disabled' ?>>
                         <?php foreach ($months as $month) { ?>
                             <option value="<?= hsc($month) ?>"<?= $selectedMonth === $month ? ' selected' : '' ?>>
-                                <?= hsc($month) ?><?= hsc(lang('month_suffix', '月')) ?>
+                                <?= hsc($month) ?><?= hsc(lang('month_suffix')) ?>
                             </option>
                         <?php } ?>
                     </select>
@@ -372,7 +372,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
                     </select>
                 </label>
                 <label>
-                    <?= hsc(lang('source', '発生元')) ?>
+                    <?= hsc(lang('source')) ?>
                     <select name="source" id="systemLogSource">
                         <?php foreach ($sourceOptions as $sourceValue => $sourceLabel) { ?>
                             <option value="<?= hsc($sourceValue) ?>"<?= $source === $sourceValue ? ' selected' : '' ?>>
@@ -387,14 +387,14 @@ if (getv('download') === '1' && $selectedPath !== '') {
                         name="q"
                         id="systemLogQuery"
                         value="<?= hsc($query) ?>"
-                        placeholder="<?= hsc(lang('keyword', 'キーワード')) ?>"
+                        placeholder="<?= hsc(lang('keyword')) ?>"
                     />
                 </label>
                 <button type="submit" class="button primary"><?= hsc(lang('search')) ?></button>
             </form>
             <?php if ($isLatest) { ?>
                 <p class="system-log-summary">
-                    <?= hsc(lang('latest_log_summary', '最新100件のログファイルを横断して表示しています。')) ?>
+                    <?= hsc(lang('latest_log_summary')) ?>
                 </p>
             <?php } elseif ($selectedFileInfo) { ?>
                 <div class="system-log-summary">
@@ -411,7 +411,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
                     <form
                         method="post"
                         action="<?= hsc($deleteActionUrl) ?>"
-                        onsubmit="return confirm(<?= hsc(js_literal(lang('confirm_delete_system_log', 'このシステムログを削除します。よろしいですか？'))) ?>);"
+                        onsubmit="return confirm(<?= hsc(js_literal(lang('confirm_delete_system_log'))) ?>);"
                     >
                         <?= csrfTokenField() ?>
                         <input type="hidden" name="delete_log" value="1" />
@@ -421,7 +421,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
                         <input type="hidden" name="level" value="<?= hsc($level) ?>" />
                         <input type="hidden" name="source" value="<?= hsc($source) ?>" />
                         <input type="hidden" name="q" value="<?= hsc($query) ?>" />
-                        <button type="submit" class="button system-log-delete"><?= hsc(lang('delete', '削除')) ?></button>
+                        <button type="submit" class="button system-log-delete"><?= hsc(lang('delete')) ?></button>
                     </form>
                     <?php } ?>
                     <?php } ?>
@@ -454,7 +454,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
 <script>
 document.getElementById('systemLogClearButton').addEventListener('click', function (e) {
     e.preventDefault();
-    if (confirm(<?= js_literal(lang('confirm_clear_system_log', 'システムログをすべて削除します。元に戻せません。')) ?>)) {
+    if (confirm(<?= js_literal(lang('confirm_clear_system_log')) ?>)) {
         documentDirty = false;
         document.getElementById('systemLogClearForm').submit();
     }

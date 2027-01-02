@@ -174,6 +174,8 @@ $_lang["revostyle_switch_failed"] = '設定を読み書きできなかったた�
 $_lang["install_failed_tables_removed"] = '途中まで作ったテーブルは削除しました。原因を取り除いてから、同じ設定でもう一度インストールできます。';
 $_lang["install_failed_tables_left"] = '途中まで作った次のテーブルを削除できませんでした。phpMyAdmin などで削除してから、もう一度インストールしてください。';
 $_lang["status_checking_database"] = 'データベースとTableプレフィックスのチェック: ';
+$_lang['status_enter_database'] = 'データベース接続情報を入力してください';
+$_lang['status_enter_host'] = 'データベースホスト名を入力してください';
 $_lang["status_connecting"] = ' データベースホストへの接続: ';
 $_lang["status_failed"] = '接続できません';
 $_lang["status_failed_could_not_create_database"] = 'データベースが存在しないか、作成できません';
@@ -209,6 +211,9 @@ $_lang['utf8mb4_conversion_skip'] = '変換せず、utf8のままにする';
 $_lang['utf8mb4_conversion_tables_intro'] = '変換するテーブル:';
 $_lang['utf8mb4_conversion_align_intro'] = '照合順序だけを utf8mb4_general_ci にそろえるテーブル（文字セットはすでに utf8mb4。照合順序が混ざると、テーブルをまたぐ SQLでエラーになるため）:';
 $_lang['utf8mb4_conversion_tables_none'] = '変換するテーブルはありません。';
+$_lang['utf8mb4_converting'] = 'tableのcollationをutf8mb4_general_ciに変換します。';
+$_lang['utf8mb4_converting_table'] = '%sを変換します';
+$_lang['utf8mb4_converted_none'] = 'utf8mb4_general_ciに変換されたテーブルはありません。';
 $_lang['database_default_charset_failed'] = 'データベースの既定の文字セットを utf8mb4 に変更できませんでした（権限が足りない可能性があります）。このままだと、日本語などが「?」で保存されるおそれがあります。データベースの管理者に、次の SQL の実行を依頼してください: ALTER DATABASE `%s` CHARACTER SET utf8mb4 COLLATE %s';
 
 $_lang['checking_if_content_exists'] = '<span class="mono">/content</span>ディレクトリの存在（なければ転送に失敗しています）: ';

@@ -119,7 +119,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
 </div>
 
 <div class="section">
-    <div class="sectionHeader">更新を予定している下書きリソースの一覧</div>
+    <div class="sectionHeader"><?= lang('draft_schedule_title') ?></div>
     <div class="sectionBody" id="lyr2">
         <?php
         $rs = db()->select(
@@ -136,7 +136,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
             $rows[] = $row;
         }
         if (!$rows) {
-            echo "<p>更新を予定している下書きリソースはありません。</p>";
+            echo '<p>' . lang('draft_schedule_none') . '</p>';
         } else {
             $table = new DataTable(
                 [
@@ -152,21 +152,23 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                     ],
                     [
                         'key' => 'pub_date',
-                        'label' => '更新予約日時',
+                        'label' => lang('draft_schedule_date'),
                         'format' => function ($value) {
                             return evo()->toDateFormat($value);
                         },
                     ],
                     [
                         'key' => 'status',
-                        'label' => '操作',
+                        'label' => lang('draft_schedule_actions'),
                         'html' => true,
                         'format' => function ($value, array $row) {
                             return sprintf(
-                                '<a href="%s" target="_blank">プレビュー</a> / '
-                                . '<a href="%s" data-evo-post class="unpub_draft">公開取り消し</a>',
+                                '<a href="%s" target="_blank">%s</a> / '
+                                . '<a href="%s" data-evo-post class="unpub_draft">%s</a>',
                                 hsc(evo()->makeUrl($row['docid'], '', 'mgr_preview=draft', 'full', true)),
-                                hsc('index.php?a=134&id=' . (int)$row['docid'] . '&back=publist')
+                                lang('preview'),
+                                hsc('index.php?a=134&id=' . (int)$row['docid'] . '&back=publist'),
+                                lang('draft_schedule_cancel')
                             );
                         },
                     ],
@@ -179,7 +181,7 @@ $accessAnd = $accessCond === '' ? '' : ' AND ' . $accessCond;
                 document.querySelectorAll('.unpub_draft').forEach(function (link) {
                     link.addEventListener('click', function (e) {
                         // 取り消したときは data-evo-post の POST も止める
-                        if (!confirm('公開設定を取り消してもよろしいですか？')) {
+                        if (!confirm(<?= js_literal(lang('draft_schedule_cancel_confirm')) ?>)) {
                             e.preventDefault();
                             e.stopPropagation();
                         }

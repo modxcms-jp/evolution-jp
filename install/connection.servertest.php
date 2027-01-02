@@ -17,7 +17,7 @@ $password = post_textvar('pwd', '');
 if (!$host) {
     exit(sprintf(
         '<div style="background: #ffe6eb;padding:8px;border-radius:5px;"><span style="color:#FF0000;">%s</span></div>',
-        'データベースホスト名を入力してください'
+        lang('status_enter_host')
     ));
 }
 
