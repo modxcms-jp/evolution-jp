@@ -1,5 +1,6 @@
 <?php
 
+require_once __DIR__ . '/modifier_syntax.class.inc.php';
 require_once __DIR__ . '/tag_syntax.class.inc.php';
 
 /**
@@ -14,7 +15,7 @@ class EvoTagSurvey
         'condition-unpaired' => 'Condition tag without its pair or its ">" (printed as text)',
         'condition-crossing' => 'Tag that starts and ends in different branches of a condition',
         'condition-cut' => 'Condition that seems to contain ">" (it ends at the first ">")',
-        'condition-text' => 'Condition compared with words (always true)',
+        'condition-text' => 'Condition that cannot be calculated, such as [*id*]=3 or a=b (always true)',
         'condition-placeholder' => 'Placeholder in a condition (the result depends on when it is set)',
         'condition-uncached' => '[!snippet!] in a condition (fixed when the page is cached)',
         'branch-snippet' => '[[snippet]] in a condition written in a document (runs even when the branch is not shown)',
@@ -22,13 +23,27 @@ class EvoTagSurvey
         'tag-unclosed' => 'Tag without its closing mark (printed as text)',
         'tag-not-a-name' => 'Text read as a tag, such as [[1,2]] (removed from the page)',
         'tag-name-built' => 'Tag name built from another tag',
-        'tag-name-space' => '[[ name]] with a space before the name (becomes empty)',
-        'bang-unpaired' => '"[!" or "!]" without its pair (rewritten to "[[" or "]]" on pages with [!snippet!])',
+        'tag-name-space' => '[[ name]] or [! name!] with a space before the name (becomes empty)',
+        'bang-unpaired' => '"[!" or "!]" without its pair (may be rewritten to "[[" or "]]")',
         'modifier-built' => 'Modifiers built from a tag (planned to be unsupported)',
         'param-comma' => 'Comma after a backquoted parameter (joined with the next parameter)',
         'uncached-in-cached' => '[!snippet!] inside another tag (fixed when the page is cached)',
         'cached-in-uncached' => '[[snippet]] inside [!snippet!] (fixed when the page is cached)',
     ];
+
+    private const NAME = '/\G[A-Za-z_#$@\x80-\xff][\w.\-\x80-\xff]*';
+    // 閉じの無い開きのうち、タグのつもりで書いたもの。名前の後ろに、修飾子・引数・閉じの記号の片方・行の終わりが続く
+    private const UNCLOSED = [
+        'field' => self::NAME . '(?:[:*\]]|<@|\s*$)/m',
+        'setting' => self::NAME . '(?:[:\]]|<@|\s*$)/m',
+        'chunk' => self::NAME . '(?:[:?&}]|<@|\s*$)/m',
+        'snippet' => self::NAME . '(?:[:?&\]]|<@|\s*$)/m',
+        'placeholder' => self::NAME . '(?:[:+\]]|<@|\s*$)/m',
+        'link' => '/\G[\w\-]+(?:[~\]]|<@|\s*$)/m',
+    ];
+    // 条件の「>」の後ろに残った、比較の続き（数・タグ・引用符の文字を、and や演算子でつないだもの）
+    private const COMPARED = '(?:\d+(?:\.\d+)?|[\[{]{1,2}[^<>\[\]{}\n]+[\]}]{1,2}|"[^"<>\n]*"|\'[^\'<>\n]*\')';
+    private const CUT = '/\G=?\s*' . self::COMPARED . '(?:\s*(?:and|or|&&|\|\||[-+*\/%=])\s*' . self::COMPARED . ')*\s*(?:--)?>/i';
 
     private $source;
     private $syntax;
@@ -56,7 +71,7 @@ class EvoTagSurvey
         foreach ($this->syntax->problems as $problem) {
             $this->addProblem($problem);
         }
-        $this->walk($this->syntax->nodes, ['tag' => null, 'uncached' => false, 'condition' => false, 'branch' => false]);
+        $this->walk($this->syntax->nodes, ['fixed' => false, 'uncached' => false, 'condition' => false, 'branch' => false]);
 
         usort($this->findings, static function ($a, $b) {
             return [$a[1], $a[0]] <=> [$b[1], $b[0]];
@@ -67,6 +82,9 @@ class EvoTagSurvey
         foreach ($this->findings as [$rule, $start, $end]) {
             $line += substr_count($this->source, "\n", $read, $start - $read);
             $read = $start;
+            if ($rule === 'condition-crossing') {
+                $start = max(0, $start - 30); // 閉じの記号だけでは分からないので、前の文字も見せる
+            }
             $excerpt = mb_strimwidth(mb_scrub(substr($this->source, $start, min($end - $start, 400)), 'UTF-8'), 0, 100, '...', 'UTF-8');
             $result[] = ['rule' => $rule, 'line' => $line, 'excerpt' => preg_replace('/\s+/', ' ', $excerpt)];
         }
@@ -85,23 +103,23 @@ class EvoTagSurvey
         if ($problem['problem'] === 'condition') {
             $this->add('condition-unpaired', $start, $end);
         } elseif ($problem['problem'] === 'crossing') {
-            $this->add('condition-crossing', max(0, $start - 30), $end);
+            $this->add('condition-crossing', $start, $end);
         } elseif ($problem['kind'] === 'uncached') {
             $this->add('bang-unpaired', $start, $start + 40);
-        } elseif (preg_match('/\G[A-Za-z_#$@\x80-\xff]/', $this->source, $m, 0, $start + 2)) {
-            // 名前の文字が続かない開き（正規表現の [(] など）は、タグのつもりで書いたものではない
+        } elseif (preg_match(self::UNCLOSED[$problem['kind']], $this->source, $m, 0, $start + 2)) {
+            // ほかの開き（正規表現の [(]、JS の a[(x - 1) * 2] など）は、タグのつもりで書いたものではない
             $this->add('tag-unclosed', $start, $start + 40);
         }
     }
 
-    // $in は、どこに書かれているか（外側のタグの種類・[! !] の中か・条件の中か・条件分岐の枝の中か）
+    // $in は、どこに書かれているか（キャッシュを作るときに展開するタグの中か・[! !] の中か・条件の中か・条件分岐の枝の中か）
     private function walk(array $nodes, array $in): void
     {
         foreach ($nodes as $node) {
             if ($node['type'] === 'tag') {
                 $this->inspectTag($node, $in);
                 $inner = $in;
-                $inner['tag'] = $node['kind'];
+                $inner['fixed'] = $in['fixed'] || $node['kind'] !== 'uncached';
                 $inner['uncached'] = $in['uncached'] || $node['kind'] === 'uncached';
                 $this->walk($node['children'], $inner);
             } elseif ($node['type'] === 'if') {
@@ -129,7 +147,7 @@ class EvoTagSurvey
 
         if ($kind === 'uncached' && $in['condition']) {
             $this->add('condition-uncached', $start, $end);
-        } elseif ($kind === 'uncached' && $in['tag'] !== null) {
+        } elseif ($kind === 'uncached' && $in['fixed']) {
             $this->add('uncached-in-cached', $start, $end);
         } elseif ($kind === 'snippet' && $in['uncached']) {
             $this->add('cached-in-uncached', $start, $end);
@@ -152,10 +170,10 @@ class EvoTagSurvey
         }
         if ($kind !== 'link' && strpos($name, "\x01") !== false) { // [~[*id*]~] は普通の書き方
             $this->add('tag-name-built', $start, $end);
-        } elseif ($kind === 'snippet' && ltrim($name) !== $name) {
+        } elseif (in_array($kind, ['snippet', 'uncached'], true) && ltrim($name) !== $name) {
             $this->add('tag-name-space', $start, $end);
         }
-        if ($call['modifiers'] !== null && strpos(self::withoutArguments($call['modifiers']), "\x01") !== false) {
+        if ($call['modifiers'] !== null && self::hasBuiltModifier(substr($this->source, $start + 2 + strlen($name), strlen($call['modifiers'])))) {
             $this->add('modifier-built', $start, $end);
         }
         if ($call['params'] !== null && preg_match('/`\s*,\s*&/', $call['params'])) {
@@ -172,19 +190,22 @@ class EvoTagSurvey
         if (strpos($name, '$_') === 0 || strpos($name, '@') === 0) {
             return true; // リクエストの値と、@FILE:・@include: のバインディング
         }
-        // 文書の項目は、ほかの文書の項目（[*pagetitle@alias(名前)*]）に括弧と引用符を使う
-        return !preg_match($kind === 'field' ? '/[,;<>={}\[\]\n]/' : '/[,;<>={}\[\]()"\'\n]/', $name);
+        if ($kind === 'field') {
+            $name = preg_replace('/@\w+\([^()]*\)/', '', $name); // ほかの文書の項目（[*pagetitle@next(menuindex,DESC)*]）
+        }
+        return !preg_match('/[,;<>={}\[\]()"\'\n]/', $name);
     }
 
-    // 修飾子の列から引数を除く。残りにタグがあれば、修飾子の名前か続きをタグで作っている
-    private static function withoutArguments(string $modifiers): string
+    // 修飾子の名前か続きを、タグで作っているか（引数の中のタグは数えない）
+    private static function hasBuiltModifier(string $modifiers): bool
     {
-        $quoted = '`[^`]*`|"[^"]*"|\'[^\']*\'';
-        $rest = preg_replace('/\(\s*(?:' . $quoted . '|[^)]*)\s*\)|=\s*(?:' . $quoted . '|[^:`"\']*)/', '', $modifiers);
-        if ($rest === null) {
-            throw new RuntimeException('Cannot read the modifiers: ' . preg_last_error());
-        }
-        return $rest;
+        $found = false;
+        $syntax = new ModifierSyntax(static function ($tag) use (&$found) {
+            $found = true;
+            return $tag;
+        }, 1);
+        $syntax->split($modifiers);
+        return $found;
     }
 
     private function inspectCondition(array $branch): void
@@ -195,13 +216,19 @@ class EvoTagSurvey
         }
         $end = $branch['bodyStart'];
         // 条件に「>」を書くと、後ろの残り（`2>` など）が本体の先頭に出る
-        if (preg_match('/\G=?[ \t]*[^\s<>][^<>\n]{0,80}>/', $this->source, $rest, 0, $end)) {
+        if (preg_match(self::CUT, $this->source, $rest, 0, $end)) {
             $this->add('condition-cut', $branch['start'], $end + strlen($rest[0]));
             return;
         }
         foreach (preg_split('/\s(?:and|or)\s|&&|\|\|/i', $text) as $term) {
-            $term = trim(ltrim(trim($term), '!'));
-            if ($term !== '' && $term !== "''" && $term !== '""' && !preg_match('/^[\d\s<>=!\/+*()%.-]+$/', $term)) {
+            $term = trim($term);
+            $term = trim(strpos($term, '!') === 0 ? substr($term, 1) : $term);
+            // タグの値だけの項（"[*a*]" のように囲んだものも）は、値があるかどうかで決まる
+            if ($term === '' || preg_match('/^(["\']?)1*\1$/', $term)) {
+                continue;
+            }
+            // 計算するのは、この文字だけの式（_parseCTagCMD()）。「=」1 つの比較は、PHP の式として読めない
+            if (!preg_match('/^[0-9<>=\/ \-+*()%]*$/', $term) || preg_match('/(?<![<>=])=(?!=)/', $term)) {
                 $this->add('condition-text', $branch['start'], $end);
                 return;
             }

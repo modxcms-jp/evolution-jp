@@ -39,7 +39,8 @@ class TagSyntaxTest extends TestCase
             '] が 4 つ' => ['[[a?&b=[[c]]]]', 'snippet<a?&b=snippet<c>>'],
             '名前が ] だけ' => ['[[]]]', 'snippet<]>'],
             '] が 5 つ' => ['[[a]]]]]', 'snippet<a>]]]'],
-            '配列の中のタグ' => ['[[+a+],[+b+]] [[+c:d=`[*e*]`+],1]', '[placeholder<a>,placeholder<b>] [placeholder<c:d=`field<e>`>,1]'],
+            '配列の中のタグ' => ['[[+a+],1] [[+c:d=`[*e*]`+],[*f*]]', '[placeholder<a>,1] [placeholder<c:d=`field<e>`>,field<f>]'],
+            '配列の終わりが ]]' => ['[[+a:b=`[*c*]`+],[+d+]]', 'snippet<+a:b=`field<c>`+],[+d+>'],
             '[[+a+]]' => ['[[+a+]]', 'snippet<+a+>'],
             '[[*a*]]' => ['[[*a*]] [[(b)]]', '[field<a>] [setting<b>]'],
             '閉じの前の記号' => ['[+ [[a?&v=1+]] +]', 'placeholder< snippet<a?&v=1+> >'],
@@ -82,6 +83,8 @@ class TagSyntaxTest extends TestCase
             ['a!] {{ b', [['unopened', 'uncached', 1]]],
             ['[[a<@IF:1>]]<@ENDIF>', [['unclosed', 'snippet', 0], ['crossing', 'snippet', 10]]],
             ['<@IF:1>a<@ENDIF><@ENDIF>', [['condition', 'if', 16]]],
+            ['<@if:1>a<@endif>', [['condition', 'if', 0], ['condition', 'if', 8]]],
+            ['[[+a+],1]', []],
         ];
     }
 

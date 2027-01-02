@@ -24,6 +24,8 @@ class EvoTagSyntax
         '[+' => ['placeholder', '+]'],
         '[~' => ['link', '~]'],
     ];
+    // 今のパーサーが [[ ]] のあとで読む種類。[ と ] を [[ ]] と取り合うときは、[[ ]] が先
+    private const AFTER_SNIPPET = ['uncached', 'placeholder', 'link'];
     private const SPANS = [
         ['ignore', '<!--@IGNORE:BEGIN-->', '<!--@IGNORE:END-->'],
         ['ignore', '<!--@IGNORE-->', '<!--@ENDIGNORE-->'],
@@ -115,7 +117,7 @@ class EvoTagSyntax
     private function scan(int $from, int $to): array
     {
         $out = [];
-        // 開いているもの。[種類, $out での位置, 始まり]。条件分岐（if）は、中のタグが枝の外と組にならないための仕切りも兼ねる
+        // 開いているもの。[種類, $out での位置, 始まり, 2 つめの記号を別のタグに使ったか]。条件分岐（if）は、中のタグが枝の外と組にならないための仕切りも兼ねる
         $open = [];
         // 仕切りの内側で開いている数と、外側で開いている数（種類ごと）
         $inside = $outside = array_fill_keys(array_merge(array_values($this->closers), ['brace']), 0);
@@ -168,7 +170,7 @@ class EvoTagSyntax
                 }
                 $kind = $two === '{{' && $next === ' ' ? 'brace' : self::TAGS[$two][0]; // 「{{ 」は文字
                 $this->addText($out, $textFrom, $i);
-                $open[] = [$kind, count($out), $i];
+                $open[] = [$kind, count($out), $i, false];
                 $inside[$kind]++;
                 $this->addText($out, $i, $i + 2);
                 $textFrom = $i += 2;
@@ -193,23 +195,24 @@ class EvoTagSyntax
             if ($two === '}}' && $top === 'brace') {
                 $kind = 'brace';
             }
-            $second = $top === 'snippet' ? end($open)[2] + 2 : $i;
-            if (in_array($kind, ['uncached', 'placeholder', 'link'], true) && $second < $i && $this->source[$second] === $two[0]) {
-                // 閉じない [[ の 2 つめの [ が、別のタグの開きだった（[[+a+],1] は、[ と [+a+] と ,1]）
-                [, $index, $start] = array_pop($open);
-                $inside['snippet']--;
-                $this->addText($out, max($textFrom, $start + 3), $i);
-                $children = self::takeFrom($out, $index + 1);
-                if ($children && $children[0]['start'] < $start + 3) {
-                    $children[0]['start'] = $start + 3;
-                    if ($children[0]['end'] === $start + 3) {
-                        array_shift($children);
-                    }
-                }
-                $out[$index]['end'] = $start + 1;
-                $out[] = ['type' => 'tag', 'kind' => $kind, 'start' => $start + 1, 'end' => $i + 2, 'children' => $children];
-                $textFrom = $i += 2;
+            $isLate = in_array($kind, self::AFTER_SNIPPET, true);
+            if ($isLate && $inside['snippet'] && strspn($this->source, ']', $i + 1, min(3, $to - $i - 1)) === 2) {
+                $i++; // [[a?&b=[+c+]] の最後の ]] は、[[ を閉じる
                 continue;
+            }
+            if ($isLate && $top === 'snippet') {
+                [, $index, $start, $shared] = end($open);
+                if (!$shared && $start + 2 < $i && $this->source[$start + 2] === $two[0]) {
+                    // [[+a+],1] は、[ と [+a+] と ,1]。[[ の 2 つめの [ を、先に別のタグの開きとして使う。
+                    // あとで ]] が来たら、[[ の中身として戻す（unshare()）
+                    $this->addText($out, max($textFrom, $start + 3), $i);
+                    $children = self::startAt(self::takeFrom($out, $index + 1), $start + 3);
+                    $out[$index]['end'] = $start + 1;
+                    $out[] = ['type' => 'tag', 'kind' => $kind, 'start' => $start + 1, 'end' => $i + 2, 'children' => $children];
+                    $open[count($open) - 1][3] = true;
+                    $textFrom = $i += 2;
+                    continue;
+                }
             }
             if (!$inside[$kind]) {
                 if ($outside[$kind]) {
@@ -224,12 +227,15 @@ class EvoTagSyntax
             while (end($open)[0] !== $kind) {
                 $this->dropOpen($open, $inside);
             }
-            [, $index, $start] = array_pop($open);
+            [, $index, $start, $shared] = array_pop($open);
             $inside[$kind]--;
             if ($kind !== 'brace') {
                 $this->addText($out, $textFrom, $i);
                 $children = self::takeFrom($out, $index + 1);
                 array_pop($out); // 開きの記号
+                if ($shared) {
+                    $children = self::unshare($children);
+                }
                 $out[] = ['type' => 'tag', 'kind' => $kind, 'start' => $start, 'end' => $i + 2, 'children' => $children];
                 $textFrom = $i + 2;
             }
@@ -260,6 +266,29 @@ class EvoTagSyntax
         return self::joinTexts(array_reverse($nodes));
     }
 
+    // 先頭の文字の節を、$start から始まるようにする（空になれば外す）
+    private static function startAt(array $nodes, int $start): array
+    {
+        if ($nodes && $nodes[0]['start'] < $start) {
+            $nodes[0]['start'] = $start;
+            if ($nodes[0]['end'] === $start) {
+                array_shift($nodes);
+            }
+        }
+        return $nodes;
+    }
+
+    // 先頭のタグ（[[ の 2 つめの [ を開きに使ったもの）を、記号の文字と中身に戻す
+    private static function unshare(array $children): array
+    {
+        $tag = array_shift($children);
+        $texts = [
+            ['type' => 'text', 'start' => $tag['start'] + 1, 'end' => $tag['start'] + 2],
+            ['type' => 'text', 'start' => $tag['end'] - 2, 'end' => $tag['end']],
+        ];
+        return self::joinTexts(array_merge([$texts[0]], $tag['children'], [$texts[1]], $children));
+    }
+
     private static function joinTexts(array $nodes): array
     {
         $joined = [];
@@ -277,9 +306,9 @@ class EvoTagSyntax
     // いちばん内側の開きを、組にしないで文字のまま残す
     private function dropOpen(array &$open, array &$inside): void
     {
-        [$kind, , $start] = array_pop($open);
+        [$kind, , $start, $shared] = array_pop($open);
         $inside[$kind]--;
-        if ($kind !== 'brace') {
+        if ($kind !== 'brace' && !$shared) {
             $this->addProblem('unclosed', $kind, $start, $start + 2);
         }
     }
@@ -337,12 +366,10 @@ class EvoTagSyntax
 
     private function markConditions(): void
     {
-        // 大文字の <@IF: か <!--@IF があるときだけ読む。そのときは、小文字の <@if: も読む
-        if (!preg_match('/<@IF:|<!--@IF[ :]/', $this->source)) {
-            return;
-        }
+        // 大文字の <@IF: か <!--@IF があるときだけ読む。そのときは、小文字の <@if: も読む。無ければ、どのタグも文字のまま
+        $active = preg_match('/<@IF:|<!--@IF[ :]/', $this->source);
         $tokens = $this->matches(
-            '/(?:(?i:<@(?:ELSE)?IF:)|<!--@IF[ :]|<!--@ELSEIF:)(?:(?!(?i:<@IF:)|<!--@IF[ :])[^>])*+>?'
+            !$active ? '/<(?:!--)?@(?:(?:ELSE)?IF[ :][^>]*+>?|(?:ELSE|ENDIF)(?:--)?>)/i' : '/(?:(?i:<@(?:ELSE)?IF:)|<!--@IF[ :]|<!--@ELSEIF:)(?:(?!(?i:<@IF:)|<!--@IF[ :])[^>])*+>?'
             . '|(?i:<@ELSE>|<@ENDIF>)|<!--@ELSE-->|<!--@ENDIF-->|<@ENDIF-->/'
         );
         $spans = [];
@@ -361,6 +388,10 @@ class EvoTagSyntax
                 continue;
             }
             $end = $start + strlen($token);
+            if (!$active) {
+                $unpaired[$start] = $end;
+                continue;
+            }
             $word = strtoupper(ltrim($token, '<!-@'));
             $mark = null;
             if (preg_match('/^(?:ELSE)?IF[ :]/', $word, $head)) {
