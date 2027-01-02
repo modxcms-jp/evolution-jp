@@ -7,10 +7,14 @@
     "tagreg_pr_k": {
       "content": "c([*content:ucase*])",
       "parent": "tagreg_pr_p"
-    }
+    },
+    "tagreg_pr_set": "<!--tagreg:begin-->[(tagreg_pr_cfg)] [*content*]<!--tagreg:end-->",
+    "tagreg_pr_ifparam": "<!--tagreg:begin-->[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]<!--tagreg:end-->"
   },
   "chunks": {
-    "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]"
+    "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
+    "tagreg_pr_lit": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>",
+    "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]"
   },
   "snippets": {
     "tagreg_pr_n": "$GLOBALS['tagreg_pr_n'] = ($GLOBALS['tagreg_pr_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_pr_n'];",
@@ -24,7 +28,8 @@
     "tagreg_pr_reg": "evo()->regClientScript('/pr.js');\nreturn '';",
     "tagreg_pr_block": "evo()->regClientHTMLBlock('<b>[(site_start)]</b>');\nreturn '';",
     "tagreg_pr_exit": "echo 'BYE';\nexit;",
-    "tagreg_pr_fwd": "evo()->sendForward((int) $id);\nreturn '';"
+    "tagreg_pr_fwd": "evo()->sendForward((int) $id);\nreturn '';",
+    "tagreg_pr_blocklink": "evo()->regClientHTMLBlock('<b>[~' . $id . '~]</b>');\nreturn '';"
   },
   "tvs": {
     "tagreg_pr_tv": ""
@@ -35,7 +40,7 @@
   "cases": [
     {
       "name": "literal-snippet-only",
-      "title": "<@LITERAL> の中にスニペットだけがあると守られず、スニペットが動いて目印も出る（直す候補）",
+      "title": "スニペットより先に展開するタグが同じ文字列に無いと、<@LITERAL> が守られず、スニペットが動いて目印も出る（直す候補）",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>"
       },
@@ -46,13 +51,59 @@
     },
     {
       "name": "literal-with-other",
-      "title": "<@LITERAL> の中にほかの種類のタグもあれば、全体が守られる",
+      "title": "<@LITERAL> の中に {{ }} があれば、スニペットより先に全体が守られる",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]{{x}}<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
         "body": "[[tagreg_pr_n]]{{x}}"
+      }
+    },
+    {
+      "name": "literal-setting-in-template",
+      "title": "<@LITERAL> の外（テンプレート）に [( )] があっても守られる",
+      "doc": {
+        "template": "tagreg_pr_set",
+        "content": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "old [[tagreg_pr_n]]"
+      }
+    },
+    {
+      "name": "literal-snippet-in-chunk",
+      "title": "チャンクに書いた <@LITERAL> は、中身がスニペットだけでも守られる",
+      "doc": {
+        "content": "{{tagreg_pr_lit}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[[tagreg_pr_n]]"
+      }
+    },
+    {
+      "name": "literal-with-field",
+      "title": "本文の <@LITERAL> の中に [* *] があっても、スニペットは先に動く（[* *] は守られる。直す候補）",
+      "doc": {
+        "pagetitle": "T",
+        "content": "<@LITERAL>[[tagreg_pr_n]][*pagetitle*]<@ENDLITERAL>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1[*pagetitle*]"
+      }
+    },
+    {
+      "name": "literal-with-placeholder",
+      "title": "<@LITERAL> の中に [+ +] があっても、スニペットは先に動く（[+ +] は守られる。直す候補）",
+      "doc": {
+        "content": "<@LITERAL>[[tagreg_pr_n]][+x+]<@ENDLITERAL>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1[+x+]"
       }
     },
     {
@@ -188,14 +239,48 @@
       }
     },
     {
+      "name": "if-lower-with-upper",
+      "title": "同じ文字列に大文字の <@IF: があれば、小文字の <@if> も条件として読む",
+      "doc": {
+        "content": "<@if:0>x<@endif><@IF:1>y<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "y"
+      }
+    },
+    {
       "name": "if-in-param",
-      "title": "引数の値の条件は文字のまま渡り、値に [+ があるときだけ評価する",
+      "title": "本文に書いた呼び出しの引数の条件は文字のまま渡り、値に [+ があるときだけ評価する",
       "doc": {
         "content": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]] [[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>[+none+]`]]"
       },
       "expect": {
         "status": 200,
         "body": "v=&lt;@IF:1>a&lt;@ENDIF> v=a(pnonep]"
+      }
+    },
+    {
+      "name": "if-in-param-template",
+      "title": "テンプレートに書いた呼び出しの引数の条件は、評価してから渡る",
+      "doc": {
+        "template": "tagreg_pr_ifparam",
+        "content": ""
+      },
+      "expect": {
+        "status": 200,
+        "body": "v=a"
+      }
+    },
+    {
+      "name": "if-in-param-chunk",
+      "title": "チャンクに書いた呼び出しの引数の条件は、評価してから渡る",
+      "doc": {
+        "content": "{{tagreg_pr_ifchunk}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "v=a"
       }
     },
     {
@@ -212,7 +297,7 @@
     },
     {
       "name": "placeholder-in-modified",
-      "title": "値がプレースホルダーの項目は、修飾子を付けると空になる（付けなければ値が出る）",
+      "title": "項目の値の [+ +] は修飾子の前に展開しない。:ucase はタグの名前を大文字に変え、その名前は無いので消える",
       "doc": {
         "longtitle": "[+tagreg_pr_x+]",
         "content": "[[tagreg_pr_set?&v=`abc`]][*longtitle:ucase*]|[*longtitle*]"
@@ -220,6 +305,18 @@
       "expect": {
         "status": 200,
         "body": "|abc"
+      }
+    },
+    {
+      "name": "placeholder-in-trimmed",
+      "title": "項目の値の [+ +] は、タグの文字を変えない修飾子なら、あとで値が入る",
+      "doc": {
+        "longtitle": "[+tagreg_pr_x+]",
+        "content": "[[tagreg_pr_set?&v=`abc`]][*longtitle:trim*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "abc"
       }
     },
     {
@@ -292,7 +389,7 @@
     },
     {
       "name": "script-tags",
-      "title": "登録した HTML の中のタグは、展開されずに消える",
+      "title": "登録した HTML の中の [( )] は、展開されずに消える",
       "doc": {
         "template": "tagreg_pr_html",
         "content": "[[tagreg_pr_block]]"
@@ -300,6 +397,18 @@
       "expect": {
         "status": 200,
         "body": "<body><b></b>\n</body>"
+      }
+    },
+    {
+      "name": "script-link-tag",
+      "title": "登録した HTML の中の [~id~] は URL になる",
+      "doc": {
+        "template": "tagreg_pr_html",
+        "content": "[[tagreg_pr_blocklink?&id=`%id:self%`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<body><b>/tagreg-%id:self%.html</b>\n</body>"
       }
     },
     {

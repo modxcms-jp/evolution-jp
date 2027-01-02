@@ -23,6 +23,8 @@ on:
       - 'manager/includes/traits/document.parser.element-exec.trait.php'
       - 'manager/includes/traits/document.parser.request-response.trait.php'
       - 'manager/includes/traits/document.parser.url-alias.trait.php'
+      - 'manager/includes/traits/document.parser.cache-config.trait.php'
+      - 'manager/includes/traits/modifiers.*.trait.php'
 
 permissions:
   contents: read

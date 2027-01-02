@@ -49,7 +49,7 @@
 - `[* pagetitle *]`・`[( site_start )]` は空白を除いて読む。`[[ name]]` は空になる。`[[name ]]` は動く（`_get_snip_result()`、`undefined-literal/spaces-inside`、`params/name-with-space`）
 - `\[\[`・`\{\{`・`\[\*` などは展開せず、仕上げで記号に戻る（`RecoveryEscapedTags()`、`undefined-literal/escape`）
 - `<@LITERAL>` の中は、記号をエスケープした形に変えるので展開しない。チャンクの中に書いても同じ（`undefined-literal/literal`・`literal-in-chunk`）。守られないものが 2 つある
-  - 中のタグがスニペットだけのとき。スニペットが動き、`<@LITERAL>` と `<@ENDLITERAL>` も文字のまま出る（`parser-rules/literal-snippet-only`。ほかの種類のタグもあれば守られる。`literal-with-other`）
+  - 本文・テンプレートに書いた `[[ ]]`。守る処理は `[* *]`・`[( )]`・`{{ }}`・`[+ +]` の展開の中にあり、それぞれのタグが文字列のどこかにあるときだけ動く。本文のスニペットより先に動くのは、`[( )]` か `{{ }}` が、`<@LITERAL>` の中かその外（テンプレートなど）にあるときで、無ければスニペットが動く（`parser-rules/literal-with-other`・`literal-setting-in-template`・`literal-with-field`・`literal-with-placeholder`）。ほかのタグが 1 つも無ければ、`<@LITERAL>` と `<@ENDLITERAL>` も文字のまま出る（`literal-snippet-only`）。チャンクに書いたものは、いつも守られる（`literal-snippet-in-chunk`）
   - 中の条件分岐。前処理が先に評価する（`parser-rules/literal-if`）
 
 ### コメント
@@ -96,7 +96,7 @@
 引数は、分けたあとで 1 つずつ `[* *]` → `[( )]` → `{{ }}` → `[[ ]]`（`[! !]` も `[[ ]]` として）→ `[+ +]` の順に展開してから渡す（`getParamsFromString()`、`params/tags-in-params`）。
 
 - 無いもの: チャンクとスニペットは空、項目・設定・プレースホルダーは文字のまま渡る。`[~id~]` は引数の中では展開しない（`params/undefined-in-params`・`tags-in-params`）
-- 条件分岐は文字のまま渡る。値に `[+` があるときだけ、評価してから渡す（`parser-rules/if-in-param`）
+- 本文に書いた呼び出しの引数の条件分岐は、文字のまま渡る。値に `[+` があるときだけ、評価してから渡す（`parser-rules/if-in-param`）。テンプレートとチャンクに書いた呼び出しでは、引数を分ける前に評価する（`if-in-param-template`・`if-in-param-chunk`）
 - 無いスニペットの呼び出しは、引数を読まない（中のスニペットは動かない）。無いチャンクの呼び出しは、引数を読む（中のスニペットは動く）。受け取らない引数も展開する（`order/missing-snippet-param-skipped`・`missing-chunk-param-runs`・`unused-param-runs`）
 - 引数を分ける前に、周回の順で先に展開されるタグがある。その値にバッククォートがあると、区切りが変わる。どのタグが先かは、書いた場所で違う
 
@@ -110,7 +110,7 @@
 ## 修飾子
 
 - `名前:修飾子:修飾子=`引数`` の形で、項目・設定・チャンク・スニペット・プレースホルダーに付けられる。左から順に当てる。書き方と引数の区切りは `template-system.md` の「要素種別」、PHP から使う形は `modifiers.md`
-- 値の中のタグは、修飾子を当てる前に展開し切る（`MODIFIERS::expandTags()`）。項目の値のプレースホルダーは、あとのスニペットが値を設定しても空になる（修飾子が無ければ、設定した値が出る。`parser-rules/placeholder-in-modified`）
+- 値の中のタグは、修飾子を当てる前に展開し切る（`MODIFIERS::expandTags()`）。項目の値の中の `[+ +]` は展開せず、修飾子はタグの文字列にかかる。`:ucase` は名前を大文字に変えるので値が入らず消え、`:trim` のようにタグの文字を変えない修飾子なら、あとで値が入る（`parser-rules/placeholder-in-modified`・`placeholder-in-trimmed`）
 - 無い名前に修飾子を付けたときの扱いは、種類で違う（`undefined-literal/undefined-modifier`）
 
 | 書き方 | `:ifempty=`x`` の結果 |
@@ -137,7 +137,7 @@
 - 条件は、最初の `>` で終わる。`<@IF:1>2>` の条件は `1` で、`2>` は本体に出る（`condition-value/greater-than`）
 - 計算できない式（`<@IF:1+>`・`<@IF:5%0>`）は、ほかの文字と同じく真にし、システムログに警告を残す（`_parseCTagCMD()` が呼ぶ `calcCondition()`。`condition-value/broken-expression`）
 - 電話番号や日付も、数と記号だけなら式として計算する。`090-1234-5678` は計算できないので真、`03-1234-5678` は負の数になるので偽（`condition-value/phone-and-date`）。値があるかどうかは `[*tel:isnotempty*]` のように修飾子で確かめる（`condition-value/filled-field`）
-- 小文字だけの `<@if:…>` は条件として読まず、文字のまま出る（`parser-rules/if-lower`）
+- 小文字だけの `<@if:…>` は条件として読まず、文字のまま出る（`parser-rules/if-lower`）。同じ文字列に大文字の `<@IF:` があれば、小文字も条件として読む（`if-lower-with-upper`）
 - `<@ENDIF>` の無い `<@IF:…>` は PHP の構文エラーになり、ページの全体が 500 になる（`parser-rules/if-unclosed`）
 
 ### 評価する時点
@@ -246,7 +246,7 @@
 ### スニペットが書き換えた状態
 
 - スニペットが書き換えた `documentObject` は、ページキャッシュに入り、次の表示に持ち越す（`[! !]` の中でも同じ）。設定の書き換えは持ち越さない（`parser-rules/state-cached`）
-- `[[ ]]` と `[! !]` が `regClientScript()` で同じスクリプトを登録すると、キャッシュから読む要求でだけ 2 つ出る（`parser-rules/script-dup`）。登録した HTML の中のタグは展開されず、消える（`parser-rules/script-tags`）
+- `[[ ]]` と `[! !]` が `regClientScript()` で同じスクリプトを登録すると、キャッシュから読む要求でだけ 2 つ出る（`parser-rules/script-dup`）。登録した HTML の中の `[* *]`・`[( )]`・`{{ }}`・`[[ ]]`・`[+ +]` は展開されず、消える。`[~id~]` は URL になる（`parser-rules/script-tags`・`script-link-tag`）
 
 ### キャッシュの方式 2（フルページキャッシュ）
 

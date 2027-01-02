@@ -37,8 +37,8 @@ const DOC_TIME = 1767225600;
 const PROBE_ID = ID_END;
 const PROBE_TEMPLATE = `${NAME_PREFIX}probe`;
 const PROBE_SETTING = `${NAME_PREFIX}probe_token`;
-// 公開側（Web）からキャッシュを作り直すスニペット。CLI の cache:clear はセッション名が分からず、方式 2 の早い返しの設定を
-// basicConfig.php に書かない（manager/includes/cache_sync.class.php の publishBasicConfig()）
+// 公開側（Web）からキャッシュを作り直すスニペット。CLI の cache:clear は、今の basicConfig.php にセッション名が無いと
+// （CLI で入れたばかりのサイトなど）、方式 2 の早い返しの設定を書かない（manager/includes/cache_sync.class.php の publishBasicConfig()）
 const PROBE_CLEAR = `${NAME_PREFIX}probe_clear`;
 const PROBE_CLEAR_AGENT = 'evo-tag-regression/clear';
 const PROBE_WAIT_MS = 5000;
