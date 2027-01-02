@@ -1,0 +1,417 @@
+/* src/ から作ったファイル。手で直さない（作り方は .github/scripts/build-manager-theme/build.mjs） */
+/*! daisyUI | MIT License | https://daisyui.com */
+/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+@layer evo-base, evo-components, theme, base, components, utilities;
+:root {
+  --evo-submitting-style: spinner;
+  --evo-color-schemes: light dark corporate business;
+  --font-size-base: 12px;
+  --page-padding-x: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --radius-sm: 2px;
+  --radius-md: var(--radius-field);
+  --radius-lg: var(--radius-box);
+  --radius-full: 50%;
+  --border-thin: var(--border);
+  --border-medium: 2px;
+  --shadow-md: 0 2px 4px rgb(0 0 0 / .1);
+  --shadow-xl: 0 8px 16px rgb(0 0 0 / .2);
+  --gray-50: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-50: color-mix(in oklab, var(--color-base-content) 3%, var(--color-base-100));
+  }
+  --gray-100: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-100: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
+  }
+  --gray-200: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-200: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
+  }
+  --gray-500: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-500: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+  }
+  --gray-600: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-600: color-mix(in oklab, var(--color-base-content) 68%, var(--color-base-100));
+  }
+  --gray-700: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --gray-700: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+  }
+  --gray-900: var(--color-base-content);
+  --color-background-page: var(--color-base-200);
+  --color-surface: var(--color-base-100);
+  --color-text-primary: var(--color-base-content);
+  --color-text-muted: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-text-muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+  }
+  --color-text-subtle: var(--color-text-muted);
+  --color-text-inverse: var(--color-primary-content);
+  --color-border-default: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-border-default: color-mix(in oklab, var(--color-base-content) 20%, var(--color-base-100));
+  }
+  --color-border-light: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-border-light: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
+  }
+  --color-link: var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-link: color-mix(in oklab, var(--color-primary) var(--link-strength), var(--color-base-content));
+  }
+  --color-link-hover: var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-link-hover: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
+  }
+  --color-primary-start: var(--color-primary);
+  --color-primary-end: var(--color-primary);
+  --color-primary-hover-start: var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-primary-hover-start: color-mix(in oklab, var(--color-primary) 90%, #000);
+  }
+  --color-primary-hover-end: var(--color-primary-hover-start);
+  --color-primary-active-start: var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-primary-active-start: color-mix(in oklab, var(--color-primary) 82%, #000);
+  }
+  --color-primary-active-end: var(--color-primary-active-start);
+  --color-secondary-start: transparent;
+  --color-secondary-border: var(--color-border-default);
+  --color-secondary-text: var(--color-text-muted);
+  --color-secondary-hover-start: transparent;
+  --color-secondary-hover-end: transparent;
+  --color-secondary-hover-text: var(--color-base-content);
+  --color-success-bg: var(--color-success);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-success-bg: color-mix(in oklab, var(--color-success) 10%, var(--color-base-100));
+  }
+  --color-success-light: var(--color-success);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-success-light: color-mix(in oklab, var(--color-success) 45%, var(--color-base-100));
+  }
+  --color-error-bg: var(--color-error);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-error-bg: color-mix(in oklab, var(--color-error) 10%, var(--color-base-100));
+  }
+  --color-error-light: var(--color-error);
+  --color-draft-start: var(--color-warning);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-draft-start: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+  }
+  --color-draft-end: var(--color-warning);
+  @supports (color: color-mix(in lab, red, red)) {
+    --color-draft-end: color-mix(in oklab, var(--color-warning) 22%, var(--color-base-100));
+  }
+  --color-row-highlight: var(--color-border-default);
+  --overhead-warning-color: var(--color-error);
+  --access-private-color: var(--color-error);
+  --disabled-plugin-color: var(--gray-500);
+  --label-disabled-color: var(--gray-500);
+  --resource-description-color: var(--color-text-muted);
+  --control-radius: var(--radius-field);
+  --control-border: var(--border) solid var(--color-border-default);
+  --control-bg: var(--color-base-100);
+  --control-focus-border-color: var(--color-link);
+  --control-focus-shadow: 0 0 0 2px var(--color-primary);
+  @supports (color: color-mix(in lab, red, red)) {
+    --control-focus-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 25%, transparent);
+  }
+  --button-radius: var(--radius-field);
+  --button-font-weight: 600;
+  --button-color: var(--color-base-content);
+  --button-bg: var(--color-base-200);
+  --button-border-width: var(--border);
+  --button-border-color: var(--color-border-default);
+  --button-hover-bg: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --button-hover-bg: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-200));
+  }
+  --button-active-bg: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --button-active-bg: color-mix(in oklab, var(--color-base-content) 14%, var(--color-base-200));
+  }
+  --button-focus-ring-color: var(--color-link);
+  --readonly-bg: var(--color-base-300);
+  --mutate-field-title-color: var(--color-base-content);
+  --comment-color: var(--color-text-muted);
+  --page-title-padding: 8px 0;
+  --page-title-draft-bg: var(--color-draft-start);
+  --topnav-link-color: var(--color-base-content);
+  --topnav-link-hover-color: var(--color-base-content);
+  --topnav-link-hover-bg: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --topnav-link-hover-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  }
+  --topnav-item-radius: var(--radius-field);
+  --statusbar-text-color: var(--color-base-content);
+  --tree-bg: var(--color-base-100);
+  --tree-pane-border: var(--border) solid var(--color-border-light);
+  --tree-node-color: var(--color-base-content);
+  --tree-node-radius: var(--radius-field);
+  --tree-published-color: var(--color-base-content);
+  --tree-unpublished-color: var(--color-warning);
+  @supports (color: color-mix(in lab, red, red)) {
+    --tree-unpublished-color: color-mix(in oklab, var(--color-warning) 70%, var(--color-base-content));
+  }
+  --tree-deleted-color: var(--color-error);
+  --tree-empty-color: var(--color-text-muted);
+  --tree-not-in-menu-color: var(--color-text-muted);
+  --tree-protected-color: var(--color-info);
+  --tree-button-radius: var(--radius-field);
+  --tree-button-hover-border-color: var(--color-border-default);
+  --tree-floater-border-color: var(--color-border-default);
+  --activity-bar-bg: var(--color-base-200);
+  --activity-bar-active-color: var(--color-link);
+  --context-menu-border-color: var(--color-border-default);
+  --context-menu-radius: var(--radius-box);
+  --context-menu-title-bg: var(--color-base-200);
+  --context-menu-title-color: var(--color-base-content);
+  --context-menu-title-text-shadow: none;
+  --context-menu-item-radius: var(--radius-field);
+  --context-menu-item-hover-bg: var(--color-base-content);
+  @supports (color: color-mix(in lab, red, red)) {
+    --context-menu-item-hover-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  }
+  --context-menu-item-hover-border-color: transparent;
+  --context-menu-item-disabled-color: var(--gray-500);
+  --context-menu-separator: var(--color-border-light);
+  --color-section-header-text: var(--color-base-content);
+  --color-section-header-end: var(--color-base-100);
+  --color-section-bg: var(--color-base-100);
+  --section-header-border: var(--border) solid var(--color-border-light);
+  --section-header-border-bottom: none;
+  --section-header-radius: var(--radius-box) var(--radius-box) 0 0;
+  --section-body-border: var(--border) solid var(--color-border-light);
+  --section-body-radius: var(--radius-box);
+  --section-joined-body-border-top: none;
+  --section-joined-body-radius: 0 0 var(--radius-box) var(--radius-box);
+  --section-legend-shadow: none;
+  --tab-row-border: var(--border) solid var(--color-border-default);
+  --tab-top: 0;
+  --tab-margin: 0 4px -1px 0;
+  --tab-border-width: 0 0 2px;
+  --tab-border-color: transparent;
+  --tab-radius: 0;
+  --tab-selected-bg: transparent;
+  --tab-selected-color: var(--color-base-content);
+  --tab-selected-border-color: var(--color-link);
+  --tab-selected-font-weight: 600;
+  --tab-page-top: 0;
+  --tab-page-border: var(--border) solid var(--color-border-light);
+  --tab-page-border-top: none;
+  --tab-page-radius: 0 0 var(--radius-box) var(--radius-box);
+  --actions-bg: var(--color-base-100);
+  --actions-border: var(--border) solid var(--color-border-light);
+  --actions-shadow: 0 1px 3px rgb(0 0 0 / .1);
+  --actions-radius: var(--radius-box);
+  --actions-and-color: var(--color-text-muted);
+  --actions-disabled-color: var(--gray-500);
+  --color-thead-bg: var(--color-base-200);
+  --color-thead-text: var(--color-text-muted);
+  --color-grid-header-text: var(--color-text-muted);
+  --grid-border: var(--border) solid var(--color-border-light);
+  --grid-header-bg: var(--color-base-200);
+  --grid-alt-bg: var(--gray-50);
+  --grid-hover-bg: var(--gray-200);
+  --pagination-active-bg: var(--color-primary);
+  --color-pagination-active-text: var(--color-primary-content);
+  --color-pagination-active-border: var(--color-primary);
+  --color-pagination-disabled: var(--gray-500);
+  --hr-color: var(--color-border-default);
+  --list-marker-image: none;
+  --fieldset-tab-page-border-color: var(--color-border-light);
+  --searchbar-bg: var(--color-base-200);
+  --searchbar-border-color: var(--color-border-default);
+}
+#topMenu {
+  border-bottom: var(--border) solid var(--color-border-light);
+  background: var(--color-base-100);
+}
+.dashboard-card[data-dashboard-card="welcome"] {
+  --welcome-deep: var(--color-link);
+}
+.actionButtons :is(#delete a, #deletedraft a, a[onclick^="delete"], a[data-doc-action="delete"]) {
+  color: var(--color-error);
+}
+img[src*="/style/common/images/"] {
+  filter: var(--icon-filter);
+}
+@layer base {
+  :where(:root),[data-theme="light"] {
+    color-scheme: light;
+    --color-base-100: oklch(100% 0 0);
+    --color-base-200: oklch(98% 0 0);
+    --color-base-300: oklch(95% 0 0);
+    --color-base-content: oklch(21% 0.006 285.885);
+    --color-primary: oklch(45% 0.24 277.023);
+    --color-primary-content: oklch(93% 0.034 272.788);
+    --color-secondary: oklch(65% 0.241 354.308);
+    --color-secondary-content: oklch(94% 0.028 342.258);
+    --color-accent: oklch(77% 0.152 181.912);
+    --color-accent-content: oklch(38% 0.063 188.416);
+    --color-neutral: oklch(14% 0.005 285.823);
+    --color-neutral-content: oklch(92% 0.004 286.32);
+    --color-info: oklch(50% 0.13 240);
+    --color-info-content: oklch(100% 0 0);
+    --color-success: oklch(50% 0.13 155);
+    --color-success-content: oklch(100% 0 0);
+    --color-warning: oklch(52% 0.12 65);
+    --color-warning-content: oklch(100% 0 0);
+    --color-error: oklch(52% 0.2 27);
+    --color-error-content: oklch(100% 0 0);
+    --radius-selector: 0.25rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.21875rem;
+    --size-field: 0.21875rem;
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+    --link-strength: 50%;
+    --icon-filter: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      color-scheme: dark;
+      --color-base-100: oklch(25.33% 0.016 252.42);
+      --color-base-200: oklch(23.26% 0.014 253.1);
+      --color-base-300: oklch(21.15% 0.012 254.09);
+      --color-base-content: oklch(97.807% 0.029 256.847);
+      --color-primary: oklch(53% 0.233 277.117);
+      --color-primary-content: oklch(98% 0.01 277);
+      --color-secondary: oklch(65% 0.241 354.308);
+      --color-secondary-content: oklch(94% 0.028 342.258);
+      --color-accent: oklch(77% 0.152 181.912);
+      --color-accent-content: oklch(38% 0.063 188.416);
+      --color-neutral: oklch(14% 0.005 285.823);
+      --color-neutral-content: oklch(92% 0.004 286.32);
+      --color-info: oklch(74% 0.16 232.661);
+      --color-info-content: oklch(29% 0.066 243.157);
+      --color-success: oklch(76% 0.177 163.223);
+      --color-success-content: oklch(37% 0.077 168.94);
+      --color-warning: oklch(82% 0.189 84.429);
+      --color-warning-content: oklch(41% 0.112 45.904);
+      --color-error: oklch(74% 0.16 20);
+      --color-error-content: oklch(20% 0.05 20);
+      --radius-selector: 0.25rem;
+      --radius-field: 0.25rem;
+      --radius-box: 0.5rem;
+      --size-selector: 0.21875rem;
+      --size-field: 0.21875rem;
+      --border: 1px;
+      --depth: 1;
+      --noise: 0;
+      --link-strength: 50%;
+      --icon-filter: brightness(1.35) saturate(.8);
+    }
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --color-base-100: oklch(25.33% 0.016 252.42);
+    --color-base-200: oklch(23.26% 0.014 253.1);
+    --color-base-300: oklch(21.15% 0.012 254.09);
+    --color-base-content: oklch(97.807% 0.029 256.847);
+    --color-primary: oklch(53% 0.233 277.117);
+    --color-primary-content: oklch(98% 0.01 277);
+    --color-secondary: oklch(65% 0.241 354.308);
+    --color-secondary-content: oklch(94% 0.028 342.258);
+    --color-accent: oklch(77% 0.152 181.912);
+    --color-accent-content: oklch(38% 0.063 188.416);
+    --color-neutral: oklch(14% 0.005 285.823);
+    --color-neutral-content: oklch(92% 0.004 286.32);
+    --color-info: oklch(74% 0.16 232.661);
+    --color-info-content: oklch(29% 0.066 243.157);
+    --color-success: oklch(76% 0.177 163.223);
+    --color-success-content: oklch(37% 0.077 168.94);
+    --color-warning: oklch(82% 0.189 84.429);
+    --color-warning-content: oklch(41% 0.112 45.904);
+    --color-error: oklch(74% 0.16 20);
+    --color-error-content: oklch(20% 0.05 20);
+    --radius-selector: 0.25rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.21875rem;
+    --size-field: 0.21875rem;
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+    --link-strength: 50%;
+    --icon-filter: brightness(1.35) saturate(.8);
+  }
+  [data-theme="corporate"] {
+    color-scheme: light;
+    --color-base-100: oklch(100% 0 0);
+    --color-base-200: oklch(93% 0 0);
+    --color-base-300: oklch(86% 0 0);
+    --color-base-content: oklch(22.389% 0.031 278.072);
+    --color-primary: oklch(54% 0.158 241.966);
+    --color-primary-content: oklch(100% 0 0);
+    --color-secondary: oklch(55% 0.046 257.417);
+    --color-secondary-content: oklch(100% 0 0);
+    --color-accent: oklch(60% 0.118 184.704);
+    --color-accent-content: oklch(100% 0 0);
+    --color-neutral: oklch(0% 0 0);
+    --color-neutral-content: oklch(100% 0 0);
+    --color-info: oklch(50% 0.11 221.723);
+    --color-info-content: oklch(100% 0 0);
+    --color-success: oklch(50% 0.15 149.214);
+    --color-success-content: oklch(100% 0 0);
+    --color-warning: oklch(52% 0.12 75);
+    --color-warning-content: oklch(100% 0 0);
+    --color-error: oklch(53% 0.19 22.216);
+    --color-error-content: oklch(100% 0 0);
+    --radius-selector: 0.25rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.25rem;
+    --size-selector: 0.21875rem;
+    --size-field: 0.21875rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+    --link-strength: 50%;
+    --icon-filter: none;
+  }
+  [data-theme="business"] {
+    color-scheme: dark;
+    --color-base-100: oklch(24.353% 0 0);
+    --color-base-200: oklch(22.648% 0 0);
+    --color-base-300: oklch(20.944% 0 0);
+    --color-base-content: oklch(84.87% 0 0);
+    --color-primary: oklch(41.703% 0.099 251.473);
+    --color-primary-content: oklch(88.34% 0.019 251.473);
+    --color-secondary: oklch(64.092% 0.027 229.389);
+    --color-secondary-content: oklch(12.818% 0.005 229.389);
+    --color-accent: oklch(67.271% 0.167 35.791);
+    --color-accent-content: oklch(13.454% 0.033 35.791);
+    --color-neutral: oklch(27.441% 0.013 253.041);
+    --color-neutral-content: oklch(85.488% 0.002 253.041);
+    --color-info: oklch(62.616% 0.143 240.033);
+    --color-info-content: oklch(12.523% 0.028 240.033);
+    --color-success: oklch(70.226% 0.094 156.596);
+    --color-success-content: oklch(14.045% 0.018 156.596);
+    --color-warning: oklch(77.482% 0.115 81.519);
+    --color-warning-content: oklch(15.496% 0.023 81.519);
+    --color-error: oklch(72% 0.146 29.674);
+    --color-error-content: oklch(20% 0.05 29);
+    --radius-selector: 0.25rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.25rem;
+    --size-selector: 0.21875rem;
+    --size-field: 0.21875rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+    --link-strength: 30%;
+    --icon-filter: brightness(1.35) saturate(.8);
+  }
+}

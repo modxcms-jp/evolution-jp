@@ -213,6 +213,13 @@ final class EditorInitializer
             // 正規表現は JSON で渡せないので JS 側で足す。設定ファイルの protect があれば消さずに足す
             $output[] = '    config.protect = (config.protect || []).concat(window.tinymce7KeepScriptsProtect);';
         }
+        if ($isManager) {
+            // 管理画面が暗い配色のときは、枠だけを暗くする（本文は、サイトでの見え方に合わせて明るいまま）。
+            // 「OS の設定に合わせる」はブラウザでしか決まらないので、ページに効いている color-scheme で見る
+            $output[] = '    if (!config.skin && !config.skin_url && getComputedStyle(document.documentElement).colorScheme === "dark") {';
+            $output[] = '        config.skin = "oxide-dark";';
+            $output[] = '    }';
+        }
         // 設定ファイルやサイトが setup を持っていても上書きせず、先に呼んでからエディター共通の設定を重ねる
         $output[] = '    const userSetup = typeof config.setup === "function" ? config.setup : null;';
         $output[] = '    config.setup = function(editor) {';

@@ -1,0 +1,8 @@
+/* Daybreak。daisyUI の配色を使うテーマ。部品は共通の CSS（common/daisyui.css）が描くので、ここは値だけを持つ */
+@layer evo-base, evo-components, theme, base, components, utilities;
+
+@import "./schemes/light.css";
+@import "./schemes/dark.css";
+@import "./schemes/corporate.css";
+@import "./schemes/business.css";
+@import "./bridge.css";

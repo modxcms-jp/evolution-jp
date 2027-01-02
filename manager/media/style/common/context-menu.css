@@ -87,6 +87,10 @@
         cursor: default;
     }
 
+    .cntxMnuItem[hidden] {
+        display: none;
+    }
+
     /* リンクの項目（ボタンで開くメニュー）。下線を付けない（フォーカスの見た目は項目の共通の規則） */
     a.cntxMnuItem:any-link {
         text-decoration: none;

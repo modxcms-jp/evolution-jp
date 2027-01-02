@@ -1658,7 +1658,32 @@ function manager_theme_css(string $theme): string
 }
 
 /**
+ * 管理画面の配色 [値 => 表示名]。auto は、OS の設定に合わせて light か dark にする。
+ * 使えるのは、テーマの CSS が --evo-color-schemes で名乗ったものだけ（assets/docs/theme-variables.md の「配色（ライト・ダークなど）」）
+ */
+function manager_color_schemes(): array
+{
+    return [
+        'auto' => lang('color_scheme_auto'),
+        'light' => lang('color_scheme_light'),
+        'dark' => lang('color_scheme_dark'),
+        'corporate' => 'Corporate',
+        'business' => 'Business',
+    ];
+}
+
+/**
+ * 管理画面の、今の配色（設定 manager_color_scheme）
+ */
+function manager_color_scheme(): string
+{
+    $scheme = (string)evo()->config('manager_color_scheme');
+    return isset(manager_color_schemes()[$scheme]) ? $scheme : 'auto';
+}
+
+/**
  * 管理画面のテーマの CSS を読む <link> を返す（common の共通の CSS と、テーマの style.css）。
+ * 配色を固定しているときは、ページを描く前に <html> の data-theme に入れる（対応するテーマの CSS が読む）。
  * forms.css が @layer の順番を宣言するので、共通の CSS をテーマより先に読む。
  */
 function manager_theme_stylesheets()
@@ -1680,11 +1705,15 @@ function manager_theme_stylesheets()
         'media/style/common/search.css',
         'media/style/common/revisions.css',
         'media/style/common/dashboard.css',
+        'media/style/common/daisyui.css',
         $theme,
         'media/style/common/spacing.css',
         'media/style/common/narrow.css',
     ];
-    $links = '';
+    $scheme = manager_color_scheme();
+    $links = $scheme === 'auto'
+        ? ''
+        : '<script>document.documentElement.dataset.theme = ' . js_literal($scheme) . ";</script>\n";
     foreach ($paths as $path) {
         // data-manager-theme は、テーマを替えるときに差し替える印（user-theme.js）
         $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset($path)) . '"'

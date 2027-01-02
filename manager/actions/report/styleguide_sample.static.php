@@ -3,6 +3,7 @@
  * スタイルガイドの見本の本体（a=202）。a=201 の iframe の中に出す。header を通さず、完全な HTML を返す。
  * theme で指定したテーマの CSS で描く（この要求の中だけ設定を差し替える。DB の設定は変わらない）。
  * proposal=1 のときは、目盛りの案（common/foundation-proposal.css）をテーマの後に重ねる。
+ * daisyui=1 のときは、daisyUI の部品の見本（styleguide_daisyui.inc.php）を出す。
  * 部品のマークアップは、今の画面と同じ書き方にする（今のガタつきがそのまま見えるように）。
  */
 if (!isset($modx) || !evo()->isLoggedin()) {
@@ -18,6 +19,10 @@ if ($theme !== '') {
     evo()->setConfig('manager_theme', $theme);
     // アイコンの画像（style('icons_*')）も、そのテーマのものにする
     include MODX_MANAGER_PATH . 'media/style/' . $theme . '/style.php';
+}
+$scheme = get_choicevar('scheme', array_keys(manager_color_schemes()), '');
+if ($scheme !== '') {
+    evo()->setConfig('manager_color_scheme', $scheme);
 }
 $proposal = get_boolvar('proposal');
 // 本文の文字の大きさ（見本の中だけで --font-size-base を差し替える）
@@ -38,6 +43,13 @@ $font = get_choicevar('font', ['12', '13', '14'], '');
 </head>
 <body id="mainpane" class="styleguide-sample<?= $font !== '' ? ' sg-font-' . $font : '' ?>">
 <main id="mainPane">
+<?php
+if (get_boolvar('daisyui')) {
+    include __DIR__ . '/styleguide_daisyui.inc.php';
+    echo "</main>\n</body>\n</html>";
+    return;
+}
+?>
 
 <h1>見出し 1（h1）: リソースを編集</h1>
 

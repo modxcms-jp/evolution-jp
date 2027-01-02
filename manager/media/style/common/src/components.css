@@ -1,0 +1,11 @@
+/* 画面で使える daisyUI の部品の一覧。足すときはここに書いて作り直す */
+@source inline("d-btn d-btn-{primary,neutral,error,ghost,outline,soft,square,xs,sm,active,disabled}");
+@source inline("d-join d-join-item");
+@source inline("d-input d-input-{xs,sm,error} d-select d-select-{xs,sm} d-textarea d-textarea-sm");
+@source inline("d-checkbox d-checkbox-{xs,sm,primary} d-radio d-radio-{xs,sm,primary} d-toggle d-toggle-{xs,sm,primary}");
+@source inline("d-fieldset d-fieldset-legend d-label");
+@source inline("d-card d-card-{body,title,actions,border,sm}");
+@source inline("d-tabs d-tabs-{border,lift,box,sm} d-tab d-tab-{active,disabled,content}");
+@source inline("d-table d-table-{xs,sm,zebra}");
+@source inline("d-badge d-badge-{xs,sm,soft,primary,success,warning,error,info,neutral}");
+@source inline("d-alert d-alert-{soft,success,warning,error,info}");

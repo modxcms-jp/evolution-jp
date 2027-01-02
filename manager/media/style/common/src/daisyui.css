@@ -1,0 +1,18 @@
+/* 管理画面の共通の部品（daisyUI）。色と丸みは、テーマが :root の変数で決める（theme-tokens.css） */
+@layer evo-base, evo-components, theme, base, components, utilities;
+
+/* Preflight は読まない（外部のモジュールの余白やリストまで消えるため）。
+   クラスは PHP から探さず、components.css の一覧だけを作る */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* ページの地とスクロールは、シェルとテーマが持つ */
+@plugin "daisyui" {
+    themes: false;
+    prefix: "d-";
+    exclude: rootcolor, rootscrolllock, rootscrollgutter, scrollbar;
+    logs: false;
+}
+
+@import "./theme-tokens.css";
+@import "./components.css";
+@import "./adjust.css";

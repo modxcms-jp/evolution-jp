@@ -1,0 +1,21 @@
+/* 明るい配色。daisyUI の corporate をもとに、状態の色を文字としても読める濃さにしたもの */
+@plugin "daisyui/theme" {
+    name: "corporate";
+    color-scheme: light;
+    themecontroller: false;
+    --color-primary: oklch(54% 0.158 241.966);
+    --color-primary-content: oklch(100% 0 0);
+    --color-success: oklch(50% 0.15 149.214);
+    --color-success-content: oklch(100% 0 0);
+    --color-warning: oklch(52% 0.12 75);
+    --color-warning-content: oklch(100% 0 0);
+    --color-error: oklch(53% 0.19 22.216);
+    --color-error-content: oklch(100% 0 0);
+    --color-info: oklch(50% 0.11 221.723);
+    --color-info-content: oklch(100% 0 0);
+    --link-strength: 50%;
+    --icon-filter: none;
+    --radius-selector: 0.25rem;
+    --size-field: 0.21875rem;
+    --size-selector: 0.21875rem;
+}

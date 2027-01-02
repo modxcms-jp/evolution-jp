@@ -4,7 +4,7 @@
 
 共通部（`manager/media/style/common/shell.css`、`manager/media/script/evo-dialog.js`、ファイルブラウザ、日付ピッカー）は、テーマの中身を知らない。テーマが `:root` で定義する下の変数だけを頼りに色を決める。変数の名前と意味が、テーマと共通部の約束（契約）になる。
 
-色の変数のほかに、送信中の見た目を選ぶ変数（`--evo-submitting-style`）もこの文書で扱う（「送信中の見た目」の節を参照）。
+色の変数のほかに、送信中の見た目を選ぶ変数（`--evo-submitting-style`）と、持っている配色を知らせる変数（`--evo-color-schemes`）もこの文書で扱う（「送信中の見た目」「配色（ライト・ダークなど）」の節を参照）。
 
 余白の変数（`--space-*`）と、ブロックの縦の間の決まりは [theme-spacing.md](theme-spacing.md) を参照する。
 
@@ -50,6 +50,32 @@
 - 押したボタンが決まらない送信（見えない送信ボタンを使う Enter、スクリプトからの送信など）は、半透明だけになる
 - 同梱テーマの割り当て: `spinner` は AuroraFlow・SoftSlate、`stripes` は RubberWhite・RevoClassic、`dots` は SakuraFlow・AromaHop
 - RevoStyle は凍結のため未指定（見た目は変わらない。[theme-spacing.md](theme-spacing.md) の「対象外のテーマ」を参照）
+
+## 配色（ライト・ダークなど）
+
+設定 `manager_color_scheme`（値は `helpers.php` の `manager_color_schemes()`。既定は `auto`。サイト・ユーザー・プロフィールで選べる）は、テーマとは別に持つ。
+
+- `manager_theme_stylesheets()` が、`auto` 以外のときだけ `<html data-theme="<配色の名前>">` を付ける。`auto` は属性を付けないので、テーマの CSS が `prefers-color-scheme` で決める
+- 対応するテーマは、`:root` に `--evo-color-schemes: light dark corporate` のように、持っている配色の名前を書く。メニューには名前のあるものだけを出し、書かないテーマでは「配色」ごと出さない（設定の値は残る）
+- 対応するテーマは、配色ごとに `color-scheme` も指定する。共通の CSS と `evo-dialog.js` は、半透明の地の後ろに敷く色に、明るさに従うシステムの色（`Canvas`・`CanvasText`）を使う
+- 配色を替えたときと、`auto` で OS の設定が変わったときは、`document` に `evo:themechange` を送る（テーマを替えたときと同じ）
+
+## daisyUI の部品
+
+管理画面の部品は、共通の CSS（`common/forms.css` など）から daisyUI へ順に移す（#2288）。移すまでは両方が並ぶ。
+
+- 部品の CSS は `manager/media/style/common/daisyui.css`。全テーマが読む。`manager/media/style/common/src/` から作ったファイルなので、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭
+- クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。使えるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す
+- 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
+- 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
+- チェックボックス・ラジオ・トグル（`d-checkbox`・`d-radio`・`d-toggle`）は、テーマの `input[type="checkbox"]` などの規則とぶつかるので、画面ではまだ使わない
+
+### 配色を持つテーマ（Daybreak）
+
+`manager/media/style/Daybreak/style.css` も、`manager/media/style/Daybreak/src/` から同じ道具で作る。
+
+- `manager/media/style/Daybreak/src/schemes/`: 配色の値だけ（daisyUI のテーマの書式）。配色を足すときは、ここにファイルを足し、`theme.css` で読み、`bridge.css` の `--evo-color-schemes` と `manager_color_schemes()` に名前を足す
+- `manager/media/style/Daybreak/src/bridge.css`: 配色を、この文書の変数へ渡す。配色で分けない
 
 ## 書き方
 

@@ -25,8 +25,8 @@
         + '.evo-dialog{position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-height:calc(100vh - 32px);'
         + 'border:0;border-radius:5px;padding:0;overflow:hidden;min-width:min(300px,calc(100vw - 32px));max-width:min(480px,calc(100vw - 32px));'
         + 'box-sizing:border-box;display:flex;flex-direction:column;'
-        // 文字は管理画面（テーマ）の書体を引き継ぐ
-        + 'box-shadow:0 10px 40px rgba(0,0,0,.35);color:#222;background:#fff;font-family:inherit;font-size:13px;line-height:1.6}'
+        // 文字は管理画面（テーマ）の書体を引き継ぐ。地の色が半透明のテーマでも透けないよう、明るさに合う不透明な地（Canvas）に重ねる
+        + 'box-shadow:0 10px 40px rgba(0,0,0,.35);color:var(--color-text-primary,#222);background:linear-gradient(var(--color-surface,#fff),var(--color-surface,#fff)),Canvas;font-family:inherit;font-size:13px;line-height:1.6}'
         + '.evo-dialog:not([open]){display:none}'
         + '.evo-dialog::backdrop{background:rgba(0,0,0,.25)}'
         // 見出しの帯と閉じるボタン。シェルのモーダル（shell.js）とファイルブラウザのダイアログ（overlay.js）も、このクラスで同じ見た目にする。
@@ -52,7 +52,7 @@
         // ボタンが 1 つ（jAlert）のときは下の真ん中。jConfirm / jPrompt は右寄せのまま
         + '.evo-dialog-alert .evo-dialog-buttons{justify-content:center}'
         // テーマの button の右の余白（margin）が残ると、真ん中からずれる
-        + '.evo-dialog-buttons button{margin:0;min-width:80px;padding:6px 16px;border:1px solid #c5cad3;border-radius:2px;background:#f5f6f8;color:#222;font:inherit;cursor:pointer}'
+        + '.evo-dialog-buttons button{margin:0;min-width:80px;padding:6px 16px;border:1px solid var(--color-border-default,#c5cad3);border-radius:2px;background:color-mix(in srgb,var(--color-text-primary,#222) 5%,transparent);color:inherit;font:inherit;cursor:pointer}'
         // OK は主ボタンの地の色（--color-primary）と、その上の文字の色（--color-text-inverse）。テーマに無いときは既定値。変数の契約は assets/docs/theme-variables.md
         + '.evo-dialog-buttons button.evo-dialog-ok{border-color:var(--color-primary,#375665);background:var(--color-primary,#375665);color:var(--color-text-inverse,#fff)}'
         // 開いたときにフォーカスを当てるので、そのままだとブラウザが枠を出すことがある。

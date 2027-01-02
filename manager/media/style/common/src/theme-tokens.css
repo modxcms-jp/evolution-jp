@@ -1,0 +1,34 @@
+/*
+ * 部品が読む変数の既定値。テーマの変数（assets/docs/theme-variables.md）から作る。
+ * 自分の値を持つテーマ（Daybreak の配色など）は、後の層か層の外で同じ名前を決めれば勝つ。
+ * --color-primary・--color-success・--color-warning・--color-error は、テーマと部品で同じ名前なので書かない。
+ */
+@layer evo-base {
+    :root {
+        --color-base-100: var(--color-surface, #fff);
+        --color-base-200: color-mix(in srgb, var(--color-text-primary, #333) 4%, var(--color-surface, #fff));
+        --color-base-300: color-mix(in srgb, var(--color-text-primary, #333) 12%, var(--color-surface, #fff));
+        --color-base-content: var(--color-text-primary, #333);
+        --color-primary-content: var(--color-text-inverse, #fff);
+        --color-secondary: var(--color-primary);
+        --color-secondary-content: var(--color-primary-content);
+        --color-accent: var(--color-primary);
+        --color-accent-content: var(--color-primary-content);
+        --color-neutral: var(--color-text-primary, #333);
+        --color-neutral-content: #fff;
+        --color-info: var(--color-link, #1285a4);
+        --color-info-content: #fff;
+        --color-success-content: #fff;
+        --color-warning-content: #fff;
+        --color-error-content: #fff;
+        --radius-selector: .25rem;
+        --radius-field: var(--button-radius, 4px);
+        --radius-box: var(--radius-lg, 4px);
+        /* 部品の高さは sm で 28px（--control-height と同じ） */
+        --size-field: .21875rem;
+        --size-selector: .21875rem;
+        --border: 1px;
+        --depth: 0;
+        --noise: 0;
+    }
+}

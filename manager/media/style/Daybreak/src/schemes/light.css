@@ -1,0 +1,20 @@
+/* 明るい配色。daisyUI の light をもとに、状態の色を文字としても読める濃さにしたもの */
+@plugin "daisyui/theme" {
+    name: "light";
+    default: true;
+    color-scheme: light;
+    themecontroller: false;
+    --color-success: oklch(50% 0.13 155);
+    --color-success-content: oklch(100% 0 0);
+    --color-warning: oklch(52% 0.12 65);
+    --color-warning-content: oklch(100% 0 0);
+    --color-error: oklch(52% 0.2 27);
+    --color-error-content: oklch(100% 0 0);
+    --color-info: oklch(50% 0.13 240);
+    --color-info-content: oklch(100% 0 0);
+    --link-strength: 50%;
+    --icon-filter: none;
+    --radius-selector: 0.25rem;
+    --size-field: 0.21875rem;
+    --size-selector: 0.21875rem;
+}

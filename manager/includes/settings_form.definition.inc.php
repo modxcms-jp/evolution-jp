@@ -639,6 +639,16 @@ return [
                         'userDesc' => '<input type="hidden" name="theme_refresher" value="" />' . lang('manager_theme_message'),
                     ],
                     [
+                        'key' => 'manager_color_scheme',
+                        'scope' => ['system', 'user', 'profile'],
+                        'type' => 'select',
+                        'label' => lang('color_scheme'),
+                        'options' => static function () {
+                            return manager_color_schemes();
+                        },
+                        'desc' => lang('color_scheme_message'),
+                    ],
+                    [
                         'key' => 'manager_language',
                         'scope' => ['system', 'user', 'profile'],
                         'type' => 'select',

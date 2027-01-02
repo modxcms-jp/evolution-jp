@@ -16,6 +16,7 @@ final class HardcodedJapaneseTest extends TestCase
         'install/index.php' => '言語ファイルを読む前に止まるときの案内（英語も並べて表示する）',
         'manager/actions/element/mutate_tmplvars.dynamic.php' => '日付のウィジェットの書式の初期値',
         'manager/actions/report/styleguide.static.php' => '開発者向けの部品の見本',
+        'manager/actions/report/styleguide_daisyui.inc.php' => '開発者向けの部品の見本',
         'manager/actions/report/styleguide_sample.static.php' => '開発者向けの部品の見本',
         'manager/processors/system_update.processor.php' => '言語ファイルの文面に差し込む位置の名前',
     ];

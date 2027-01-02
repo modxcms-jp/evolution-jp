@@ -12,7 +12,7 @@
     gap: var(--space-2, 8px) var(--space-4, 16px);
     padding: var(--space-2, 8px) var(--space-3, 12px);
     /* 帯の中の文言とリンクは、地色（半透明のテーマもある）に対して 4.5:1 以上になるよう本文の色を濃くする */
-    color: color-mix(in srgb, var(--color-text-primary, #333) 70%, #000);
+    color: color-mix(in srgb, var(--color-text-primary, #333) 70%, CanvasText);
     background: color-mix(in srgb, var(--color-text-primary, #333) 6%, var(--color-surface, #fff));
     border: 1px solid var(--color-border-light, #ddd);
     box-shadow: 0 -2px 4px rgb(0 0 0 / 8%);
@@ -85,7 +85,7 @@
     margin-left: auto;
 }
 .selection-dock ul.actionButtons > li.is-danger button {
-    color: color-mix(in srgb, var(--color-error, #c62828) 70%, #000);
+    color: color-mix(in srgb, var(--color-error, #c62828) 70%, CanvasText);
     border-color: currentColor;
 }
 /* カテゴリーの変更先の選択欄は、ボタンと同じ高さで並べる（高さの下限は forms.css の --control-height で、ボタンと共通） */

@@ -190,10 +190,10 @@ if (getv('download') === '1' && $selectedPath !== '') {
 
 <style>
     .system-log-meta {
-        color: #666;
+        color: var(--color-text-muted, #666);
     }
     .system-log-summary {
-        color: #666;
+        color: var(--color-text-muted, #666);
     }
     .system-log-summary a {
         margin-left: 8px;
@@ -224,8 +224,8 @@ if (getv('download') === '1' && $selectedPath !== '') {
         min-width: 220px;
     }
     .system-log-stream {
-        border: 1px solid #d6d6d6;
-        background: #fafafa;
+        border: 1px solid var(--color-border-light, #d6d6d6);
+        background: var(--gray-50, #fafafa);
         height: 62vh;
         min-height: 360px;
         overflow: auto;
@@ -233,7 +233,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
     }
     .system-log-entry {
         border-left: 4px solid #9aa7b4;
-        background: #fff;
+        background: var(--color-surface, #fff);
         margin-bottom: 10px;
         padding: 9px 12px;
     }
@@ -256,20 +256,20 @@ if (getv('download') === '1' && $selectedPath !== '') {
         flex-wrap: wrap;
         align-items: baseline;
         font-family: monospace;
-        color: #333;
+        color: var(--color-text-primary, #333);
     }
     .system-log-entry-actions {
         margin-left: auto;
         font-family: sans-serif;
     }
     .system-log-copy {
-        border: 1px solid #aaa;
-        background: #fff;
+        border: 1px solid var(--color-border-default, #aaa);
+        background: var(--color-surface, #fff);
         padding: 2px 8px;
         cursor: pointer;
     }
     .system-log-copy.is-copied {
-        background: #e8f5e9;
+        background: var(--color-success-bg, #e8f5e9);
         border-color: #5a9b62;
     }
     .system-log-level {
@@ -294,19 +294,20 @@ if (getv('download') === '1' && $selectedPath !== '') {
         word-break: break-word;
         max-height: 260px;
         overflow: auto;
-        background: #f7f7f7;
-        border: 1px solid #ddd;
+        background: var(--gray-50, #f7f7f7);
+        border: 1px solid var(--color-border-light, #ddd);
     }
     .system-log-highlight {
         background: #fff3a3;
+        color: #333;
         padding: 0 2px;
     }
     .system-log-empty,
     .system-log-loading {
         padding: 18px;
-        color: #666;
-        border: 1px solid #ddd;
-        background: #fff;
+        color: var(--color-text-muted, #666);
+        border: 1px solid var(--color-border-light, #ddd);
+        background: var(--color-surface, #fff);
     }
     .system-log-loading {
         text-align: center;

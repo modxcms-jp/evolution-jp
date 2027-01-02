@@ -37,6 +37,7 @@ $default_config = [
     'manager_direction' => 'ltr',
     'manager_language' => 'ja',
     'manager_theme' => 'RevoClassic',
+    'manager_color_scheme' => 'auto',
     'modx_charset' => 'UTF-8',
     'new_file_permissions' => '0644',
     'new_folder_permissions' => '0755',

@@ -1,0 +1,14 @@
+{
+  "name": "build-manager-theme",
+  "private": true,
+  "description": "daisyUI を使う管理画面のテーマの style.css を作る（build.mjs）",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.7.0"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.3",
+    "tailwindcss": "4.3.5"
+  }
+}
