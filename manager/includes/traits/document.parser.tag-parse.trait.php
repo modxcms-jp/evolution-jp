@@ -900,6 +900,7 @@ trait DocumentParserTagParseTrait
         }
 
         $sp = '#' . hash('crc32b', 'ConditionalTags' . request_time()) . '#';
+        $content = $this->markUnpairedCTags($content, $sp);
         // 本文の <? はすべて（<?XML・<?PHP・<?=・<? など、short_open_tag で開始タグになり得るもの）eval の前に目印へ逃がす
         $content = str_replace(['<?', '?>'], ["{$sp}b", "{$sp}e"], $content);
 
@@ -920,11 +921,81 @@ trait DocumentParserTagParseTrait
         ob_start();
         eval('?>' . $content);
         $content = ob_get_clean();
-        $content = str_replace(["{$sp}b", "{$sp}e"], ['<?', '?>'], $content);
+        $content = str_replace(["{$sp}b", "{$sp}e", "{$sp}t"], ['<?', '?>', '<@'], $content);
         if ($this->debug) {
             $this->addLogEntry('$modx->' . __FUNCTION__, $fstart);
         }
         return $content;
+    }
+
+    /**
+     * 組にならない条件分岐のタグの「<@」を目印（{$sp}t）に替え、PHP の if に置き換える対象から外す（呼び出し側が文字に戻す）。
+     * <@ENDIF> は、直前の組になっていない <@IF:…> と組にする。<@ELSE> の後ろの <@ELSE>・<@ELSEIF:…> も外す
+     */
+    private function markUnpairedCTags(string $content, string $sp): string
+    {
+        // 奇数番めがタグ。条件は、置き換える側と同じく最初の「>」まで。次の <@IF: までに「>」が無ければ、閉じの無いタグになる
+        $pieces = preg_split(
+            '/(<@(?:IF|ELSEIF):(?:(?!<@IF:)[^>])*+>?|<@ELSE>|<@ENDIF>)/',
+            $content,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
+        $open = [];
+        $unpaired = [];
+        for ($i = 1, $count = count($pieces); $i < $count; $i += 2) {
+            $tag = $pieces[$i];
+            if (substr($tag, -1) !== '>') {
+                $unpaired[] = $i;
+                continue;
+            }
+            if (strpos($tag, '<@IF:') === 0) {
+                $open[] = ['tags' => [$i], 'else' => false];
+                continue;
+            }
+            $last = count($open) - 1;
+            if ($last < 0 || ($tag !== '<@ENDIF>' && $open[$last]['else'])) {
+                $unpaired[] = $i;
+                continue;
+            }
+            if ($tag === '<@ENDIF>') {
+                array_pop($open);
+                continue;
+            }
+            $open[$last]['tags'][] = $i;
+            $open[$last]['else'] = $tag === '<@ELSE>';
+        }
+        foreach ($open as $block) {
+            $unpaired = array_merge($unpaired, $block['tags']);
+        }
+        if (!$unpaired) {
+            return $content;
+        }
+
+        sort($unpaired);
+        $labels = [];
+        foreach ($unpaired as $i) {
+            $labels[] = $pieces[$i];
+            $pieces[$i] = str_replace('<@', "{$sp}t", $pieces[$i]); // 条件が飲み込んだ <@ENDIF> なども、一緒に文字にする
+        }
+        $this->reportUnpairedCTags(implode(' ', $labels));
+        return implode('', $pieces);
+    }
+
+    // 文字のまま残ったタグは次の周回でも見つかるので、同じ内容の警告は 1 回のリクエストで 1 回だけ残す
+    private function reportUnpairedCTags(string $tags): void
+    {
+        if (isset($this->reportedUnpairedCTags[$tags])) {
+            return;
+        }
+        $this->reportedUnpairedCTags[$tags] = true;
+        $this->logEvent(
+            0,
+            2,
+            sprintf('条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %s / タグ: %s', $this->documentIdentifier, hsc($tags)),
+            'Parser',
+            ['document_identifier' => $this->documentIdentifier, 'tags' => $tags]
+        );
     }
 
     private function _prepareCTag(
