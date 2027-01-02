@@ -1667,7 +1667,7 @@
     --d-input-color: var(--field-focus-color, var(--color-primary));
     box-shadow: 0 0 0 3px var(--field-focus-color, var(--color-primary));
     @supports (color: color-mix(in lab, red, red)) {
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus-color, var(--color-primary)) 20%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--field-focus-color, var(--color-primary)) 12%, transparent);
     }
     outline: 2px solid transparent;
     outline-offset: -1px;
