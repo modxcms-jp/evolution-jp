@@ -68,6 +68,7 @@
 - クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。使えるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
 - テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
+- ログイン画面（各テーマの `login.tpl`）の飾りもテーマの個性として残す。SakuraFlow と AromaHop の、パスワードを表示するボタンの絵（♡と花、葉とメロン）は、共通の目のアイコンに置き換えない
 - **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
 - **トグルとチェックボックスの使い分け**: 単独でオン・オフする欄はトグル。まとめて並べる欄は、トグルが並ぶとうるさいのでチェックボックス。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` は CSS が見分ける。1 件ずつ `name` が違う欄を並べるとき（ロールの権限など）は、囲む要素に `class="check-list"` を付ける
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
