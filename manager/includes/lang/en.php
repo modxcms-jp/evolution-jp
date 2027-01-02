@@ -875,7 +875,7 @@ return [
     "tree_show_more" => 'Show [+count+] more',
     'setting_server_timezone_sysinfo' => 'Server timezone',
     'auto_pub_date_title' => 'Auto-fill the publish start date',
-    'auto_pub_date_message' => 'When enabled, editing and saving a published resource with an empty publish start date (pub_date) fills it with the published date (publishedon). Because this happens on every save, the date cannot be cleared. It is not filled when a new resource is created.',
+    'auto_pub_date_message' => 'When enabled, saving a published resource with an empty publish start date (pub_date) fills it with the published date (publishedon). Because this happens on every save, the date cannot be cleared.',
     'duplicate_title_string' => '[+title+] duplicated',
     "confirm_delete_category" => 'May delete this category name?',
     "manager_url_name_title" => 'Manager URL',
