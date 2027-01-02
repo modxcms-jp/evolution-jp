@@ -138,7 +138,7 @@
 - 計算できない式（`<@IF:1+>`・`<@IF:5%0>`）は、ほかの文字と同じく真にし、システムログに警告を残す（`_parseCTagCMD()` が呼ぶ `calcCondition()`。`condition-value/broken-expression`）
 - 電話番号や日付も、数と記号だけなら式として計算する。`090-1234-5678` は計算できないので真、`03-1234-5678` は負の数になるので偽（`condition-value/phone-and-date`）。値があるかどうかは `[*tel:isnotempty*]` のように修飾子で確かめる（`condition-value/filled-field`）
 - 小文字だけの `<@if:…>` は条件として読まず、文字のまま出る（`parser-rules/if-lower`）。同じ文字列に大文字の `<@IF:` があれば、小文字も条件として読む（`if-lower-with-upper`）
-- `<@ENDIF>` の無い `<@IF:…>` は PHP の構文エラーになり、ページの全体が 500 になる（`parser-rules/if-unclosed`）
+- `<@ENDIF>` は、直前の組になっていない `<@IF:…>` と組になる。組にならない条件分岐のタグと、条件の閉じの `>` が無いタグは文字のまま出て、システムログに警告が残る（同じ文字列に `<@IF:…>` が 1 つも無いときは、警告は残らない）。ほかの組は評価する（`markUnpairedCTags()`。`parser-rules/if-unclosed`・`if-unclosed-with-pair`・`if-extra-end`・`if-extra-else`・`if-no-condition-end`）。組は、まずチャンクなどのそれぞれの中で作る。残ったタグは、差し込んだあとの周回で、外側のタグと組になることがある（`if-unclosed-chunk`）
 
 ### 評価する時点
 

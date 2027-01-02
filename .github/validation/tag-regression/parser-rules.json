@@ -14,7 +14,8 @@
   "chunks": {
     "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
     "tagreg_pr_lit": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>",
-    "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]"
+    "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]",
+    "tagreg_pr_ifopen": "[<@IF:1>c]"
   },
   "snippets": {
     "tagreg_pr_n": "$GLOBALS['tagreg_pr_n'] = ($GLOBALS['tagreg_pr_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_pr_n'];",
@@ -202,29 +203,166 @@
     },
     {
       "name": "if-unclosed",
-      "title": "閉じていない <@IF> で、ページの全体が 500 になる（直す候補）",
-      "trace": true,
+      "title": "閉じていない <@IF> は文字のまま出し、警告を残す",
       "doc": {
         "content": "a<@IF:1>b"
       },
       "expect": {
-        "status": 500,
-        "trace": {
-          "run": [],
-          "events": [
-            "OnLoadWebDocument",
-            "OnParseDocument x2"
-          ],
-          "saved": {
-            "to": "none"
-          }
-        },
+        "status": 200,
+        "body": "a<@IF:1>b",
         "log": [
           {
-            "level": "critical",
-            "exception": "ParseError"
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
           }
-        ]
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-unclosed-with-pair",
+      "title": "閉じていない <@IF> があっても、組になる条件分岐は評価する",
+      "doc": {
+        "content": "<@IF:1>a<@ELSE>b<@ENDIF> <@IF:1>c <@IF:0>d<@ELSE>e<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a <@IF:1>c e",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-extra-end",
+      "title": "余分な <@ENDIF> は文字のまま出す",
+      "doc": {
+        "content": "<@IF:1>a<@ENDIF>b<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab<@ENDIF>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-extra-else",
+      "title": "2 つめの <@ELSE> と、その後ろの <@ELSEIF> は文字のまま出す",
+      "doc": {
+        "content": "<@IF:1>a<@ELSE>b<@ENDIF> <@IF:0>a<@ELSE>b<@ELSE>c<@ELSEIF:1>d<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a b<@ELSE>c<@ELSEIF:1>d",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@ELSE&gt; &lt;@ELSEIF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end",
+      "title": "条件の閉じの > を書き忘れた <@IF>",
+      "doc": {
+        "content": "a<@IF:1 b<@ENDIF> c"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a<@IF:1 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-elseif",
+      "title": "条件の閉じの > を書き忘れた <@ELSEIF>",
+      "doc": {
+        "content": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> <@IF:1>c<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt; &lt;@ELSEIF:2 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-nested",
+      "title": "条件の閉じの > が無いまま、次の <@IF> が始まる",
+      "doc": {
+        "content": "a<@IF:1 <@IF:1>b<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a<@IF:1 b",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 "
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;!--tagreg:end--&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-unclosed-chunk",
+      "title": "チャンクの中で組にならない <@IF> は、差し込んだあとの周回で、本文の <@ENDIF> と組になる",
+      "doc": {
+        "content": "{{tagreg_pr_ifopen}}<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[c]",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
       }
     },
     {
