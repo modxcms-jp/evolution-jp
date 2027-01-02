@@ -362,6 +362,10 @@
                 event.stopImmediatePropagation();
                 // 保存のボタンは送る前に未保存の印を下ろすので、送らなかったときは立て直す
                 dirty();
+                // 案内（note）と同じ文が 2 つ並ばないよう、送信の知らせ（status）だけを出す。案内は次の入力で戻る
+                if (note) {
+                    note.hidden = true;
+                }
                 say(notice.text, 'error');
                 input.focus();
             }, true);
