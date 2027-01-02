@@ -22,7 +22,7 @@
     // ボタンを持つ知らせ（読んで、押すまでの時間が必要）
     const ACTION_DURATION = 10000;
     const ACTION_KEY = 'F8';
-    // ボタンの並び（無ければ本文の欄の上端）との間
+    // 本文の下に出る操作の帯（.selection-dock）との間
     const GAP = 8;
 
     let region = null;
@@ -32,24 +32,27 @@
     // F8 でボタンへ移る前にフォーカスがあった要素（Esc で戻す）
     let returnFocus = null;
 
-    function measureTop() {
+    // 一覧で行を選ぶと画面の下に貼り付く操作の帯に重ならないよう、帯が知らせの場所に掛かるときは、その上に出す
+    function measureBottom() {
         const pane = document.getElementById('mainPane');
-        const actions = pane ? pane.querySelector('#actions') : null;
-        if (actions) {
-            const rect = actions.getBoundingClientRect();
-            if (rect.height > 0 && ['fixed', 'sticky'].includes(getComputedStyle(actions).position)) {
-                return rect.bottom + GAP;
-            }
+        const dock = pane ? pane.querySelector('.selection-dock:not(.is-empty):not(.is-hidden)') : null;
+        const rect = dock ? dock.getBoundingClientRect() : null;
+        const area = region.getBoundingClientRect();
+        if (!rect || rect.height === 0 || rect.top >= window.innerHeight || rect.bottom <= window.innerHeight - area.height - GAP * 2) {
+            return null;
         }
-        if (pane) {
-            return Math.max(pane.getBoundingClientRect().top, 0) + GAP;
-        }
-        return GAP * 2;
+        return window.innerHeight - rect.top + GAP;
     }
 
     function place() {
-        if (region) {
-            region.style.setProperty('--evo-notice-top', Math.round(measureTop()) + 'px');
+        if (!region) {
+            return;
+        }
+        const bottom = measureBottom();
+        if (bottom === null) {
+            region.style.removeProperty('--evo-notice-bottom');
+        } else {
+            region.style.setProperty('--evo-notice-bottom', Math.round(bottom) + 'px');
         }
     }
 
@@ -74,9 +77,15 @@
                     place();
                 }
             });
-            observer.observe(pane, {childList: true});
+            // 帯は、選ぶとクラスが変わって出る
+            observer.observe(pane, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
         }
         window.addEventListener('resize', place);
+        document.addEventListener('scroll', function () {
+            if (region.childElementCount) {
+                place();
+            }
+        }, {capture: true, passive: true});
         return region;
     }
 
@@ -95,6 +104,7 @@
 
     function append(item, duration) {
         getRegion().appendChild(item);
+        place();
         let timer = null;
         let hovered = false;
         let focused = false;

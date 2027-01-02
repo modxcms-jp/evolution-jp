@@ -69,7 +69,7 @@
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
 - テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
 - ログイン画面（各テーマの `login.tpl`）の飾りもテーマの個性として残す。SakuraFlow と AromaHop の、パスワードを表示するボタンの絵（♡と花、葉とメロン）は、共通の目のアイコンに置き換えない
-- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）、タブ（`manager/media/style/common/src/tabs.css`）、バッジ（`manager/media/style/common/src/badges.css`）、表（`manager/media/style/common/src/tables.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
+- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）、タブ（`manager/media/style/common/src/tabs.css`）、バッジ（`manager/media/style/common/src/badges.css`）、表（`manager/media/style/common/src/tables.css`）、知らせ（`manager/media/style/common/src/notice.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
 - **トグルとチェックボックスの使い分け**: 単独でオン・オフする欄はトグル。まとめて並べる欄は、トグルが並ぶとうるさいのでチェックボックス。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` は CSS が見分ける。1 件ずつ `name` が違う欄を並べるとき（ロールの権限など）は、囲む要素に `class="check-list"` を付ける
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
 
@@ -262,7 +262,7 @@
 | `--searchbar-bg` / `--searchbar-border-color` / `--searchbar-radius` | リソースの選択の検索の帯の地・枠の色・角 | `#dbdbdb` / `silver` / `0` |
 | `--fieldset-tab-page-border-color` | `fieldset.tab-page` の枠の色。設定の表の行の間の点線は `--color-border-default` | `--gray-200` |
 | `--split-display` | 編集画面の区切りの線（`.form-divider`）を見せるか（見せないテーマは `none`。変数の名前は外のテーマが使いうるので、class を変えても残す） | `block` |
-| `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
+| `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`） | `--color-success-light` |
 | `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
 | `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#40409c` / `#aaa` |
 | `--dashboard-link-color` / `--dashboard-link-hover-color` / `--dashboard-link-hover-bg` | ダッシュボードのボタンの名前の色・乗せたときの名前の色と地 | `--gray-900` / `--dashboard-link-color` / 名前の色の 8% |

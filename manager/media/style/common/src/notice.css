@@ -1,0 +1,6 @@
+/* 知らせ（トースト）。箱は daisyUI の alert。位置・動き・中のボタンは common/notice.css */
+@layer evo-components {
+    .evo-notice {
+        @apply d-alert d-alert-soft d-alert-success;
+    }
+}

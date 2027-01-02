@@ -69,11 +69,11 @@
 
 ## 置き場所と読み上げ
 
-- 本文の欄の右上、保存などのボタンの並び（`#actions`）のすぐ下の `#evoNotice` に、新しいものを下へ積む。押したボタンの近くに出して見落とされにくくし、子リソースの一覧の下に貼り付く操作の帯（`data-table.md`）とも重ねない。縦の位置は、並びの高さがテーマで違い、並びの無い画面もあるため、`evo-notice.js` が並びの下端を測って `--evo-notice-top` に入れる（並びが無ければ本文の欄の上端の下）。シェルが本文を差し替えたとき・窓の大きさが変わったときも測り直す。シェルが `#mainPane` を差し替えても残すため body の直下に置き、`shell.css` の body 直下の規則の例外に入れてある（`manager-shell.md`）
+- 画面の右下の `#evoNotice` に、新しいものを下へ積む。一覧で行を選ぶと画面の下に貼り付く操作の帯（`.selection-dock`。`data-table.md`）が出ているときは、`evo-notice.js` が帯の上端を測って `--evo-notice-bottom` に入れ、帯の上に出す。シェルが `#mainPane` を差し替えても残すため body の直下に置き、`shell.css` の body 直下の規則の例外に入れてある（`manager-shell.md`）
 - `#evoNotice` を読み込み時に空のまま作って `role="status"`（`aria-live="polite"`）を付け、中の知らせには role を付けない。初めて出すときは、領域を作った次のフレームで中身を入れる（空の領域が先にあるほうが、追加を読み上げに拾われる）
 - 3 秒で消える（「保存しました。」のような短い文に合わせた長さ。ボタンを持つ知らせは 10 秒）。乗せている間・中にフォーカスがある間は消さない。× で閉じられる
 - 動きを減らす設定（`prefers-reduced-motion`）では、出し入れの動きを付けない
 
 ## 見た目
 
-全テーマ共通（`@layer evo-components`）。テーマは `:root` の色の変数を決めるだけで、この部品の規則は書かない。地は `.okmsg` と同じ `--color-success-bg`、左の帯と枠は `--okmsg-border-color`（`theme-variables.md`）。地の色が半透明のテーマがあるため、不透明な白の上に重ねる。余白は `--space-*`（`theme-spacing.md`）。
+全テーマ共通（`@layer evo-components`）。箱は daisyUI の `alert`（`manager/media/style/common/src/notice.css`）で、位置・動き・中のボタンは `manager/media/style/common/notice.css`。色は `--color-success` から作り、地は後ろが透けない `--overlay-bg`（`theme-variables.md` の「重なって出る箱」）に重ねる。テーマには、この部品の規則を書かない。
