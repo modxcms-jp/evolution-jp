@@ -52,7 +52,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 
 <h2 class="sg-title">タブ</h2>
 <div class="d-card d-card-border d-card-sm">
-    <div class="tab-pane d-card-body" id="sgTabs" data-tab-style="daisyui">
+    <div class="tab-pane d-card-body" id="sgTabs">
         <div class="tab-page" id="sgTab1"><h2 class="tab">一般</h2><p>タブの中の段落です。</p></div>
         <div class="tab-page" id="sgTab2"><h2 class="tab">ページ設定</h2><p>2 つ目のタブです。</p></div>
     </div>

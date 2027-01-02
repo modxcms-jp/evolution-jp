@@ -671,18 +671,6 @@ body.evo-shell #mainPane.is-actions-below .dynamic-tab-pane-control:not(.dynamic
     background: inherit;
 }
 
-/* 本体の上の枠（フォルダの見出しの型でタブの下に見える線）を、行の下端にも引いて一緒に貼り付ける。
-   選んでいないタブより前、選んでいるタブ（z-index: 999）より後ろに置き、選んでいるタブと本体をつなげる */
-body.evo-shell #mainPane .dynamic-tab-pane-control:not(.dynamic-tab-pane-control .dynamic-tab-pane-control) > .tab-row::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 2;
-    border-top: var(--tab-page-border-top, var(--tab-page-border, none));
-    pointer-events: none;
-}
-
 /* TinyMCE fullscreen時はエディタを最前面にし、管理画面シェルの操作部品を隠す */
 body.evo-shell.tox-fullscreen {
     grid-template-rows: 0 1fr;

@@ -65,7 +65,7 @@
 - テーマが持つテンプレート（`welcome.tpl` など）と、画面の HTML（`manager/actions/` の PHP やテンプレート）には、`style` 属性や埋め込みの `<style>` で、ブロックの間の余白を書かない。`style.css` から揃えられなくなる
 - 画面が埋め込む `<style>` は、画面の部品の class か ID に範囲を絞る。`h3 { … }` のように要素だけで書かない。シェル化で管理画面は 1 つの文書になる。`shell.js`（`manager/media/script/shell.js`、`hoistStylesheets`）が `<head>` へ持ち上げるのは `link[rel=stylesheet]` だけで、埋め込みの `<style>` は画面を切り替えると消えるが、表示中は同じ文書のツリー・メニュー・ヘッダーにも効くため
 - 画面とテーマの約束として、次の class をテーマが受ける。画面は余白を書かず、class だけを持つ
-  - `.dynamic-tab-pane-control .tab-row`: タブ列。共通部（`common/tabs.css`）が `display: flex; flex-wrap: wrap` にして、タブ（`.tab`）を折り返せる作りにする（タブが増えたり名前が長かったりして幅を超えても、次の行に回るだけで、段違いにも重なりにもならない）。RevoStyle も同じ。タブの内側の余白は、テーマが `--tab-padding` で決める（フォルダの見出しと下線の型は `8px 12px`、ピルの型は `8px 16px`、RevoStyle は `3px 10px`）
+  - `.dynamic-tab-pane-control .tab-row`: タブ列。共通部（`common/tabs.css`）が `display: flex; flex-wrap: wrap` にして、タブ（`.tab`）を折り返せる作りにする（タブが増えたり名前が長かったりして幅を超えても、次の行に回るだけで、段違いにも重なりにもならない）。RevoStyle も同じ。タブの高さと内側の余白は全テーマ共通（`common/src/tabs.css`）
   - `.settings-section`: 設定の小見出し（`h3`）。ユーザーごとの設定のタブと要素の「プロパティ」タブの中の規則は、共通部の `shell.css` の `.tab-page .settings-section` で、色は `--color-text-primary`・`--color-border-light`、余白は `--space-1`・`--space-3`・`--space-5` を既定値付きで読む。直前の表との間は、表の `margin-bottom`（`.tab-page > :has(+ .settings-section)`）で作る。システム設定（タブを使わない）の小見出しは、`settings-screen.css` の `.settings-screen .settings-section` が決める。システム設定の縦の間は、所属が余白で分かるように、内側ほど狭くする（見える間で、説明と値 4px、小見出しと項目 12px、項目どうし 20px、小見出しのまとまりどうし 32px、大分類どうし 40px）。どちらもテーマは規則を足さない（RevoStyle は既定値のまま）
   - `.mutate-group`・`.mutate-section`: リソースの投稿画面（`manager/actions/document/mutate_content/tab_general.tpl`・`tab_settings.tpl`）の欄のまとまり。`.mutate-group` はメインタブの開閉する `details` で、まとまりの上に線を引き、見出しの `summary` は開閉の印・まとまりの名前・中の欄の名前の並びの 1 行で、線との間は `--space-3`。閉じているときは見出しの下を空けない。まとまりどうしの間は `.mutate-group` が `--space-3`、ページ設定タブの `.mutate-section` が `--space-5`、リソース名の表と最初の `.mutate-group` の間は `.tab-page > :has(+ .mutate-group)` の `--space-3`。規則は `common/theme-base.css` にあり、テーマは足さない。タブの最後に置く移された欄の表（`table[data-moved-fields]`）は、中身が無いあいだ出さず、その前の見えている最後のブロックの下を `.tab-page > :has(+ table[data-moved-fields]:empty)` で 0 にする（`:last-child` の代わり）
   - `.code-editor`: コード欄（帯とテキスト欄）の入れ物。テンプレート・スニペット・チャンク・モジュール・プラグインの編集画面。前のブロックの下を `:has(+ .code-editor)` で作る
@@ -87,9 +87,8 @@
 
 | 例外 | 条件（作り） | 同梱の例 | 理由 |
 | --- | --- | --- | --- |
-| つなげて見せる組は 0 | 上のブロックの枠や下線を下のブロックと共有して、1 つに見せる組。タブ列とパネル、見出しの帯と本体。つなげる方法は、(1) `.tab-page` の負の `top`（テーマの `--tab-page-top`）、(2) タブ列の下線（`.tab-row` の `border-bottom`）をパネルの上辺にして、`.tab-page` の `border-top` を消す、(3) 帯と本体で枠を共有する、のいずれか | (1) RevoClassic・RevoStyle・RubberWhite（共通部の既定の -1px）。(2) AuroraFlow、SoftSlate。(3) AuroraFlow・RevoClassic・RubberWhite・SoftSlate の `.sectionHeader` → `.sectionBody` | 間を空けると、つながって見える枠が切れるため |
+| つなげて見せる組は 0 | 上のブロックの枠や下線を下のブロックと共有して、1 つに見せる組。タブ列とパネル、見出しの帯と本体。つなげる方法は、(1) タブ列の下線（`.tab-row` の `border-bottom`）をパネルの上辺にして、`.tab-page` の `border-top` を消す、(2) 帯と本体で枠を共有する、のどちらか | (1) 全テーマ。(2) AuroraFlow・RevoClassic・RubberWhite・SoftSlate の `.sectionHeader` → `.sectionBody` | 間を空けると、つながって見える枠が切れるため |
 | `.section` の中の、枠の無い文字だけの見出しから本体までは 0 | `.section` の直下の `.sectionHeader` が枠も背景も持たず、文字だけで本体とひと続きに見える作り（見出しと本体を 1 つの組として見せる）。本体の `padding` が文字との間を作る | SakuraFlow、AromaHop の `.section > .sectionHeader` → `.sectionBody` | 見出しと本体の間を、本体の `padding` に任せるため。タブの中の見出し（`.tab-page .sectionHeader`）はこの例外ではなく、ブロックの間（`--space-3`）にする |
-| 負の `top` の分の広がり | 上の (1) の作り | RevoClassic、RubberWhite | `top` は描く位置だけをずらし、箱は元の場所に残る。タブの組の次のブロックまでの間は、`top` の絶対値の分だけ広く測れる。許容する |
 
 ## 対象外のテーマ
 
@@ -101,7 +100,6 @@ RevoStyle の `--space-*` も、ほかのテーマと同じ 4px 刻み（`--spac
 
 1. `:root` に `--space-1` 〜 `--space-8` を、上の表の値で定義する
 2. ブロックの間を、決まりの表の段の `margin-bottom` で書く。入れ物の最初と最後の子には外側の `margin` を足さない。`common/spacing.css` にある規則（最後の子の規則、`.tab-page > :has(+ .sectionHeader)`、`.sectionBody > :is(div, table, fieldset)`、`.resources-topic-path`・`.system-log-toolbar`・`.system-log-summary`、`form > :has(+ .resources-batch-actions)`・`:is(.sectionBody, .tab-page, form) > :has(+ .pagination)`、`:is(.sectionBody, .tab-page, form) > :has(+ :is(ul, div).actionButtons)`、`:is(.sectionBody, .tab-page, form) > :has(+ .code-editor)`、`.tab-pane > ul.actionButtons`）は写さない。テーマが書くのは、決まりの表の例のうち、それ以外のセレクタ（`#mainPane > h1`、`.section`、`ul.actionButtons` など）
-3. `grep -n -- "--tab-page-top" style.css` で、タブの本体を上へずらす値を確かめる（出てよいのは、例外の負の値か `0` だけ。無ければ共通部の既定の `-1px`）
-4. 管理画面の主な画面（ダッシュボード、サブリソース一覧、リソースの編集、システム設定、アクセス権限など）を開き、ページの端・見出し・ボタン列・表・タブとパネルの間が、決まりの表の値になっているか、ブラウザの開発者ツールで確かめる
+3. 管理画面の主な画面（ダッシュボード、サブリソース一覧、リソースの編集、システム設定、アクセス権限など）を開き、ページの端・見出し・ボタン列・表・タブとパネルの間が、決まりの表の値になっているか、ブラウザの開発者ツールで確かめる
 
 同梱テーマの例は `manager/media/style/RevoClassic/style.css`、`manager/media/style/SoftSlate/style.css` など。

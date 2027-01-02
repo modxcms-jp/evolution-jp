@@ -198,7 +198,6 @@
     --section-legend-radius: 3px;
 
     /* タブ（common/tabs.css が読む） */
-    --tab-page-padding: 15px 15px 20px;
 
     /* 表・一覧（common/tables.css） */
     --grid-border: 1px solid var(--light-border);
@@ -242,21 +241,7 @@
     --tree-floater-border-color: var(--color-border-default);
 
     /* タブ（common/tabs.css） */
-    --tab-margin: 3px 4px 1px 0;
-    --tab-border-color: transparent;
-    --tab-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    --tab-bg: #f1f3f5;
-    --tab-color: #5c6670;
-    --tab-font-weight: 500;
-    --tab-hover-border-color: transparent;
-    --tab-hover-bg: #e9ecef;
-    --tab-selected-border-width: 2px 1px 0;
-    --tab-selected-border-color: var(--accent-blue) var(--clean-border) var(--color-surface) var(--clean-border);
-    --tab-selected-color: var(--color-gray-950);
-    --tab-selected-font-weight: 600;
-    --tab-selected-hover-border-color: var(--accent-blue) var(--color-neutral-button-border) var(--color-surface) var(--color-neutral-button-border);
     --tab-page-border: 1px solid var(--clean-border);
-    --tab-page-radius: 0 var(--radius-lg) var(--radius-lg) var(--radius-lg);
     --tab-page-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
@@ -368,27 +353,6 @@ body#mainpane {
     color: var(--color-link);
 }
 
-/* Status badges for resource list */
-.publishedDoc {
-    display: inline-block;
-    padding: 0 var(--space-2);
-    border-radius: 9999px;
-    background: linear-gradient(135deg, var(--color-success-bg) 0%, #dcfce7 100%);
-    color: #166534;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-.unpublishedDoc {
-    display: inline-block;
-    padding: 0 var(--space-2);
-    border-radius: 9999px;
-    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-    color: #991b1b;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
 /* Nowrap utility for dates */
 .grid .nowrap {
     white-space: nowrap;
@@ -448,11 +412,6 @@ body#mainpane {
     --topnav-link-hover-color: var(--clean-nav-text);
     --topnav-item-radius: var(--radius-md);
     --topnav-link-hover-bg: var(--clean-nav-bg-hover);
-}
-
-.dynamic-tab-pane-control .tab-row .tab:focus-visible {
-    outline: 2px solid var(--accent-blue);
-    outline-offset: -2px;
 }
 
 /* モーダルでは shell.js が #actions をフッターへ移す。shell.css は位置と背景だけを戻すため、枠と影もここで外す */

@@ -2,17 +2,6 @@
  * 変更履歴のタブの一覧の印と、比較のダイアログの差分。追加と削除は、色のほかに記号と線でも示す。色は theme-variables.md の変数から取る
  */
 @layer evo-components {
-    /* タブの見出しの span の地を消す規則より優先する */
-    .tab-pane .tab-row .tab .revision-count {
-        display: inline-block;
-        min-width: 1.6em;
-        padding: 0 6px;
-        box-sizing: border-box;
-        border-radius: 999px;
-        background: color-mix(in srgb, currentColor 14%, transparent);
-        text-align: center;
-    }
-
     .revision-current {
         display: inline-block;
         padding: 0 var(--space-2, 8px);

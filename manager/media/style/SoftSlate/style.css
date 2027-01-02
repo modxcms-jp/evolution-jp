@@ -165,7 +165,6 @@
     --section-legend-radius: 3px;
 
     /* タブ（common/tabs.css が読む） */
-    --tab-page-padding: 18px 18px 22px;
 
     /* 表・一覧（common/tables.css） */
     --grid-hover-bg: #e8eaed;
@@ -196,24 +195,7 @@
     --tree-pane-border: 1px solid var(--color-frame);
 
     /* タブ（common/tabs.css） */
-    --tab-page-radius: 0 0 var(--radius-lg) var(--radius-lg);
-    --tab-page-border-top: none;
     --tab-page-border: 1px solid var(--color-frame);
-    --tab-row-border: 1px solid var(--color-frame);
-    --tab-top: 0;
-    --tab-margin: 0 4px -1px 0;
-    --tab-border-color: var(--color-frame);
-    --tab-radius: var(--radius-md) var(--radius-md) 0 0;
-    --tab-bg: #e8edf1;
-    --tab-color: #4a5a67;
-    --tab-hover-bg: #dde4ea;
-    --tab-hover-border-color: var(--color-frame);
-    --tab-selected-border-color: var(--color-frame) var(--color-frame) var(--color-surface);
-    --tab-selected-color: var(--color-heading);
-    --tab-selected-font-weight: 600;
-    --tab-selected-shadow: inset 0 2px 0 var(--color-primary);
-    --tab-alert-color: #c00;
-    --tab-page-top: 0;
     --tab-page-shadow: var(--shadow-frame);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
@@ -307,36 +289,10 @@ body#mainpane {
     direction: rtl;
 }
 
-.rtl .dynamic-tab-pane-control .tab-row .tab {
-    margin: 0 0 -1px var(--space-1);
-    padding: 8px 12px;
-}
-
-.dynamic-tab-pane-control .tab-row .tab:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: -2px;
-}
-
-.rtl .dynamic-tab-pane-control .tab-page {
-    position: inherit; /* critical adjustment for IE ul li Proper RTL demonstration */
-}
-
 /* ============================================================================
    8. Tree Components (Site Tree)
    Used in: Site tree navigation and context menus
    ============================================================================ */
-
-/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
-#welcomePane {
-    --section-header-bg: none;
-    --section-header-border: 0;
-    --section-header-border-bottom: 1px solid #e5e5e5;
-    --section-header-radius: 0;
-    --section-header-padding: 0 0 12px;
-    --section-body-bg: none;
-    --section-body-border: 0;
-    --section-body-padding: 12px 0 0;
-}
 
 /* ============================================================================
    9. Tables & Grids (Data Tables)
