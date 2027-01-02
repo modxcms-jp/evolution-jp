@@ -25,6 +25,7 @@ return [
     "export_site_target_ignore" => '一部のリソースを除外',
     "export_site_target_allow_hint" => '出力するリソースのIDを指定（カンマ区切りで複数指定可）',
     "export_site_target_ignore_hint" => '出力しないリソースのIDを指定（カンマ区切りで複数指定可）',
+    "export_site_invalid_ids" => 'リソースのIDを読み取れないため、エクスポートを始めませんでした。「1,2,3」のように、半角の数字をカンマで区切って入力してください。',
     "export_site_friendly_urls_disabled" => 'フレンドリーURLが無効のため、エクスポートを始められません。<a href="index.php?a=17">システム設定</a>で「フレンドリーURLの使用」を「はい」にしてください。',
     "export_site_clear_failed" => '出力先のディレクトリを空にできませんでした。パーミッションを確認してください。',
     "export_site_start_interrupted" => 'エクスポートの開始が途中で止まりました。最初からやり直してください。',

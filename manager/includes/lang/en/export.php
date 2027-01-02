@@ -25,6 +25,7 @@ return [
     "export_site_target_ignore" => 'Exclude some resources',
     "export_site_target_allow_hint" => 'Enter the IDs of the resources to export (comma separated)',
     "export_site_target_ignore_hint" => 'Enter the IDs of the resources not to export (comma separated)',
+    "export_site_invalid_ids" => 'The export was not started because the resource IDs could not be read. Enter numbers separated by commas, such as 1,2,3.',
     "export_site_friendly_urls_disabled" => 'The export cannot start because Friendly URLs are disabled. Set "Use friendly URLs" to "Yes" in the <a href="index.php?a=17">System Settings</a>.',
     "export_site_clear_failed" => 'Could not empty the export directory. Please check its permissions.',
     "export_site_start_interrupted" => 'The export stopped partway through starting. Please start again from the beginning.',

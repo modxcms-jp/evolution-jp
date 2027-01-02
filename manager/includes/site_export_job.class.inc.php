@@ -91,6 +91,19 @@ class EvoSiteExportJob
     }
 
     /**
+     * 範囲の指定の ID（「1,2,3」。前後の空白は可）を読む。読み取れない書き方なら null。
+     *
+     * @return int[]|null
+     */
+    public static function parseIds(string $ids): ?array
+    {
+        if (!preg_match('/^\s*\d+(\s*,\s*\d+)*\s*$/', $ids)) {
+            return null;
+        }
+        return array_map('intval', explode(',', $ids));
+    }
+
+    /**
      * ジョブを始める。途中のジョブがあれば捨てて、出力先を空にして最初から始める。
      *
      * @param array $options target('all'|'allow'|'ignore'), ids(int[]), include_noncache(bool),
