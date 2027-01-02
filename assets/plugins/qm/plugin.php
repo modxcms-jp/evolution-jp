@@ -1,5 +1,5 @@
 <?php
-$version = '1.5.7';
+$version = '1.5.8';
 
 // In manager
 if (!isset($_SESSION['mgrValidated'])) {
