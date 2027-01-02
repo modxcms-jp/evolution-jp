@@ -31,7 +31,9 @@
   "chunks": {
     "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
     "tagreg_pr_lit": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>",
-    "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]"
+    "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]",
+    "tagreg_pr_cd": "<![CDATA[x[*pagetitle*]]]>",
+    "tagreg_pr_ifopen": "[<@IF:1>c]"
   },
   "snippets": {
     "tagreg_pr_n": "$GLOBALS['tagreg_pr_n'] = ($GLOBALS['tagreg_pr_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_pr_n'];",
@@ -57,13 +59,46 @@
   "cases": [
     {
       "name": "literal-snippet-only",
-      "title": "スニペットより先に展開するタグが同じ文字列に無いと、<@LITERAL> が守られず、スニペットが動いて目印も出る（直す候補）",
+      "title": "<@LITERAL> の中がスニペットだけでも、展開しない",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "<@LITERAL>1<@ENDLITERAL>"
+        "body": "[[tagreg_pr_n]]"
+      }
+    },
+    {
+      "name": "literal-uncached-snippet",
+      "title": "<@LITERAL> の中の [! !] も、書いたとおりの文字で出す",
+      "doc": {
+        "content": "<@LITERAL>[!tagreg_pr_n!]<@ENDLITERAL> [!tagreg_pr_n!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[!tagreg_pr_n!] 1"
+      }
+    },
+    {
+      "name": "literal-link",
+      "title": "<@LITERAL> の中がリンクタグだけでも、展開しない",
+      "doc": {
+        "content": "<@LITERAL>[~%id:self%~]<@ENDLITERAL>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[~%id:self%~]"
+      }
+    },
+    {
+      "name": "literal-text",
+      "title": "<@LITERAL> の中にタグが無くても、<@LITERAL> と <@ENDLITERAL> は出さない",
+      "doc": {
+        "content": "a<@LITERAL>b<@ENDLITERAL>c"
+      },
+      "expect": {
+        "status": 200,
+        "body": "abc"
       }
     },
     {
@@ -102,25 +137,25 @@
     },
     {
       "name": "literal-with-field",
-      "title": "本文の <@LITERAL> の中に [* *] があっても、スニペットは先に動く（[* *] は守られる。直す候補）",
+      "title": "<@LITERAL> の中のスニペットと [* *]",
       "doc": {
         "pagetitle": "T",
         "content": "<@LITERAL>[[tagreg_pr_n]][*pagetitle*]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "1[*pagetitle*]"
+        "body": "[[tagreg_pr_n]][*pagetitle*]"
       }
     },
     {
       "name": "literal-with-placeholder",
-      "title": "<@LITERAL> の中に [+ +] があっても、スニペットは先に動く（[+ +] は守られる。直す候補）",
+      "title": "<@LITERAL> の中のスニペットと [+ +]",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]][+x+]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "1[+x+]"
+        "body": "[[tagreg_pr_n]][+x+]"
       }
     },
     {
@@ -169,47 +204,105 @@
     },
     {
       "name": "cdata-second",
-      "title": "2 つめの CDATA の直後に [[ があると、出力の文字が壊れる（直す候補）",
+      "title": "複数の CDATA の中のタグ",
       "doc": {
         "content": "-<![CDATA[[[tagreg_pr_n]]]]> <![CDATA[[[tagreg_pr_n?&v=`B`]]]]>"
       },
       "expect": {
         "status": 200,
-        "body": "-<![CDATA[1]]> <![CDATA]]>"
+        "body": "-<![CDATA[1]]> <![CDATA[B2]]>"
+      }
+    },
+    {
+      "name": "cdata-first",
+      "title": "CDATA で始まるチャンク",
+      "doc": {
+        "pagetitle": "T",
+        "content": "{{tagreg_pr_cd}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[xT]]>"
+      }
+    },
+    {
+      "name": "cdata-kinds",
+      "title": "CDATA の前後・中の、種類の違うタグ",
+      "doc": {
+        "pagetitle": "T",
+        "content": "<![CDATA[[*pagetitle*]{{tagreg_pr_cd}}[(tagreg_pr_cfg)]]]>[*pagetitle*]<![CDATA[[+none+]a]]>[[tagreg_pr_n]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[T<![CDATA[xT]]>old]]>T<![CDATA[a]]>1"
+      }
+    },
+    {
+      "name": "cdata-snippet-before-gt",
+      "title": "CDATA の中の [[ ]] の直後に > があっても、CDATA の終わりと読まない",
+      "doc": {
+        "content": "x<![CDATA[<i [[tagreg_pr_n]]>t</i>]]>[[tagreg_pr_n]] <![CDATA[if([[tagreg_pr_n]]>0){}]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x<![CDATA[<i 1>t</i>]]>1 <![CDATA[if(1>0){}]]>"
+      }
+    },
+    {
+      "name": "cdata-unpaired-bracket",
+      "title": "CDATA の中に閉じていない [[ があっても、CDATA の外のタグは展開する",
+      "doc": {
+        "content": "<![CDATA[a[[b]]> [[tagreg_pr_n]] <![CDATA[[[tagreg_pr_n]]]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[a[[b]]> 1 <![CDATA[1]]>"
+      }
+    },
+    {
+      "name": "cdata-unclosed",
+      "title": "閉じていない CDATA",
+      "doc": {
+        "pagetitle": "T",
+        "content": "<![CDATA[[*pagetitle*] [[tagreg_pr_n]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[T 1"
       }
     },
     {
       "name": "cdata-param",
-      "title": "引数の中に CDATA があると、スニペットは周回のたびに動くのに、タグが文字のまま残る（直す候補）",
+      "title": "引数の中の CDATA はそのまま渡り、スニペットは 1 回だけ動く",
       "trace": true,
       "doc": {
         "content": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
       },
       "expect": {
         "status": 200,
-        "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=3",
+        "body": "-<![CDATA[x]]>1 runs=1",
         "trace": {
           "run": [],
           "events": [
             "OnLoadWebDocument",
-            "OnParseDocument x8",
+            "OnParseDocument x5",
             "OnWebPagePrerender",
             "OnBeforeSaveWebPageCache",
             "OnWebPageComplete"
           ],
           "saved": {
             "to": "row",
-            "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
+            "body": "-<![CDATA[x]]>1 [!tagreg_pr_count!]"
           }
         },
         "cached": {
           "status": 200,
-          "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=1",
+          "body": "-<![CDATA[x]]>1 runs=0",
           "trace": {
             "run": [],
             "events": [
               "OnLoadWebPageCache",
-              "OnParseDocument x4",
+              "OnParseDocument x2",
               "OnWebPagePrerender",
               "OnWebPageComplete"
             ]
@@ -219,29 +312,166 @@
     },
     {
       "name": "if-unclosed",
-      "title": "閉じていない <@IF> で、ページの全体が 500 になる（直す候補）",
-      "trace": true,
+      "title": "閉じていない <@IF> は文字のまま出し、警告を残す",
       "doc": {
         "content": "a<@IF:1>b"
       },
       "expect": {
-        "status": 500,
-        "trace": {
-          "run": [],
-          "events": [
-            "OnLoadWebDocument",
-            "OnParseDocument x2"
-          ],
-          "saved": {
-            "to": "none"
-          }
-        },
+        "status": 200,
+        "body": "a<@IF:1>b",
         "log": [
           {
-            "level": "critical",
-            "exception": "ParseError"
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
           }
-        ]
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-unclosed-with-pair",
+      "title": "閉じていない <@IF> があっても、組になる条件分岐は評価する",
+      "doc": {
+        "content": "<@IF:1>a<@ELSE>b<@ENDIF> <@IF:1>c <@IF:0>d<@ELSE>e<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a <@IF:1>c e",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-extra-end",
+      "title": "余分な <@ENDIF> は文字のまま出す",
+      "doc": {
+        "content": "<@IF:1>a<@ENDIF>b<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "ab<@ENDIF>",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-extra-else",
+      "title": "2 つめの <@ELSE> と、その後ろの <@ELSEIF> は文字のまま出す",
+      "doc": {
+        "content": "<@IF:1>a<@ELSE>b<@ENDIF> <@IF:0>a<@ELSE>b<@ELSE>c<@ELSEIF:1>d<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a b<@ELSE>c<@ELSEIF:1>d",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@ELSE&gt; &lt;@ELSEIF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end",
+      "title": "条件の閉じの > を書き忘れた <@IF>",
+      "doc": {
+        "content": "a<@IF:1 b<@ENDIF> c"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a<@IF:1 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-elseif",
+      "title": "条件の閉じの > を書き忘れた <@ELSEIF>",
+      "doc": {
+        "content": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> <@IF:1>c<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt; &lt;@ELSEIF:2 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-nested",
+      "title": "条件の閉じの > が無いまま、次の <@IF> が始まる",
+      "doc": {
+        "content": "a<@IF:1 <@IF:1>b<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a<@IF:1 b",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 "
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;!--tagreg:end--&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-unclosed-chunk",
+      "title": "チャンクの中で組にならない <@IF> は、差し込んだあとの周回で、本文の <@ENDIF> と組になる",
+      "doc": {
+        "content": "{{tagreg_pr_ifopen}}<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[c]",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
       }
     },
     {

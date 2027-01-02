@@ -45,12 +45,11 @@
 
 - 閉じ記号は、直前の組になっていない開きと組になる。組にならない開きは文字として残り、後ろのタグは展開される（`_getTagsFromContent()`、`pairing.json`）
 - `[[ ]]`・`{{ }}` は、`]]]`・`]]]]`・`;}}`・`{{}}` の並びを特別に扱う（`escaped_content()`、`pairing.json`）
+- `<![CDATA[`〜`]]>` の記号は、タグの記号の一部として読まない。中のタグは展開する（`escaped_content()`、`parser-rules/cdata-first`・`cdata-second`・`cdata-param`・`cdata-kinds`）
 - `{{ 名前` のように開きの後ろに空白を書くと、チャンクにならず文字のまま出る（`mergeChunkContent()` が `{{ ` と ` }}` を `\{\{ ` ` \}\}` に置き換える。`undefined-literal/spaces-inside`）。この置き換えは文字列の全体にかかるので、どこかに `{{ ` があると、別の場所の `{{name }}` もチャンクにならない（`undefined-literal/space-close-side-effect`・`space-close-alone`）
 - `[* pagetitle *]`・`[( site_start )]` は空白を除いて読む。`[[ name]]` は空になる。`[[name ]]` は動く（`_get_snip_result()`、`undefined-literal/spaces-inside`、`params/name-with-space`）
 - `\[\[`・`\{\{`・`\[\*` などは展開せず、仕上げで記号に戻る（`RecoveryEscapedTags()`、`undefined-literal/escape`）
-- `<@LITERAL>` の中は、記号をエスケープした形に変えるので展開しない。チャンクの中に書いても同じ（`undefined-literal/literal`・`literal-in-chunk`）。守られないものが 2 つある
-  - 本文・テンプレートに書いた `[[ ]]`。守る処理は `[* *]`・`[( )]`・`{{ }}`・`[+ +]` の展開の中にあり、それぞれのタグが文字列のどこかにあるときだけ動く。本文のスニペットより先に動くのは、`[( )]` か `{{ }}` が、`<@LITERAL>` の中かその外（テンプレートなど）にあるときで、無ければスニペットが動く（`parser-rules/literal-with-other`・`literal-setting-in-template`・`literal-with-field`・`literal-with-placeholder`）。ほかのタグが 1 つも無ければ、`<@LITERAL>` と `<@ENDLITERAL>` も文字のまま出る（`literal-snippet-only`）。チャンクに書いたものは、いつも守られる（`literal-snippet-in-chunk`）
-  - 中の条件分岐。前処理が先に評価する（`parser-rules/literal-if`）
+- `<@LITERAL>` の中は、記号をエスケープした形に変えるので展開しない。チャンクの中に書いても同じ（`undefined-literal/literal`・`literal-in-chunk`）。`parseDocumentSource()` が、スニペットを動かす前に必ず守る（`parser-rules/literal-snippet-only`・`literal-uncached-snippet`）。中の条件分岐だけは守られず、前処理が先に評価する（`parser-rules/literal-if`）
 
 ### コメント
 
@@ -138,7 +137,7 @@
 - 計算できない式（`<@IF:1+>`・`<@IF:5%0>`）は、ほかの文字と同じく真にし、システムログに警告を残す（`_parseCTagCMD()` が呼ぶ `calcCondition()`。`condition-value/broken-expression`）
 - 電話番号や日付も、数と記号だけなら式として計算する。`090-1234-5678` は計算できないので真、`03-1234-5678` は負の数になるので偽（`condition-value/phone-and-date`）。値があるかどうかは `[*tel:isnotempty*]` のように修飾子で確かめる（`condition-value/filled-field`）
 - 小文字だけの `<@if:…>` は条件として読まず、文字のまま出る（`parser-rules/if-lower`）。同じ文字列に大文字の `<@IF:` があれば、小文字も条件として読む（`if-lower-with-upper`）
-- `<@ENDIF>` の無い `<@IF:…>` は PHP の構文エラーになり、ページの全体が 500 になる（`parser-rules/if-unclosed`）
+- `<@ENDIF>` は、直前の組になっていない `<@IF:…>` と組になる。組にならない条件分岐のタグと、条件の閉じの `>` が無いタグは文字のまま出て、システムログに警告が残る（同じ文字列に `<@IF:…>` が 1 つも無いときは、警告は残らない）。ほかの組は評価する（`markUnpairedCTags()`。`parser-rules/if-unclosed`・`if-unclosed-with-pair`・`if-extra-end`・`if-extra-else`・`if-no-condition-end`）。組は、まずチャンクなどのそれぞれの中で作る。残ったタグは、差し込んだあとの周回で、外側のタグと組になることがある（`if-unclosed-chunk`）
 
 ### 評価する時点
 
