@@ -1,16 +1,16 @@
 {
-  "description": "タグパーサーの未記録の規則",
+  "description": "これまで記録の無かった、タグの展開の動き（今の動きの記録。直す候補は .agent/plans/2027-01-02-meml-parser.md）",
   "source": "#2074",
   "templates": {
     "tagreg_pr_html": "<!--tagreg:begin--><body>[*content*]</body><!--tagreg:end-->",
     "tagreg_pr_p": "<!--tagreg:begin-->P[*content*]<!--tagreg:end-->",
-    "tagreg_pr_k": "c([*content:ucase*])"
+    "tagreg_pr_k": {
+      "content": "c([*content:ucase*])",
+      "parent": "tagreg_pr_p"
+    }
   },
   "chunks": {
-    "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
-    "tagreg_pr_cd": "<![CDATA[x[*pagetitle*]]]>",
-    "tagreg_pr_in": "in",
-    "tagreg_pr_out": "{{tagreg_pr_in}}"
+    "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]"
   },
   "snippets": {
     "tagreg_pr_n": "$GLOBALS['tagreg_pr_n'] = ($GLOBALS['tagreg_pr_n'] ?? 0) + 1;\nreturn (isset($v) ? $v : '') . $GLOBALS['tagreg_pr_n'];",
@@ -26,20 +26,6 @@
     "tagreg_pr_exit": "echo 'BYE';\nexit;",
     "tagreg_pr_fwd": "evo()->sendForward((int) $id);\nreturn '';"
   },
-  "plugins": {
-    "tagreg_pr_complete": {
-      "events": [
-        "OnWebPageComplete"
-      ],
-      "code": "if (strpos(serverv('HTTP_USER_AGENT', ''), 'parser-rules/end-') !== false) {\n    evo()->logEvent(0, 2, 'complete', 'tagreg_pr');\n}"
-    },
-    "tagreg_pr_parent": {
-      "events": [
-        "OnWebPageInit"
-      ],
-      "code": "if (strpos(serverv('HTTP_USER_AGENT', ''), 'parser-rules/inherit') === false) {\n    return;\n}\n$p = db()->getValue(db()->select('id', '[+prefix+]site_templates', \"templatename='tagreg_pr_p'\"));\ndb()->update(['parent' => (int) $p], '[+prefix+]site_templates', \"templatename='tagreg_pr_k'\");"
-    }
-  },
   "tvs": {
     "tagreg_pr_tv": ""
   },
@@ -49,7 +35,7 @@
   "cases": [
     {
       "name": "literal-snippet-only",
-      "title": "R01",
+      "title": "<@LITERAL> の中にスニペットだけがあると守られず、スニペットが動いて目印も出る（直す候補）",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>"
       },
@@ -60,7 +46,7 @@
     },
     {
       "name": "literal-with-other",
-      "title": "R01b",
+      "title": "<@LITERAL> の中にほかの種類のタグもあれば、全体が守られる",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]{{x}}<@ENDLITERAL>"
       },
@@ -71,7 +57,7 @@
     },
     {
       "name": "literal-if",
-      "title": "R02",
+      "title": "<@LITERAL> の中の条件分岐は守られず、評価される",
       "doc": {
         "content": "<@LITERAL><@IF:0>x<@ENDIF>{{y}}<@ENDLITERAL>"
       },
@@ -82,7 +68,7 @@
     },
     {
       "name": "cond-chunk-param",
-      "title": "R03",
+      "title": "チャンクの中の条件は、渡した引数でなく、ページ全体のプレースホルダーで判定する",
       "doc": {
         "content": "{{tagreg_pr_cond?&a=`1`}}"
       },
@@ -93,7 +79,7 @@
     },
     {
       "name": "same-string",
-      "title": "R04",
+      "title": "スニペットの出力が、後ろに書いた呼び出しと同じ文字列なら、1 回だけ動いて両方に入る",
       "doc": {
         "content": "[[tagreg_pr_emit]] [[tagreg_pr_n?&v=`x`]]"
       },
@@ -104,7 +90,7 @@
     },
     {
       "name": "same-string-reverse",
-      "title": "R04r",
+      "title": "同じ 2 つを逆に並べると 2 回動く",
       "doc": {
         "content": "[[tagreg_pr_n?&v=`x`]] [[tagreg_pr_emit]]"
       },
@@ -115,7 +101,7 @@
     },
     {
       "name": "cdata-second",
-      "title": "R05",
+      "title": "2 つめの CDATA の直後に [[ があると、出力の文字が壊れる（直す候補）",
       "doc": {
         "content": "-<![CDATA[[[tagreg_pr_n]]]]> <![CDATA[[[tagreg_pr_n?&v=`B`]]]]>"
       },
@@ -126,27 +112,62 @@
     },
     {
       "name": "cdata-param",
-      "title": "R06",
+      "title": "引数の中に CDATA があると、スニペットは周回のたびに動くのに、タグが文字のまま残る（直す候補）",
+      "trace": true,
       "doc": {
         "content": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
       },
       "expect": {
         "status": 200,
         "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=3",
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x8",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
+          }
+        },
         "cached": {
           "status": 200,
-          "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=1"
+          "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=1",
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x4",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
         }
       }
     },
     {
       "name": "if-unclosed",
-      "title": "R08",
+      "title": "閉じていない <@IF> で、ページの全体が 500 になる（直す候補）",
+      "trace": true,
       "doc": {
         "content": "a<@IF:1>b"
       },
       "expect": {
         "status": 500,
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2"
+          ],
+          "saved": {
+            "to": "none"
+          }
+        },
         "log": [
           {
             "level": "critical",
@@ -157,7 +178,7 @@
     },
     {
       "name": "if-lower",
-      "title": "R09",
+      "title": "小文字だけの <@if> は条件として読まない",
       "doc": {
         "content": "<@if:0>x<@endif>"
       },
@@ -168,7 +189,7 @@
     },
     {
       "name": "if-in-param",
-      "title": "R10",
+      "title": "引数の値の条件は文字のまま渡り、値に [+ があるときだけ評価する",
       "doc": {
         "content": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]] [[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>[+none+]`]]"
       },
@@ -178,25 +199,8 @@
       }
     },
     {
-      "name": "cdata-first",
-      "title": "R07",
-      "doc": {
-        "pagetitle": "T",
-        "content": "{{tagreg_pr_cd}}"
-      },
-      "expect": {
-        "status": 500,
-        "log": [
-          {
-            "level": "error",
-            "message": "Undefined array key \"]]>\""
-          }
-        ]
-      }
-    },
-    {
       "name": "field-fallback-tv",
-      "title": "R13",
+      "title": "[*a|b*] の a が空のテンプレート変数だと、b へ進まない",
       "doc": {
         "pagetitle": "T",
         "content": "<[*tagreg_pr_tv|pagetitle*]>"
@@ -208,7 +212,7 @@
     },
     {
       "name": "placeholder-in-modified",
-      "title": "R14",
+      "title": "値がプレースホルダーの項目は、修飾子を付けると空になる（付けなければ値が出る）",
       "doc": {
         "longtitle": "[+tagreg_pr_x+]",
         "content": "[[tagreg_pr_set?&v=`abc`]][*longtitle:ucase*]|[*longtitle*]"
@@ -220,7 +224,7 @@
     },
     {
       "name": "link-alias",
-      "title": "R15",
+      "title": "[~別名~] は URL でなく、文書の ID の数字になる",
       "doc": {
         "content": "[~tagreg-%id:self%~]"
       },
@@ -231,7 +235,8 @@
     },
     {
       "name": "state-cached",
-      "title": "R18",
+      "title": "スニペットが書き換えた documentObject はページキャッシュに入り、次の表示に持ち越す（設定は持ち越さない）",
+      "trace": true,
       "doc": {
         "longtitle": "orig",
         "description": "x",
@@ -240,15 +245,38 @@
       "expect": {
         "status": 200,
         "body": "cfg/doc x+",
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x4",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "[!tagreg_pr_read!] [!tagreg_pr_app!]"
+          }
+        },
         "cached": {
           "status": 200,
-          "body": "old/doc x++"
+          "body": "old/doc x++",
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x2",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
         }
       }
     },
     {
       "name": "script-dup",
-      "title": "R19",
+      "title": "[[ ]] と [! !] が同じ JS を登録すると、キャッシュから返すときだけ 2 つ出る",
       "doc": {
         "template": "tagreg_pr_html",
         "content": "[[tagreg_pr_reg]][!tagreg_pr_reg!]"
@@ -264,7 +292,7 @@
     },
     {
       "name": "script-tags",
-      "title": "R20",
+      "title": "登録した HTML の中のタグは、展開されずに消える",
       "doc": {
         "template": "tagreg_pr_html",
         "content": "[[tagreg_pr_block]]"
@@ -276,35 +304,65 @@
     },
     {
       "name": "end-exit-cached",
-      "title": "R21",
+      "title": "[[ ]] の中で exit すると、終了処理が動かない",
+      "trace": true,
       "doc": {
         "content": "[[tagreg_pr_exit]]"
       },
       "expect": {
         "status": 200,
-        "unmarked": "BYE"
+        "unmarked": "BYE",
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument"
+          ],
+          "saved": {
+            "to": "none"
+          }
+        }
       }
     },
     {
       "name": "end-exit-uncached",
-      "title": "R21",
+      "title": "[! !] の中で exit すると、終了処理が動く",
+      "trace": true,
       "doc": {
         "content": "[!tagreg_pr_exit!]"
       },
       "expect": {
         "status": 200,
         "unmarked": "BYE",
-        "log": [
-          {
-            "level": "warning",
-            "message": "complete"
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x3",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "[!tagreg_pr_exit!]"
           }
-        ]
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument",
+              "OnWebPageComplete"
+            ]
+          }
+        }
       }
     },
     {
       "name": "end-forward-cached",
-      "title": "R22",
+      "title": "[[ ]] の中で sendForward() すると、終了処理は 1 回",
+      "trace": true,
       "doc": {
         "content": "[[tagreg_pr_fwd?&id=`%id:b%`]]"
       },
@@ -316,17 +374,40 @@
       "expect": {
         "status": 200,
         "body": "B",
-        "log": [
-          {
-            "level": "warning",
-            "message": "complete"
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "B"
           }
-        ]
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebDocument",
+              "OnParseDocument x2",
+              "OnLoadWebPageCache",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
       }
     },
     {
       "name": "end-forward-uncached",
-      "title": "R22",
+      "title": "[! !] の中で sendForward() すると、終了処理が 2 回動く",
+      "trace": true,
       "doc": {
         "content": "[!tagreg_pr_fwd?&id=`%id:b%`!]"
       },
@@ -338,21 +419,41 @@
       "expect": {
         "status": 200,
         "body": "B",
-        "log": [
-          {
-            "level": "warning",
-            "message": "complete"
-          },
-          {
-            "level": "warning",
-            "message": "complete"
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x4",
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "B"
           }
-        ]
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebDocument",
+              "OnParseDocument x4",
+              "OnLoadWebPageCache",
+              "OnWebPagePrerender",
+              "OnWebPageComplete x2"
+            ]
+          }
+        }
       }
     },
     {
       "name": "inherit",
-      "title": "R25",
+      "title": "子のテンプレートの [*content*] に付けた修飾子が、子のテンプレートにもかかる（直す候補）",
       "doc": {
         "template": "tagreg_pr_k",
         "content": "body"

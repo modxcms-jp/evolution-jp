@@ -1,0 +1,492 @@
+{
+  "description": "動きの記録: スニペットの順と回数、イベントの順と回数、保存されたページキャッシュの中身、キャッシュの方式",
+  "source": "#2724（#2074 で、出力が同じでも動きが変わったことに気づくため）",
+  "chunks": {
+    "tagreg_tr_outer": "({{tagreg_tr_inner}}[+b+])",
+    "tagreg_tr_inner": "[[tagreg_tr_a?&v=`inner`]]"
+  },
+  "snippets": {
+    "tagreg_tr_a": "evo()->logEvent(0, 1, 'a' . (isset($v) ? ' ' . $v : ''), 'tagreg_trace');\nreturn '<a' . ($v ?? '') . '>';",
+    "tagreg_tr_u": "evo()->logEvent(0, 1, 'u' . (isset($v) ? ' ' . $v : ''), 'tagreg_trace');\nreturn '<u' . ($v ?? '') . '>';",
+    "tagreg_tr_nest": "evo()->logEvent(0, 1, 'nest' . (isset($v) ? ' ' . $v : ''), 'tagreg_trace');\nreturn '[[tagreg_tr_a?&v=`nested`]][!tagreg_tr_u?&v=`nested`!]';",
+    "tagreg_tr_set": "evo()->logEvent(0, 1, 'set' . (isset($v) ? ' ' . $v : ''), 'tagreg_trace');\nevo()->setPlaceholder('tagreg_tr_x', $v);\nreturn '';"
+  },
+  "cases": [
+    {
+      "name": "page",
+      "title": "チャンク・[[ ]]・[! !] のあるページ。[! !] はキャッシュに入らず毎回動く",
+      "trace": true,
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "A (<ainner>1) <a1> [!tagreg_tr_u?&v=`2`!] <a3>"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [
+              "u 2"
+            ],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x3",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "page-alias",
+      "title": "別名の URL で取っても同じ",
+      "trace": true,
+      "url": "alias",
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "A (<ainner>1) <a1> [!tagreg_tr_u?&v=`2`!] <a3>"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [
+              "u 2"
+            ],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x3",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "plain",
+      "title": "タグの無い本文",
+      "trace": true,
+      "doc": {
+        "content": "plain"
+      },
+      "expect": {
+        "status": 200,
+        "body": "plain",
+        "trace": {
+          "run": [],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "plain"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "not-cacheable",
+      "title": "キャッシュしない文書は、毎回すべて動く（?id= の URL では行を書かない）",
+      "trace": true,
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "none"
+          }
+        }
+      }
+    },
+    {
+      "name": "not-cacheable-alias",
+      "title": "キャッシュしない文書を別名の URL で取ると、ID だけの行を書く",
+      "trace": true,
+      "url": "alias",
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]",
+        "cacheable": 0
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "nested-output",
+      "title": "スニペットの出力の中の [[ ]] と [! !]",
+      "trace": true,
+      "doc": {
+        "content": "[[tagreg_tr_nest]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<anested><unested>",
+        "trace": {
+          "run": [
+            "nest",
+            "a nested",
+            "u nested"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "<anested>[!tagreg_tr_u?&v=`nested`!]"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [
+              "u nested"
+            ],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x3",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "placeholder",
+      "title": "後ろのスニペットが設定する [+ +] は、キャッシュに値で入る",
+      "trace": true,
+      "doc": {
+        "content": "[+tagreg_tr_x+][[tagreg_tr_set?&v=`1`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1",
+        "trace": {
+          "run": [
+            "set 1"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x3",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "1"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "placeholder-uncached",
+      "title": "[! !] が設定する [+ +] は、キャッシュにタグのまま入る",
+      "trace": true,
+      "doc": {
+        "content": "[+tagreg_tr_x+][!tagreg_tr_set?&v=`1`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "1",
+        "trace": {
+          "run": [
+            "set 1"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x5",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "[+tagreg_tr_x+][!tagreg_tr_set?&v=`1`!]"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [
+              "set 1"
+            ],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x3",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "branch",
+      "title": "条件分岐の選ばれない側のスニペット（本文）",
+      "trace": true,
+      "doc": {
+        "content": "<@IF:0>[[tagreg_tr_a?&v=`0`]]<@ELSE>[[tagreg_tr_a?&v=`1`]]<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a1>",
+        "trace": {
+          "run": [
+            "a 0",
+            "a 1"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x5",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "<a1>"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "full-page",
+      "title": "方式 2: 2 回めはファイルから返し、イベントもスニペットも動かない",
+      "trace": true,
+      "url": "alias",
+      "cacheType": 2,
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x3",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "file",
+            "body": "A (<ainner>1) <a1>"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [],
+            "events": []
+          }
+        }
+      }
+    },
+    {
+      "name": "full-page-uncached",
+      "title": "方式 2: [! !] のあるページはファイルを作らず、毎回すべて動く（方式 1 の行は書くが、読まない）",
+      "trace": true,
+      "url": "alias",
+      "cacheType": 2,
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "A (<ainner>1) <a1> [!tagreg_tr_u?&v=`2`!] <a3>"
+          }
+        }
+      }
+    },
+    {
+      "name": "full-page-query",
+      "title": "方式 2: クエリの付いた URL は方式 1 で扱う",
+      "trace": true,
+      "cacheType": 2,
+      "doc": {
+        "content": "A {{tagreg_tr_outer?&b=`1`}} [[tagreg_tr_a?&v=`1`]] [!tagreg_tr_u?&v=`2`!] [[tagreg_tr_a?&v=`3`]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "A (<ainner>1) <a1> <u2> <a3>",
+        "trace": {
+          "run": [
+            "a inner",
+            "a 1",
+            "a 3",
+            "u 2"
+          ],
+          "events": [
+            "OnLoadWebDocument",
+            "OnParseDocument x2",
+            "OnCallChunk tagreg_tr_outer",
+            "OnParseDocument x7",
+            "OnWebPagePrerender",
+            "OnBeforeSaveWebPageCache",
+            "OnWebPageComplete"
+          ],
+          "saved": {
+            "to": "row",
+            "body": "A (<ainner>1) <a1> [!tagreg_tr_u?&v=`2`!] <a3>"
+          }
+        },
+        "cached": {
+          "trace": {
+            "run": [
+              "u 2"
+            ],
+            "events": [
+              "OnLoadWebPageCache",
+              "OnParseDocument x3",
+              "OnWebPagePrerender",
+              "OnWebPageComplete"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -9,7 +9,7 @@
 ## Progress
 
 - [x] (2027-01-02) M0 調査: 今の仕様・依存・記録の空白の確認、未記録の挙動の実測
-- [ ] M1 記録の穴埋めと、検証の仕組みの拡張。旧パーサーで直す不具合は別の Issue で先に終える
+- [x] (2027-01-02) M1 記録の穴埋めと、検証の仕組みの拡張（#2724）。旧パーサーで直す不具合は別の Issue で先に終える
 - [ ] M2 構文解析と AST（副作用なし）。サイトのタグの書き方を調べる診断の CLI として先に出す
 - [ ] M3 関門: 診断の数字を見て、作る範囲と優先順を本人が決める（問題の書き方がまれなら、縮める・やめるも含む）
 - [ ] M4 捨てる前提の試作で、難所の成否を確かめる
@@ -52,6 +52,8 @@
 | R25 | テンプレートの継承で、子に `[*content:ucase*]` | 子のテンプレートにまで修飾子がかかる（`Pc(C(BODY))`） | `_getTemplateCode()` | 変える |
 
 このほか、コードを読んだだけのものは、引数の `@CODE:`（プレースホルダーだけ展開しない。保つ）、`_PHX_INTERNAL_`（書く側がもう無い残骸。引き継がない）、`getTagsFromContent()` の控えが 32 ビットのハッシュだけで引かれること（衝突するとほかの文字列のタグを返す。新しい側では控え自体が要らない）。`tag-syntax.md` の記述とコードの食い違いは R01・R03・R04・R10・R13・R14・R15 の 7 件で、M1 で文書を直す。
+
+M1 で分かったこと: CLI の `cache:clear` はセッション名を知らず、方式 2 の早い返しの設定を `basicConfig.php` に書かない（`publishBasicConfig()` の意図した動き）。方式 2 を確かめるときは、公開側から `clearCache()` を呼ぶ（`tag-regression.js` の `setCacheType()`）。
 
 ### Issue の方針と今の動きがぶつかる所
 
@@ -184,10 +186,17 @@ M6 以降は、段階ごとに B のケースを先に書いてから実装す�
 
 ## Concrete Steps
 
-M1 の着手のときに、ファイル単位の手順をここに書く。基準値の取り方は次のとおり。
+M1 で変えたファイルは次のとおり。本体のコードは変えていない。
+
+- `.github/validation/tag-regression.js`: `trace`・`url`・`cacheType`、テンプレートと文書の親
+- `.github/validation/tag-regression/`: `parser-rules.json`（22 件）・`trace.json`（12 件）・`bundled-elements.json`（11 件）
+- `assets/docs/tag-syntax.md`（食い違い 7 件と、実測で確かめた未確認 2 件）・`assets/docs/testing.md`
+- `.github/workflows/nightly-validation.yml`: `paths` にパーサーの 7 ファイル
+
+M2 の着手のときに、続きをここに書く。基準値の取り方は次のとおり。
 
     EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> node .github/validation/tag-regression.js
-    期待: 522/522 PASS
+    期待: 567/567 PASS
 
 ## Validation and Acceptance
 
@@ -209,7 +218,7 @@ Issue の完了条件を、次のように機械で確かめる。
 - Issue: #2074
 - M1 の Issue: #2724
 - この計画のブランチ: `docs/2074-meml-parser-plan`
-- 実測に使ったケースと結果: `.agent/plans/2027-01-02-meml-parser/parser-rules.json`（回帰テストのフィクスチャの形。M1 で `.github/validation/tag-regression/` へ移す）
+- 実測に使ったケースと結果: `.github/validation/tag-regression/parser-rules.json`（R07 だけは、PHP の版で結果が違う見込みなので入れていない）
 
 関連: #2699（棚卸し）、#2059（トレイトの分割）、#2189（品質保証の土台）、#1446〜 の画面の作業とは独立。
 
