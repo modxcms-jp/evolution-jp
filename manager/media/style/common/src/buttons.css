@@ -49,4 +49,21 @@
         color: color-mix(in oklch, var(--color-base-content) 20%, transparent);
         pointer-events: none;
     }
+
+    /* 更新ボタンと、保存後の行き先の選択欄（EvoFormFlow::afterSaveSelect()）を 1 つのボタンに見せる。形は daisyUI の join と同じ */
+    .actionButtons li.primary:has(> .after-save) > a {
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+    }
+
+    .actionButtons li.primary > .after-save {
+        margin-inline-start: -1px;
+        border-color: var(--d-btn-border, var(--color-primary));
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+
+    .actionButtons li.primary > .after-save:focus {
+        z-index: 1;
+    }
 }

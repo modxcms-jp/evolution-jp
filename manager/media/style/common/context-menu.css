@@ -1,8 +1,7 @@
 /*
  * 共通のメニュー（右クリック・ボタンで開く。.contextMenu、controls/contextmenu.php の ContextMenu と context-menu.js の openItems()）。
  * ツリー・一覧の操作メニュー・右上のユーザーのメニュー・ファイルブラウザーのメニューは、すべてこの見た目にする。
- * 幅・行の高さ・余白は全テーマ共通。地・枠・角・影・色はテーマが :root の --context-menu-* で決める（theme-variables.md の「右クリックメニュー」）。
- * 既定値は RevoClassic の値。
+ * 形と色は全テーマ共通で、共通の変数（src/theme-tokens.css）から作る。テーマは値を決めない。
  */
 @layer evo-components {
     .contextMenu {
@@ -17,11 +16,11 @@
         max-height: calc(100vh - 10px);
         overflow-x: hidden;
         overflow-y: auto;
-        border: 1px solid;
-        border-color: var(--context-menu-border-color, var(--color-border-light, #ededed) #dcdcdc #dcdcdc var(--color-border-light, #ededed));
-        border-radius: var(--context-menu-radius, 0);
-        background: var(--context-menu-bg, var(--color-surface, #fff));
-        box-shadow: var(--context-menu-shadow, var(--shadow-xl, 2px 2px 15px #eaeaea));
+        border: var(--panel-border);
+        border-radius: var(--radius-box);
+        background: var(--overlay-bg);
+        box-shadow: var(--overlay-shadow);
+        color: var(--color-text-primary, #333);
         line-height: 1.4;
     }
 
@@ -35,8 +34,8 @@
 
     /* ボタンで開くメニュー: ボタンの下端からの間隔と、ボタンの端からはみ出させる幅（context-menu.js が読む。px で書く） */
     .contextMenu[data-menu-below] {
-        --evo-menu-gap: var(--context-menu-button-gap, 0px);
-        --evo-menu-overhang: var(--context-menu-button-overhang, 0px);
+        --evo-menu-gap: 6px;
+        --evo-menu-overhang: 0px;
         font-weight: normal;
     }
 
@@ -53,37 +52,30 @@
         margin-bottom: 4px;
         padding: 6px 12px;
         overflow: hidden;
-        border-radius: var(--context-menu-item-radius, 0);
-        background: var(--context-menu-title-bg, linear-gradient(var(--color-primary-start), var(--color-primary-end)));
-        color: var(--context-menu-title-color, var(--color-surface, #fff));
+        border-bottom: var(--panel-border);
         font-weight: bold;
         text-align: start;
         text-overflow: ellipsis;
-        text-shadow: var(--context-menu-title-text-shadow, 0 -1px 0 var(--gray-900, #222));
         white-space: nowrap;
         cursor: default;
     }
 
-    /* 項目。乗せたときに枠が出ても位置がずれないよう、いつも透明の枠を持つ */
     :is(.cntxMnuItem, .cntxMnuItemOver, .cntxMnuItemDisabled) {
         display: block;
         padding: 6px 12px;
-        border: 1px solid transparent;
-        border-radius: var(--context-menu-item-radius, 0);
+        border-radius: var(--radius-field);
         background: none;
-        color: var(--context-menu-item-color, var(--gray-900, #222));
+        color: inherit;
         cursor: pointer;
         transition: background-color .15s ease, color .15s ease;
     }
 
     :is(.cntxMnuItem:hover, .cntxMnuItem:focus-visible, .cntxMnuItem[aria-expanded="true"], .cntxMnuItemOver) {
-        border-color: var(--context-menu-item-hover-border-color, #fdfdfd #fdfdfd #dcdcdc);
-        background: var(--context-menu-item-hover-bg, #dde4eb);
-        color: var(--context-menu-item-hover-color, var(--color-text-primary, #333));
+        background: var(--item-active-bg);
     }
 
     .cntxMnuItemDisabled {
-        color: var(--context-menu-item-disabled-color, #787878);
+        color: color-mix(in srgb, currentColor 50%, transparent);
         cursor: default;
     }
 
@@ -104,9 +96,8 @@
     /* 押せない行（バージョンの表示など） */
     .cntxMnuLabel {
         padding: var(--space-1, 4px) var(--space-3, 12px);
-        color: var(--context-menu-item-color, var(--gray-900, #222));
+        color: var(--color-text-muted, #606060);
         font-size: .9em;
-        opacity: .6;
         cursor: default;
     }
 
@@ -173,9 +164,9 @@
     /* 区切り線 */
     .cntxMnuSeparator {
         height: 1px;
-        margin: 4px 8px;
+        margin: 4px 0;
         overflow: hidden;
-        background: var(--context-menu-separator, silver);
+        background: color-mix(in srgb, currentColor 14%, transparent);
         font-size: 0;
     }
 

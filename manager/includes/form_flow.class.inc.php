@@ -149,13 +149,27 @@ final class EvoFormFlow
     }
 
     /**
+     * 更新ボタンの右につなげて出す、保存後の行き先の選択欄の HTML。li.primary の中の a のすぐ後ろに置く。引数は afterSaveOptions() と同じ
+     */
+    public static function afterSaveSelect(string $selected, bool $withNew, array $extra = []): string
+    {
+        $label = hsc(lang('after_save'));
+        return sprintf(
+            '<select id="after_save" class="after-save" name="after_save" title="%s" aria-label="%s">%s</select>',
+            $label,
+            $label,
+            self::afterSaveOptions($selected, $withNew, $extra)
+        );
+    }
+
+    /**
      * 選択欄の option の HTML（エスケープ済み）。順は new（$withNew のときだけ）・stay・$extra・close。
      * $selected が出した選択肢に無ければ（空のときも）、defaultAfterSave() を選ぶ
      *
      * @param bool $withNew 「次の作成」を出すか
      * @param string[] $extra 値 => 文言。文書の下書きなど、種類だけが追加で出す選択肢
      */
-    public static function afterSaveOptions(string $selected, bool $withNew, array $extra = []): string
+    private static function afterSaveOptions(string $selected, bool $withNew, array $extra = []): string
     {
         $options = [];
         if ($withNew) {

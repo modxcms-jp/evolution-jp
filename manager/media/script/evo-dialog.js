@@ -23,36 +23,35 @@
     const STYLE = ''
         // テーマのリセット CSS（margin:0 など）で中央からずれないよう、配置も指定する
         + '.evo-dialog{position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-height:calc(100vh - 32px);'
-        + 'border:0;border-radius:5px;padding:0;overflow:hidden;min-width:min(300px,calc(100vw - 32px));max-width:min(480px,calc(100vw - 32px));'
+        + 'border:0;border-radius:var(--radius-box,6px);padding:0;overflow:hidden;min-width:min(300px,calc(100vw - 32px));max-width:min(480px,calc(100vw - 32px));'
         + 'box-sizing:border-box;display:flex;flex-direction:column;'
         // 文字は管理画面（テーマ）の書体を引き継ぐ。地の色が半透明のテーマでも透けないよう、明るさに合う不透明な地（Canvas）に重ねる
-        + 'box-shadow:0 10px 40px rgba(0,0,0,.35);color:var(--color-text-primary,#222);background:linear-gradient(var(--color-surface,#fff),var(--color-surface,#fff)),Canvas;font-family:inherit;font-size:13px;line-height:1.6}'
+        + 'box-shadow:var(--overlay-shadow,0 12px 32px rgb(0 0 0 / 18%));color:var(--color-text-primary,#222);background:linear-gradient(var(--color-surface,#fff),var(--color-surface,#fff)),Canvas;font-family:inherit;font-size:13px;line-height:1.6}'
         + '.evo-dialog:not([open]){display:none}'
-        + '.evo-dialog::backdrop{background:rgba(0,0,0,.25)}'
+        + '.evo-dialog::backdrop{background:var(--overlay-backdrop,rgb(0 0 0 / 35%))}'
         // 見出しの帯と閉じるボタン。シェルのモーダル（shell.js）とファイルブラウザのダイアログ（overlay.js）も、このクラスで同じ見た目にする。
-        // 地はテーマの主色。明るい主色でも白い文字が読めるよう、暗い色を重ねる。見出しはテーマの h1・h2 の地や枠を打ち消す
+        // 地は持たず、下の線で本文と分ける。見出しはテーマの h1・h2 の地や枠を打ち消す
         + '.evo-titlebar{flex:none;cursor:move;user-select:none;touch-action:none;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 8px 0 16px;box-sizing:border-box;'
-        + 'background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.15)),linear-gradient(var(--color-primary-start,var(--color-primary,#375665)),var(--color-primary-end,var(--color-primary,#375665)));'
-        + 'color:var(--color-text-inverse,#fff)}'
-        + '.evo-titlebar-title{min-width:0;margin:0;padding:8px 0;border:0;background:none;box-shadow:none;color:inherit;font-size:1.1em;font-weight:bold;overflow-wrap:anywhere;text-shadow:0 1px 2px rgba(0,0,0,.4)}'
-        + '.evo-titlebar-close{flex:none;width:28px;height:28px;margin:0;padding:0;border:0;background:transparent;color:inherit;font-size:20px;line-height:26px;cursor:pointer}'
-        + '.evo-titlebar-close:hover,.evo-titlebar-close:focus-visible{background:rgba(255,255,255,.2)}'
+        + 'border-bottom:1px solid color-mix(in srgb,var(--color-text-primary,#222) 14%,transparent);color:var(--color-text-primary,#222)}'
+        + '.evo-titlebar-title{min-width:0;margin:0;padding:8px 0;border:0;background:none;box-shadow:none;color:inherit;font-size:1.1em;font-weight:bold;overflow-wrap:anywhere}'
+        + '.evo-titlebar-close{flex:none;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:var(--radius-field,4px);background:transparent;color:inherit;font-size:20px;line-height:26px;cursor:pointer}'
+        + '.evo-titlebar-close:hover,.evo-titlebar-close:focus-visible{background:color-mix(in srgb,currentColor 10%,transparent)}'
         + '.evo-titlebar-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}'
         // 長いメッセージは、ボタンを残したままこの中でスクロールする
-        + '.evo-dialog-message{padding:16px 20px 4px;min-height:0;overflow:auto;word-break:break-word}'
+        + '.evo-dialog-message{padding:16px 16px 4px;min-height:0;overflow:auto;word-break:break-word}'
         + '.evo-dialog-body{display:flex;align-items:flex-start;gap:12px}'
         + '.evo-dialog-icon{flex:none;width:24px;height:24px;margin-top:1px}'
         + '.evo-dialog-text{flex:1;min-width:0}'
-        + '.evo-dialog-input{flex:none;display:block;box-sizing:border-box;width:calc(100% - 40px);margin:6px 20px 0;padding:6px 8px;font:inherit}'
-        + '.evo-dialog-label{flex:none;display:block;margin:10px 20px 0;font-weight:600}'
+        + '.evo-dialog-input{flex:none;display:block;box-sizing:border-box;width:calc(100% - 32px);margin:6px 16px 0;padding:6px 8px;font:inherit}'
+        + '.evo-dialog-label{flex:none;display:block;margin:10px 16px 0;font-weight:600}'
         + '.evo-dialog-label + .evo-dialog-input{margin-top:4px}'
         + '.evo-dialog-wide{max-width:min(960px,calc(100vw - 32px))}'
         + '.evo-dialog-pre{margin:0;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;word-break:normal}'
-        + '.evo-dialog-buttons{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:16px 20px}'
+        + '.evo-dialog-buttons{flex:none;display:flex;justify-content:flex-end;gap:8px;padding:16px}'
         // ボタンが 1 つ（jAlert）のときは下の真ん中。jConfirm / jPrompt は右寄せのまま
         + '.evo-dialog-alert .evo-dialog-buttons{justify-content:center}'
         // テーマの button の右の余白（margin）が残ると、真ん中からずれる
-        + '.evo-dialog-buttons button{margin:0;min-width:80px;padding:6px 16px;border:1px solid var(--color-border-default,#c5cad3);border-radius:2px;background:color-mix(in srgb,var(--color-text-primary,#222) 5%,transparent);color:inherit;font:inherit;cursor:pointer}'
+        + '.evo-dialog-buttons button{margin:0;min-width:80px;padding:5px 16px;border:1px solid var(--color-border-default,#c5cad3);border-radius:var(--radius-field,4px);background:color-mix(in srgb,var(--color-text-primary,#222) 5%,transparent);color:inherit;font:inherit;font-weight:600;cursor:pointer}'
         // OK は主ボタンの地の色（--color-primary）と、その上の文字の色（--color-text-inverse）。テーマに無いときは既定値。変数の契約は assets/docs/theme-variables.md
         + '.evo-dialog-buttons button.evo-dialog-ok{border-color:var(--color-primary,#375665);background:var(--color-primary,#375665);color:var(--color-text-inverse,#fff)}'
         // 開いたときにフォーカスを当てるので、そのままだとブラウザが枠を出すことがある。

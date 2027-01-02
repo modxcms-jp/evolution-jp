@@ -127,10 +127,7 @@ if (isset($content['which_editor'])) {
                     <a href="#">
                         <?= lang('update') ?>
                     </a>
-                    <span class="and"> + </span>
-                    <select id="after_save" name="after_save">
-                        <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_chunk')) ?>
-                    </select>
+                    <?= EvoFormFlow::afterSaveSelect(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_chunk')) ?>
                 </li>
             <?php endif; ?>
             <?php

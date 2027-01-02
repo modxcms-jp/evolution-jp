@@ -6,20 +6,19 @@
     width: 252px;
     margin: 0;
     padding: 8px;
-    background: var(--color-surface, #fff);
+    background: var(--overlay-bg, #fff);
     color: var(--color-text-primary, #222);
-    border: 1px solid var(--color-border-default, #ccc);
-    border-radius: var(--radius-md, 6px);
-    box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, .15));
+    border: var(--panel-border, 1px solid #ccc);
+    border-radius: var(--radius-box, 6px);
+    box-shadow: var(--overlay-shadow, 0 4px 12px rgba(0, 0, 0, .15));
     font-size: 13px;
     line-height: 1.4;
     text-align: left;
     white-space: normal;
 }
 
-/* テーマのボタンや選択欄の装飾を打ち消す */
-.evo-datepicker button,
-.evo-datepicker select {
+/* テーマのボタンの装飾を打ち消す */
+.evo-datepicker button {
     box-sizing: border-box;
     width: auto;
     min-width: 0;
@@ -35,17 +34,37 @@
     padding: 0;
     background: none;
     border: 0;
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-field, 4px);
     cursor: pointer;
 }
 
 .evo-datepicker button:hover,
 .evo-datepicker button:focus-visible {
-    background: var(--color-border-light, #eef1f5);
+    background: var(--item-active-bg, #eef1f5);
 }
 
+/* 時と分。2 桁の数字だけの狭い欄なので、矢印は出さずに中央へそろえる */
 .evo-datepicker select {
-    padding: 1px 2px;
+    box-sizing: border-box;
+    width: 34px;
+    min-width: 0;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+    border-radius: var(--radius-field, 4px);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    text-align-last: center;
+    appearance: none;
+    cursor: pointer;
+}
+
+.evo-datepicker select:focus {
+    border-color: var(--field-focus-color, var(--color-primary, #2f7ed8));
 }
 
 .evo-datepicker-head {
@@ -87,9 +106,9 @@
     color: var(--color-error, #c0392b);
 }
 
-/* テーマの --color-info は緑系のものがあるため、土曜は青に固定する */
+/* テーマの --color-info は緑系のものがあるため、土曜は青に固定する。暗い地でも読めるよう、本文の色を混ぜる */
 .evo-datepicker-grid .is-w6 {
-    color: #2a6ebb;
+    color: color-mix(in srgb, #2a6ebb 65%, currentColor);
 }
 
 .evo-datepicker-grid .is-other {
@@ -111,13 +130,16 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px solid var(--color-border-light, #e5e8ec);
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: var(--panel-border, 1px solid #e5e8ec);
 }
 
 .evo-datepicker-time {
+    display: flex;
     flex: 1;
+    align-items: center;
+    gap: 4px;
     white-space: nowrap;
 }
 

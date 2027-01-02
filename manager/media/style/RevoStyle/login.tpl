@@ -4,7 +4,6 @@
     <title>[+login_title+]</title>
     <meta charset="[+modx_charset+]">
     <meta name="robots" content="noindex, nofollow"/>
-    [+theme_stylesheets+]
     <style type="text/css">
         /* Neutralize styles, fonts and viewport:
         ---------------------------------------------------------------- */

@@ -1,9 +1,9 @@
 /* 管理画面の知らせ（トースト、manager/media/script/evo-notice.js）の見た目。決まりは assets/docs/manager-notice.md。
-   全テーマ共通。テーマは :root の色の変数（--color-success-bg・--okmsg-border-color など）を決めるだけで、この部品の規則は書かない */
+   全テーマ共通。色は --color-success から作る。テーマは、この部品の規則は書かない */
 @layer evo-components {
     #evoNotice {
         position: fixed;
-        top: var(--evo-notice-top, calc(var(--shell-menu-height, 0px) + var(--space-4, 16px)));
+        bottom: var(--evo-notice-bottom, var(--space-4, 16px));
         inset-inline-end: var(--space-4, 16px);
         z-index: 9500;
         display: flex;
@@ -14,24 +14,34 @@
         pointer-events: none;
     }
 
+    /* 箱の土台は daisyUI の alert（src/notice.css。この規則は daisyUI の層に勝つ） */
     .evo-notice {
-        --evo-notice-bg: var(--color-success-bg, #edffee);
         display: flex;
         align-items: flex-start;
         gap: var(--space-2, 8px);
         box-sizing: border-box;
         width: 100%;
-        padding: var(--space-3, 12px) var(--space-3, 12px) var(--space-3, 12px) var(--space-4, 16px);
-        border: 1px solid var(--okmsg-border-color, var(--color-success-light, #3ab63a));
-        border-inline-start-width: 4px;
-        border-radius: 6px;
-        /* 地の色が半透明のテーマでも、本文が透けないよう明るさに合う不透明な地（Canvas）の上に重ねる */
-        background: linear-gradient(var(--evo-notice-bg), var(--evo-notice-bg)), Canvas;
+        padding: 10px 12px;
+        border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
+        /* 地の色が半透明のテーマでも、本文が透けないようにする */
+        background: linear-gradient(color-mix(in srgb, var(--color-success) 8%, transparent) 0 0), var(--overlay-bg);
+        box-shadow: var(--overlay-shadow);
         color: var(--color-text-primary, #333);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
-        line-height: 1.6;
+        font-size: 1em;
+        line-height: 20px;
         pointer-events: auto;
         animation: evo-notice-in .2s ease-out;
+    }
+
+    /* 済んだことを示す、丸の中のチェック */
+    .evo-notice::before {
+        content: "";
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin-top: 1px;
+        background: var(--color-success);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='9' r='7.2'/%3E%3Cpath d='M5.8 9.3l2.2 2.2 4.3-4.6'/%3E%3C/svg%3E") center / contain no-repeat;
     }
 
     .evo-notice.is-leaving {
@@ -48,36 +58,35 @@
     /* 知らせの中のボタン（「元に戻す」など。EvoNotice.show() の options.action） */
     .evo-notice-action {
         flex: none;
-        margin: 0;
-        padding: 0 var(--space-1, 4px);
-        border: 0;
+        margin: -3px 0;
+        padding: 2px 10px;
+        border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+        border-radius: var(--radius-field);
         background: none;
         color: inherit;
         font: inherit;
         font-weight: bold;
-        text-decoration: underline;
         cursor: pointer;
     }
 
     .evo-notice-action:hover {
-        text-decoration: none;
+        background: color-mix(in srgb, currentColor 8%, transparent);
     }
 
     .evo-notice-action:disabled {
         opacity: .6;
-        text-decoration: none;
         cursor: default;
     }
 
     .evo-notice-close {
         flex: none;
-        margin: -2px 0 0;
+        margin: 0;
         padding: 0 var(--space-1, 4px);
         border: 0;
         background: none;
         color: var(--color-text-muted, #666);
         font-size: 1.4em;
-        line-height: 1;
+        line-height: 20px;
         cursor: pointer;
     }
 
@@ -89,14 +98,14 @@
     @keyframes evo-notice-in {
         from {
             opacity: 0;
-            transform: translateY(-8px);
+            transform: translateY(8px);
         }
     }
 
     @keyframes evo-notice-out {
         to {
             opacity: 0;
-            transform: translateY(-8px);
+            transform: translateY(8px);
         }
     }
 

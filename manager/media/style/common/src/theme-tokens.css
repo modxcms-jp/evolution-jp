@@ -31,6 +31,13 @@
         /* 箱（タブの本体・セクション・表・カード・ボタンの帯）の枠と影。全テーマで同じ線にし、色はテーマの文字の色から作る */
         --panel-border: 1px solid color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent);
         --panel-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%);
+        /* 画面に重なって出る箱（メニュー・ダイアログ・モーダル・知らせ・検索パレット）。
+           --color-surface が半透明のテーマでも後ろの文字が透けないよう、明るさに合う不透明な地（Canvas）に重ねる */
+        --overlay-bg: linear-gradient(var(--color-surface, #fff), var(--color-surface, #fff)), Canvas;
+        --overlay-shadow: 0 2px 6px rgb(0 0 0 / 8%), 0 12px 32px rgb(0 0 0 / 18%);
+        --overlay-backdrop: rgb(0 0 0 / 35%);
+        /* 並んだ項目の、乗せた項目・選んだ項目の地 */
+        --item-active-bg: color-mix(in srgb, var(--color-primary, #375665) 12%, transparent);
         --depth: 0;
         --noise: 0;
     }

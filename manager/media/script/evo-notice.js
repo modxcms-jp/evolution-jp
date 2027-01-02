@@ -22,8 +22,12 @@
     // ボタンを持つ知らせ（読んで、押すまでの時間が必要）
     const ACTION_DURATION = 10000;
     const ACTION_KEY = 'F8';
-    // ボタンの並び（無ければ本文の欄の上端）との間
+    // 画面の下に出る操作のボタン: 一覧で行を選ぶと出る帯と、シェルのモーダルのボタンの列
+    const BOTTOM_BARS = '#mainPane .selection-dock:not(.is-empty):not(.is-hidden), #evoShellModalFooter';
+    // そのボタンとの間
     const GAP = 8;
+    // 画面の下端との間（notice.css の既定の --space-4）
+    const EDGE = 16;
 
     let region = null;
     let observer = null;
@@ -32,24 +36,31 @@
     // F8 でボタンへ移る前にフォーカスがあった要素（Esc で戻す）
     let returnFocus = null;
 
-    function measureTop() {
-        const pane = document.getElementById('mainPane');
-        const actions = pane ? pane.querySelector('#actions') : null;
-        if (actions) {
-            const rect = actions.getBoundingClientRect();
-            if (rect.height > 0 && ['fixed', 'sticky'].includes(getComputedStyle(actions).position)) {
-                return rect.bottom + GAP;
+    // 知らせのいつもの場所（右下）に操作のボタンが掛かるときは、その上に出す
+    function measureBottom() {
+        const area = region.getBoundingClientRect();
+        const areaBottom = window.innerHeight - EDGE;
+        let top = null;
+        document.querySelectorAll(BOTTOM_BARS).forEach(function (bar) {
+            const rect = bar.getBoundingClientRect();
+            if (rect.height > 0
+                && rect.left < area.right && rect.right > area.left
+                && rect.top < areaBottom && rect.bottom > areaBottom - area.height) {
+                top = top === null ? rect.top : Math.min(top, rect.top);
             }
-        }
-        if (pane) {
-            return Math.max(pane.getBoundingClientRect().top, 0) + GAP;
-        }
-        return GAP * 2;
+        });
+        return top === null ? null : window.innerHeight - top + GAP;
     }
 
     function place() {
-        if (region) {
-            region.style.setProperty('--evo-notice-top', Math.round(measureTop()) + 'px');
+        if (!region) {
+            return;
+        }
+        const bottom = measureBottom();
+        if (bottom === null) {
+            region.style.removeProperty('--evo-notice-bottom');
+        } else {
+            region.style.setProperty('--evo-notice-bottom', Math.round(bottom) + 'px');
         }
     }
 
@@ -67,16 +78,21 @@
             settling = false;
         });
         place();
-        const pane = document.getElementById('mainPane');
-        if (pane && !observer) {
+        if (!observer) {
             observer = new MutationObserver(function () {
                 if (region.childElementCount) {
                     place();
                 }
             });
-            observer.observe(pane, {childList: true});
+            // 帯とモーダルは、中身かクラスが変わって出る
+            observer.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
         }
         window.addEventListener('resize', place);
+        document.addEventListener('scroll', function () {
+            if (region.childElementCount) {
+                place();
+            }
+        }, {capture: true, passive: true});
         return region;
     }
 
@@ -95,6 +111,7 @@
 
     function append(item, duration) {
         getRegion().appendChild(item);
+        place();
         let timer = null;
         let hovered = false;
         let focused = false;

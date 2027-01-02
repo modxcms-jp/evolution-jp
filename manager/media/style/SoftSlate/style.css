@@ -160,12 +160,6 @@
     --page-title-color: var(--color-heading);
     --page-title-draft-bg: #F4E2C3;
 
-    /* 右クリックメニュー（common/context-menu.css） */
-    --context-menu-border-color: #ededed #dcdcdc #dcdcdc #ededed;
-    --context-menu-shadow: 2px 2px 15px #eaeaea;
-    --context-menu-title-color: #fff;
-    --context-menu-title-text-shadow: 0 -1px 0 #222;
-    --context-menu-item-color: #222;
 
     /* ツリー（common/tree.css） */
     --tree-bg: #eef2f6;

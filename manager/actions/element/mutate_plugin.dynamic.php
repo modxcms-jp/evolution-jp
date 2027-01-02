@@ -79,10 +79,7 @@ $isFileBody = EvoElementBody::isFileRow($storedRow);
                         onclick="documentDirty=false;var f=document.getElementById('mutate');f.noValidate=true;f.requestSubmit();">
                         <?= lang('update') ?>
                     </a>
-                    <span class="and"> + </span>
-                    <select id="after_save" name="after_save">
-                        <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true) ?>
-                    </select>
+                    <?= EvoFormFlow::afterSaveSelect(EvoFormFlow::requestedAfterSave(), true) ?>
                 </li>
             <?php endif; ?>
             <?php

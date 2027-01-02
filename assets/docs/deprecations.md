@@ -898,7 +898,7 @@ PR・Issue: #2287・#2425
 - `ContextMenu::render()` は、メニューの要素を `popover="manual"` で出す（`visibility:hidden` の `style` は無い）。コンストラクターの第 3 引数 `$visible` は無くなった
 - 外のモジュール・プラグインが、`render()` の結果を JS で要素の `style`（`style.visibility = 'visible'`・`style.left`・`style.top`）を直接変えて出していると、メニューが出なくなる（1.3 までの本体と同じ書き方）。`EvoContextMenu.open(メニューの要素, {x, y, opener})`（`x`・`y` はビューポート基準の座標。位置・画面の中への収め方・フォーカス・キー操作・外を押したときに閉じる動きを部品が持つ）と `EvoContextMenu.hide(id)` に替える。表の行から開く画面は `EvoContextMenu.bindRows()`（`context-menu.js` の先頭のコメント）。`EvoContextMenu.get(id)` は今までどおり要素を返す。`document` に自分で閉じる処理を足さなくてよい
 - `ContextMenu::render()` は、部品の JS（`context-menu.js`）と CSS も一緒に出す（1 ページで 1 回）。管理画面のヘッダー（`header.inc.php`）を通らない、完全な HTML を出すモジュールでも使える。JS は二重に読み込まれても 1 回だけ登録する
-- ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンには `buttonAttributes()` の属性（`data-menu-button`）を付ける。ボタンの下に出す間隔と、ボタンの端からのはみ出しは、テーマが `--context-menu-button-gap`・`--context-menu-button-overhang`（px）で変える（`theme-variables.md`）
+- ボタンで開くメニューは `ContextMenu::forButton()`・`addLink()`・`addLabel()`・`buttonAttributes()` で作る。ボタンには `buttonAttributes()` の属性（`data-menu-button`）を付ける。ボタンの下に出す間隔は全テーマ共通（6px）
 
 PR・Issue: #2287
 
@@ -908,7 +908,7 @@ PR・Issue: #2287
 
 - ツリーのメニュー: 要素は今までどおり `#mx_contextmenu` だが、中が変わった。見出しは `#nameHolder` でなく `.cntxMnuTitle`、項目は `div.menuLink#item<キー>` でなく `div.cntxMnuItem[data-menu-item="<キー>"]`、区切りは `.seperator` でなく `.cntxMnuSeparator`。`visibility` で出し入れせず、popover で開く。外のテーマ・プラグインが、これらの id・class を CSS や JS で選んでいる場合は、新しい名前に書き直す（項目を隠すなら `data-menu-item` を探す）。`hideMenu()`（ツリーの JS）・`dopopup()`・`_rc` は無くなった。メニューを閉じるのは `EvoContextMenu.hide('mx_contextmenu')`
 - ファイルブラウザーのメニュー: `.evo-fb-contextmenu`・`.evo-fb-contextmenu-item`・`.evo-fb-contextmenu-danger`（`filebrowser.css`）と、自前のメニューの JS（`createContextMenu()`。`filebrowser.js` の import 元）を消した。メニューは `.contextMenu`・`.cntxMnuItem`（削除などは `.cntxMnuDanger`）。ファイルブラウザーを単独のページ（`BrowserView::standalonePage()`）で出す外のコードは、`context-menu.js` を一緒に読む（本体のページは読み込み済み）
-- 色は `--context-menu-*`（`theme-variables.md`）。ファイルブラウザーのメニューの色・角・影も、テーマの値にそろう
+- 色・角・影は全テーマ共通の変数から作る（`theme-variables.md` の「重なって出る箱」）。ファイルブラウザーのメニューも同じ
 
 PR・Issue: #2306
 

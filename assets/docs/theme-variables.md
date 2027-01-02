@@ -62,14 +62,15 @@
 
 ## daisyUI の部品
 
-管理画面の部品は、共通の CSS（`common/forms.css` など）から daisyUI へ順に移す（#2288）。移すまでは両方が並ぶ。
+管理画面の部品は、共通の CSS（`common/forms.css` など）から daisyUI へ順に移す（#2288）。
 
 - 部品の CSS は `manager/media/style/common/daisyui.css`。全テーマが読む。`manager/media/style/common/src/` から作ったファイルなので、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭
-- クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。使えるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す
+- クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。HTML に直接書けるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す。全画面が読むので、使うものだけを載せる
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
 - テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
 - ログイン画面（各テーマの `login.tpl`）の飾りもテーマの個性として残す。SakuraFlow と AromaHop の、パスワードを表示するボタンの絵（♡と花、葉とメロン）は、共通の目のアイコンに置き換えない
-- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
+- ログイン画面は、管理画面の共通の CSS（`[+theme_stylesheets+]`）を読まず、`login.tpl` の中の CSS だけで描く。読むと、素の入力欄・ボタン・チェックボックスに daisyUI の見た目が付いて崩れる。daisyUI のクラスを HTML に直接書いている Daybreak だけが読む
+- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）、タブ（`manager/media/style/common/src/tabs.css`）、バッジ（`manager/media/style/common/src/badges.css`）、表（`manager/media/style/common/src/tables.css`）、知らせ（`manager/media/style/common/src/notice.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
 - **トグルとチェックボックスの使い分け**: 単独でオン・オフする欄はトグル。まとめて並べる欄は、トグルが並ぶとうるさいのでチェックボックス。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` は CSS が見分ける。1 件ずつ `name` が違う欄を並べるとき（ロールの権限など）は、囲む要素に `class="check-list"` を付ける
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
 
@@ -83,6 +84,18 @@
 ### 箱の枠と影
 
 タブの本体・セクション・表・ダッシュボードのカード・操作ボタンの帯は、同じ枠（`--panel-border`）を使い、表のほかは同じ影（`--panel-shadow`）も付ける。正本は `manager/media/style/common/src/theme-tokens.css`。枠の色は `--color-text-primary` から作るので、テーマごとに枠の値を決めない。
+
+### 重なって出る箱
+
+メニュー・ダイアログ（`EvoDialog`）・シェルのモーダル・知らせ・検索パレット・ファイルブラウザのダイアログは、同じ変数から作る。正本は `manager/media/style/common/src/theme-tokens.css`。テーマは値を決めない。
+
+| 変数 | 意味 |
+| --- | --- |
+| `--overlay-bg` | 地。`--color-surface` が半透明のテーマでも、後ろの文字が透けない |
+| `--overlay-shadow` / `--overlay-backdrop` | 影・後ろの画面を暗くする色 |
+| `--item-active-bg` | 乗せた項目・選んだ項目の地（`--color-primary` から作る） |
+
+枠は `--panel-border`、角は `--radius-box`（項目は `--radius-field`）。ログイン画面のダイアログのように、この CSS を読まない画面のため、`evo-dialog.js` の中では既定値も書く。
 
 ## 書き方
 
@@ -114,7 +127,8 @@
 | `--control-padding-y` | 高さの計算に使う上下の余白 | `4px` |
 | `--button-radius` | 入力欄・セレクト・ボタンの角（daisyUI の `--radius-field` になる） | `4px` |
 | `--button-backdrop-filter` | ボタンの後ろのぼかし。地が半透明のテーマ（AromaHop・SakuraFlow）が使う | なし |
-| `--button-focus-ring-color` | 入力欄・セレクトを選んだときの枠と、ツリー・縦の帯・検索をキーボードで選んだときの枠の色 | 入力欄は `--color-primary`、ほかは `--color-text-primary` |
+| `--button-focus-ring-color` | ツリー・縦の帯・タブ・検索をキーボードで選んだときの枠の色（入力欄は `--field-focus-color`） | `--color-text-primary`（タブは `--color-primary`） |
+| `--field-focus-color` | 入力欄・セレクトのフォーカスの枠と、外側の淡い囲みの色。主色が地に沈むテーマ（暗い配色）だけが決める | `--color-primary` |
 
 `input[type=submit|button|reset]` も、`.button` と同じ部品として、daisyUI のボタンとして描く（主ボタンの `.primary` は付けない）。テーマは `input` のボタンだけの規則を書かない。
 
@@ -181,19 +195,7 @@
 
 ## 右クリックメニュー
 
-共通のメニュー（`.contextMenu`。`manager/includes/controls/contextmenu.php` と `context-menu.js` の `openItems()` が出す。ツリーの右クリックメニュー・一覧の操作メニュー・右上のユーザーのメニュー・ファイルブラウザーの右クリックメニュー）は、`manager/media/style/common/context-menu.css`（`@layer evo-components`）が同じ見た目で描く。幅（項目が折り返さない幅。最小の幅は呼び出し側が決める。ツリーは 180px）・行の高さ（`1.4`）・余白・アイコンの薄さは全テーマ共通。テーマは `:root` で下の変数の値を決め、右クリックメニューの規則を書かない。リソースのメニューの項目（ツリーと子リソースの一覧）の定義は `manager-shell.md` の「リソースの右クリックメニュー」を見る。
-
-| 変数 | 意味 | 既定値（context-menu.css） |
-| --- | --- | --- |
-| `--context-menu-bg` / `--context-menu-border-color` / `--context-menu-radius` / `--context-menu-shadow` | メニューの地・枠の色（4 辺を分けて書いてよい）・角・影 | `--color-surface` / `--color-border-light #dcdcdc #dcdcdc --color-border-light` / `0` / `--shadow-xl` |
-| `--context-menu-title-bg` / `--context-menu-title-color` / `--context-menu-title-text-shadow` | ツリーのメニューの見出し（選んだ項目の名前）の地・文字の色・文字の影 | `--color-primary-start` から `--color-primary-end` へのグラデーション / `--color-surface` / `0 -1px 0 var(--gray-900)` |
-| `--context-menu-item-color` / `--context-menu-item-radius` | 項目の文字の色・角（見出しの角も同じ） | `--gray-900` / `0` |
-| `--context-menu-item-hover-bg` / `--context-menu-item-hover-color` / `--context-menu-item-hover-border-color` | 乗せたときの地・文字の色・枠の色 | `#dde4eb` / `--color-text-primary` / `#fdfdfd #fdfdfd #dcdcdc` |
-| `--context-menu-item-disabled-color` | 使えない項目の文字の色 | `#787878` |
-| `--context-menu-button-gap` / `--context-menu-button-overhang` | ボタンで開くメニュー（右上のユーザーのメニューなど）の、ボタンの下端からの間隔と、ボタンの端からのはみ出し（px で書く。`context-menu.js` が読む） | `0px` / `0px`（ヘッダーのメニューは `topmenu.css` の `#topMenu` が間隔を `6px` にする） |
-| `--context-menu-separator` | 区切り線（`background` に入れるので、グラデーションも書ける） | `silver` |
-
-既定値は RevoClassic の値。
+共通のメニュー（`.contextMenu`。右クリック・行のメニュー・右上のユーザーのメニュー）は `manager/media/style/common/context-menu.css` が描く。箱と項目の見た目は、下の「重なって出る箱」の変数から作る。テーマは値を決めない。
 
 ## セクション
 
@@ -262,7 +264,7 @@
 | `--searchbar-bg` / `--searchbar-border-color` / `--searchbar-radius` | リソースの選択の検索の帯の地・枠の色・角 | `#dbdbdb` / `silver` / `0` |
 | `--fieldset-tab-page-border-color` | `fieldset.tab-page` の枠の色。設定の表の行の間の点線は `--color-border-default` | `--gray-200` |
 | `--split-display` | 編集画面の区切りの線（`.form-divider`）を見せるか（見せないテーマは `none`。変数の名前は外のテーマが使いうるので、class を変えても残す） | `block` |
-| `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
+| `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`） | `--color-success-light` |
 | `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
 | `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#40409c` / `#aaa` |
 | `--dashboard-link-color` / `--dashboard-link-hover-color` / `--dashboard-link-hover-bg` | ダッシュボードのボタンの名前の色・乗せたときの名前の色と地 | `--gray-900` / `--dashboard-link-color` / 名前の色の 8% |
