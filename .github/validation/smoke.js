@@ -16,6 +16,7 @@ const { checkUsers } = require('./smoke-users');
 const { checkManagerUrl } = require('./smoke-manager-url');
 const { checkPrivateDocs } = require('./smoke-private-docs');
 const { checkDocumentGroups } = require('./smoke-document-groups');
+const { checkQuickManager } = require('./smoke-qm');
 const { checkSettings } = require('./smoke-settings');
 const { checkDbDown } = require('./smoke-db-down');
 const { checkMissingRow } = require('./smoke-missing-row');
@@ -5127,6 +5128,7 @@ function updateRecord(tags) {
         await checkDocumentGroups(browser, check);
         await checkManagerUrl(browser, check);
         await checkSettings(browser, check);
+        await checkQuickManager(browser, check);
         await checkDbDown(check);
         await checkMissingRow(browser, check);
         await checkDuplicate(browser, check);
