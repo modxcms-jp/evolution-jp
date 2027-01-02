@@ -107,10 +107,6 @@
     font-weight: bold;
 }
 
-.settings-nav__count {
-    color: var(--color-text-muted, #606060);
-}
-
 /* 大分類の開閉の矢印 */
 .settings-screen .settings-nav button[aria-expanded] {
     position: relative;

@@ -20,13 +20,27 @@
         color: color-mix(in srgb, var(--color-error) 60%, var(--color-text-primary, #333));
     }
 
-    .revision-count {
+    /* 件数（変更履歴・サイドバーのエレメント・設定の検索）と、検索の条件 */
+    :is(.revision-count, .tree-node-count, .settings-nav__count, .search-conds > li) {
         @apply d-badge d-badge-sm;
         box-sizing: border-box;
-        margin-inline-start: 4px;
         border: 0;
         background: color-mix(in srgb, currentColor 8%, transparent);
         color: var(--color-text-primary, #333);
         font-size: 1em;
+        font-weight: normal;
+        white-space: nowrap;
+    }
+
+    :is(.revision-count, .tree-node-count, .settings-nav__count) {
+        margin-inline-start: 4px;
+    }
+
+    /* 行の続く一覧では、行の高さを変えないよう低くし、文字はその行の色に合わせる */
+    :is(.tree-node-count, .settings-nav__count) {
+        height: 16px;
+        padding-inline: 6px;
+        color: inherit;
+        font-size: .9em;
     }
 }

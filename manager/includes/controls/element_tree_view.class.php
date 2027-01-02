@@ -114,7 +114,7 @@ final class ElementTreeView
             . '<span class="tree-node-icon" aria-hidden="true"><img src="' . hsc($node['icon']) . '" width="16" height="16" alt=""></span>'
             . '<span class="treeNode" title="' . hsc($node['title'] ?? $node['name']) . '">'
             . '<span class="tree-node-title' . (empty($node['inactive']) ? '' : ' unpublishedNode') . '">' . hsc($node['name']) . '</span>'
-            . (isset($node['count']) ? '<span class="tree-node-id">' . (int) $node['count'] . '</span>' : '')
+            . (isset($node['count']) ? '<span class="tree-node-count">' . (int) $node['count'] . '</span>' : '')
             . '</span>' . ($node['action'] ?? '') . '</div>'
             . ($folder ? '<div id="' . hsc($boxId) . '" class="tree-children" role="group">' . $node['children'] . '</div>' : '')
             . '</div>';
