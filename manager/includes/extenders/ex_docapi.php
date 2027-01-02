@@ -255,7 +255,7 @@ class DocAPI
             return false;
         }
         // @@EVAL の既定値は $row を読めるので、変数名は通常の保存のときと同じにしておく
-        $default = $row['default_text'];
+        $default = (string)$row['default_text'];
         if (substr($default, 0, 6) === '@@EVAL') {
             if (!$evaluateEvalDefault) {
                 return $value;
