@@ -3611,7 +3611,8 @@ function updateRecord(tags) {
         }));
         await page.keyboard.press('ArrowUp');
         check('右上のユーザーのメニュー: ↑ で 1 つ前の項目へ動く', await page.evaluate(() => {
-            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]')];
+            // 「配色」は、配色を持たないテーマでは隠れている
+            const items = [...document.querySelectorAll('#evoUserMenu [role="menuitem"]:not([hidden])')];
             return document.activeElement === items[items.length - 2];
         }));
         await page.keyboard.press('Escape');
