@@ -2519,9 +2519,12 @@
       --d-input-color: color-mix(in srgb, var(--color-text-primary, #333) 55%, transparent);
     }
   }
-  input:is([type="checkbox"], [type="radio"]):not([class*="d-"]):checked {
+  input[type="checkbox"]:not([class*="d-"]):is(:checked, :indeterminate), input[type="radio"]:not([class*="d-"]):checked {
     --d-input-color: var(--color-primary);
     color: var(--color-primary);
+  }
+  input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):is(:checked, :indeterminate) {
+    color: var(--color-primary-content);
   }
 }
 @layer utilities {
