@@ -102,9 +102,8 @@
 
     /* Component Colors - Sections */
     --color-section-header-text: var(--color-text-muted);
-    --color-section-header-start: var(--gray-100);
     --color-section-header-end: var(--gray-300);
-    --color-section-bg: #F7F7F7;
+    --color-section-bg: var(--color-surface);
     --color-section-border: #d9d9d9;
 
     /* Component Colors - Navigation */
@@ -156,28 +155,14 @@
     /* Component Specific - Sizes */
 
     /* セクション（common/sections.css が読む） */
-    --section-header-border: var(--border-thin) solid var(--color-border-default);
-    --section-header-radius: 5px 5px 0 0;
-    --section-body-bg: #F7F7F7;
-    --section-body-border: 1px solid #CCCCCC;
-    --section-body-padding: 15px;
-    --section-fieldset-padding: 15px;
-    --section-legend-padding: 5px 15px;
-    --section-legend-shadow: var(--border-thin) var(--border-thin) var(--radius-md) var(--color-border-default);
-    --section-legend-radius: var(--radius-md);
 
     /* タブ（common/tabs.css が読む） */
 
     /* 表・一覧（common/tables.css） */
-    --grid-cell-padding: 3px 5px;
     --color-grid-header-text: #333;
-    --color-pagination-text: #333;
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: #585858;
-    --page-title-bg: #d0d0d0;
-    --page-title-radius: var(--radius-md);
-    --page-title-padding: 7px 7px 7px 10px;
     --page-title-draft-bg: #F4E2C3;
 
     /* 右クリックメニュー（common/context-menu.css） */
@@ -194,22 +179,14 @@
     --tree-floater-border-color: var(--gray-400);
 
     /* タブ（common/tabs.css） */
-    --tab-page-border: 1px solid #AAA;
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
-    --actions-radius: 5px;
 
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--gray-150);
     --comment-color: #999;
 
     /* セクション（common/sections.css） */
-    --section-header-padding: 5px 10px 5px 15px;
-    --section-header-border-bottom: none;
-    --section-header-bg: linear-gradient(var(--color-section-header-start), var(--color-section-header-end));
-    --section-header-shadow: 0 1px 0 var(--color-surface) inset;
-    --section-header-text-shadow: 0 var(--border-thin) 0 var(--color-surface);
-    --section-box-bg: var(--color-surface);
 
     /* 素の要素（common/theme-base.css） */
     --thead-color: #333;
@@ -236,20 +213,6 @@
 
 form input[type=text] {
     line-height: 1;
-}
-
-/* -------------------------[ Misc stuff ]--- */
-.sectionBody fieldset {
-    padding: 15px;
-}
-
-.sectionBody legend {
-    font-weight: bold;
-    padding: 5px 15px;
-    background: var(--color-surface);
-    border: var(--border-thin) solid var(--color-border-default);
-    box-shadow: var(--border-thin) var(--border-thin) var(--radius-md) var(--color-border-default);
-    border-radius: var(--radius-md);
 }
 
 .list-search {

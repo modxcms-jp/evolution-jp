@@ -80,6 +80,10 @@
 - `manager/media/style/Daybreak/src/schemes/`: 配色の値だけ（daisyUI のテーマの書式）。配色を足すときは、ここにファイルを足し、`theme.css` で読み、`bridge.css` の `--evo-color-schemes` と `manager_color_schemes()` に名前を足す
 - `manager/media/style/Daybreak/src/bridge.css`: 配色を、この文書の変数へ渡す。配色で分けない
 
+### 箱の枠と影
+
+タブの本体・セクション・表・ダッシュボードのカード・操作ボタンの帯は、同じ枠（`--panel-border`）を使い、表のほかは同じ影（`--panel-shadow`）も付ける。正本は `manager/media/style/common/src/theme-tokens.css`。枠の色は `--color-text-primary` から作るので、テーマごとに枠の値を決めない。
+
 ## 書き方
 
 - 主ボタンの地は `--color-primary`、文字は `--color-text-inverse` から作る。テーマは主ボタンの規則を書かない（「daisyUI の部品」を参照）
@@ -125,15 +129,12 @@
 
 ## ページの見出し
 
-画面の一番上の見出しの帯（`h1`）は、`manager/media/style/common/theme-base.css`（`@layer evo-base`）の規則が描く。文字の大きさ（`1.25em`）・太さ（`bold`）・行の高さ（`1.4`）・字間（`.05em`）・下の余白（12px）・枠の太さ（1px）は全テーマ共通で、テーマは変えない。テーマは `:root` で下の変数の値を決め、`h1` の規則を書かない。
+画面の一番上の見出し（`h1`）は、`manager/media/style/common/theme-base.css`（`@layer evo-base`）の規則が描く。全テーマで、地も枠も無い文字だけの見出しにする。テーマは `:root` で下の変数だけを決め、`h1` の規則を書かない。
 
 | 変数 | 意味 | 既定値（theme-base.css） |
 | --- | --- | --- |
-| `--page-title-color` | 文字の色 | 親から受け継ぐ |
-| `--page-title-bg` | 地 | `transparent` |
-| `--page-title-border-color` | 枠の色 | `transparent` |
-| `--page-title-radius` / `--page-title-padding` / `--page-title-shadow` | 角・内側の余白・影 | `4px` / `8px` / なし |
-| `--page-title-draft-bg` / `--page-title-draft-border-color` | 下書きを編集している画面の帯（`h1.draft`）の地と枠の色 | `#f4e2c3` / `--page-title-border-color` |
+| `--page-title-color` | 文字の色 | `--color-text-primary` |
+| `--page-title-draft-bg` | 下書きを編集している画面の見出し（`h1.draft`）の地 | `#f4e2c3` |
 
 ## ヘッダー
 
@@ -197,39 +198,20 @@
 
 ## セクション
 
-見出しの帯（`.sectionHeader`）と本体の箱（`.sectionBody`）は、`manager/media/style/common/sections.css`（`@layer evo-components`）が描く。`.section` の下の間（12px）、本体の下の間（12px）、見出しの帯と legend の文字の太さ（`bold`）、本体の中の小見出し（`.sectionBody h3`。`1.1em`・`bold`・下の間 12px）は全テーマ共通。テーマは `:root` で下の変数の値を決め、セクションの規則を書かない。
-
-- 見出しの帯の型は 2 つある。地と枠の付いた帯（RevoClassic・AuroraFlow・SoftSlate・RubberWhite・RevoStyle）と、枠も地も持たない文字だけの見出し（AromaHop・SakuraFlow。`--section-header-padding: 0`・`--section-header-bg: transparent`。タブの中では文字を大きくして下に間を空ける）
-- 帯と本体の区切りは、帯の下の枠か本体の上の枠のどちらかで作る。RevoClassic・RevoStyle は帯の下の枠を消す（`--section-header-border-bottom: none`）。AuroraFlow・SoftSlate は帯のすぐ後の本体の上の枠を消し、角を下だけ丸める（`--section-joined-body-*`）。RubberWhite は本体の上の枠をいつも消す（`--section-body-border-top: none`）
-- `--color-section-*` は色の契約（上の「変数の一覧」）。箱の地（`--section-body-bg`）の既定は `--color-section-bg` なので、単色の地のテーマは `--color-section-bg` だけを決めればよい。`.section` の中の本体だけ別の地にするときは `--section-box-bg` を使う
-- 一部のテーマにしかない飾り（RubberWhite のタブの中の見出しと本体の枠の色）は、テーマの規則に書く
-- RevoClassic・AuroraFlow・SoftSlate・RevoStyle は、ダッシュボードのタブの組（`#welcomePane`）で同じ変数を決め直し、枠をタブにつながるパネルの 1 つだけにする（見出しは下線だけ、本体は枠も地も持たない）
-
-| 変数 | 意味 | 既定値（sections.css） |
-| --- | --- | --- |
-| `--section-header-padding` / `--section-header-bg` / `--section-header-shadow` / `--section-header-color` / `--section-header-text-shadow` | 見出しの帯の余白・地・影・文字の色・文字の影 | `8px 16px` / `--color-section-header-end` / なし / `--color-section-header-text` / なし |
-| `--section-header-border` / `--section-header-border-bottom` / `--section-header-radius` | 見出しの帯の枠・下の枠・角 | `1px solid #ddd` / `--section-header-border` / `8px 8px 0 0` |
-| `--tab-section-header-gap` / `--tab-section-header-font-size` / `--tab-section-header-bg` | タブの中の見出しの下の間・文字の大きさ・地 | `0` / `1em` / `--section-header-bg` |
-| `--section-body-bg` / `--section-body-border` / `--section-body-border-top` / `--section-body-padding` / `--section-body-radius` / `--section-body-shadow` | 箱（`.section .sectionBody`・`.tab-page .sectionBody`）の地・枠・上の枠・内側の余白・角・影 | `--color-section-bg`（無ければ `#f7f7f7`） / `1px solid #ccc` / `--section-body-border` / `16px` / `0` / なし |
-| `--section-box-bg` | `.section` の中の箱の地 | `--section-body-bg` |
-| `--tab-section-body-shadow` | タブの中の箱の影 | `--section-body-shadow` |
-| `--section-joined-body-border-top` / `--section-joined-body-radius` | 見出しの帯のすぐ後の箱の上の枠・角 | `--section-body-border-top` / `--section-body-radius` |
-| `--section-h3-color` | 本体の中の小見出しの文字の色 | 親から受け継ぐ |
-| `--section-fieldset-padding` | 箱の中の `fieldset` の内側の余白 | `16px` |
-| `--section-legend-padding` / `--section-legend-shadow` / `--section-legend-radius` | 箱の中の `legend` の余白・影・角 | `4px 16px` / `1px 1px 3px #ccc` / `3px` |
-
-既定値は RevoClassic の値。
-
-## 操作ボタンの帯
-
-右上の操作ボタンの帯（`#actions`）の位置・余白と、中のボタン列の余白は、`manager/media/style/common/action-buttons.css`（`@layer evo-components`）が決める。シェルの中の位置は `shell.css` が決める（狭いときに見出しの下へ移す動きは [manager-shell.md](manager-shell.md)）。帯の地・枠・影・角は、一覧の操作の帯（`.selection-dock:not(.is-empty)`）と同じ規則で、`common/selection-dock.css`（層の外。`.selection-dock` の既定の見た目に勝つため）が決める。テーマは `:root` で下の変数の値を決め、帯の規則を書かない。一部のテーマにしかない飾り（RubberWhite の帯のすりガラス、RevoStyle の下書きを開くボタンのグラデーション）は、テーマの規則に書く。
+見出しの帯（`.sectionHeader`）と本体の箱（`.sectionBody`）は、`manager/media/style/common/sections.css`（`@layer evo-components`）が描く。帯と本体を 1 つの箱につなげた形で、余白・角・文字の大きさと太さは全テーマ共通。角は daisyUI の `--radius-box` に従う。タブの中では箱を重ねず、見出しと下の線だけで区切る。テーマは `:root` で下の色だけを決め、セクションの規則を書かない。
 
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
-| `--actions-bg` / `--actions-border` / `--actions-shadow` / `--actions-radius` | 帯の地・枠（`border` に入れる値）・影・角 | `rgba(60, 60, 60, .2)` / `0` / なし / `--radius-full` |
-| `--actions-and-color` | 「保存して」と次の動作の選択の間の「＋」の文字の色 | `#3b454f` |
+| `--section-header-bg` / `--section-header-color` | 見出しの帯の地・文字の色 | `--color-section-header-end` / `--color-section-header-text` |
+| `--section-body-bg` | 本体の地 | `--color-section-bg` |
 
-既定値は RevoClassic の値。
+`--color-section-*` は色の契約（上の「変数の一覧」）。単色の地のテーマは、こちらだけを決めればよい。透ける地のテーマ（AromaHop・SakuraFlow）は `--section-*` を決める。
+
+このほかの `--section-*`（余白・枠・角）は、狭い幅（`manager/media/style/common/narrow.css`）とダッシュボードのカード（`manager/media/style/common/dashboard.css`）が打ち消すためのもので、テーマは決めない。
+
+## 操作ボタンの帯
+
+右上の操作ボタンの帯（`#actions`）の位置・余白と、中のボタン列の余白は、`manager/media/style/common/action-buttons.css`（`@layer evo-components`）が決める。シェルの中の位置は `shell.css` が決める（狭いときに見出しの下へ移す動きは [manager-shell.md](manager-shell.md)）。帯の地・枠・影・角は、一覧の操作の帯（`.selection-dock:not(.is-empty)`）と同じ規則で、`common/selection-dock.css`（層の外。`.selection-dock` の既定の見た目に勝つため）が決める。全テーマで、後ろをぼかした半透明の帯にする。テーマが決めるのは地の `--actions-bg`（既定は `--color-surface` の 80%）だけで、帯の規則は書かない。
 
 ## タブ
 
@@ -238,7 +220,7 @@
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
 | `--tab-selected-border-color` | 選んでいるタブの下線の色 | `--color-primary` |
-| `--tab-page-bg` / `--tab-page-border` / `--tab-page-shadow` | 本体の地・枠・影。枠は見出しの行の下線にも使う | `--color-surface` / `--color-border-light` の 1px / なし |
+| `--tab-page-bg` | 本体の地 | `--color-surface` |
 
 狭い幅（`manager/media/style/common/narrow.css`）は、このほかに `--tab-row-border`・`--tab-height`・`--tab-page-padding`・`--tab-page-border-top`・`--tab-page-radius` を上書きする。
 
@@ -246,24 +228,16 @@
 
 ## 表・一覧
 
-一覧の表（`.grid`）、ページ送り（`.pagination`）、コード欄の上の帯（`.code-editor-header`）の見た目は、`manager/media/style/common/tables.css`（`@layer evo-components`）が決める。テーマは `:root` で下の変数の値を決める。
+一覧の表（`.grid`）は daisyUI の表を土台にし（`manager/media/style/common/src/tables.css`）、余白・線・色を `manager/media/style/common/tables.css` が決める。ページ送り（`.pagination`）とコード欄の上の帯（`.code-editor-header`）も同じファイルにある。セルの余白・行の線・角・文字の大きさは全テーマ共通。テーマは `:root` で下の色だけを決め、表の規則を書かない。
 
-- 余白は値で書く（RevoStyle は `--space-*` の値が違うため、`var(--space-2)` と書くと値が変わる）
-- 一部のテーマにしかない性質（表の角・影・`border-collapse`、見出しの行の下の枠、ページ送りの角など）は、テーマの規則に書く
-- 並べ替えの印（`.grid th[aria-sort] a::after`）も tables.css が決める。大きさは `1em`、色は `--color-primary`
-- ページ送りの普段の地（`--pagination-bg`）と、今のページの地（`--pagination-active-bg`）は、どちらも tables.css が決める。普段の地だけをテーマに残すと、層の外の規則が勝ち、今のページの地が出なくなる
-
-| 変数 | 意味 | 既定値（tables.css） |
+| 変数 | 意味 | 既定値 |
 | --- | --- | --- |
-| `--grid-bg` / `--grid-border` | 表と行の地、表の枠 | `--color-surface`（無ければ `#fff`） / `1px solid silver` |
-| `--grid-cell-padding` | セルの内側の余白 | `8px` |
-| `--color-grid-header-text` / `--grid-header-weight` / `--grid-header-bg` | 見出しの行の文字の色・太さ・地（グラデーションも可） | `--gray-900`（無ければ `#333`） / `bold` / `#d2d2d2` |
-| `--grid-alt-bg` / `--grid-hover-bg` | 1 行おきの行（`tbody > tr:nth-child(even)`）の地、行の操作のアイコン（`.gridRowIcon`）に乗ったときの地 | `#eeeeee` / `#f5f5dc` |
-| `--color-pagination-text` / `--color-pagination-border` / `--pagination-bg` | ページ送りの文字の色・枠の色・地 | `--gray-900`（無ければ `#333`） / `--color-row-highlight`（無ければ `#D9E7C2`） / `none` |
-| `--color-pagination-disabled` | 押せないページ（`span`）の文字の色 | `--color-row-highlight`（無ければ `#D9E7C2`） |
-| `--color-pagination-active-text` / `--pagination-active-bg` / `--color-pagination-active-border` | 今のページと、乗ったときの文字の色・地・枠の色 | `--color-surface`（無ければ `#fff`） / `#7fa53d` / `#567959` |
+| `--grid-bg` | 表と行の地 | `--color-surface` |
+| `--grid-header-bg` / `--color-grid-header-text` | 見出しの行の地・文字の色。地は単色にする（セルごとに塗るので、グラデーションは途切れて見える） | 本文の色を 8% 混ぜた地 / `--gray-900` |
+| `--grid-alt-bg` / `--grid-hover-bg` | 1 行おきの行の地・乗せた行の地 | 本文の色を 3% 混ぜた地 / `--color-primary` を 8% 混ぜた地 |
+| `--grid-link-color` | 行の中のリンクの文字の色 | `--color-link` |
 
-既定値は RevoClassic の値。
+ページ送りは `--color-primary`・`--color-border-default`・`--radius-field` から作るので、テーマには書かない。
 
 ## 素の要素
 
@@ -280,11 +254,10 @@
 
 ## そのほかの部品
 
-上のどの部品にも入らない小さな規則（状態表示・読み込み中の表示・検索の帯・設定の表・区切り・状態を色で示す文字・ダッシュボードのボタン）は `common/theme-base.css`、表（`.grid`）の角と影は `common/tables.css` が描く。大きさと余白は全テーマ共通で、テーマは `:root` で下の変数の値を決める。
+上のどの部品にも入らない小さな規則（状態表示・読み込み中の表示・検索の帯・設定の表・区切り・状態を色で示す文字・ダッシュボードのボタン）は `common/theme-base.css` が描く。大きさと余白は全テーマ共通で、テーマは `:root` で下の変数の値を決める。
 
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
-| `--grid-border-collapse` / `--grid-radius` / `--grid-shadow` | 表の枠の重ね方・角・影（角を丸めるときは `separate`） | `collapse` / `0` / なし |
 | `--statusbar-text-color` | ヘッダーの処理中の表示（`#buildText`・`#workText`）の文字の色 | `#fff` |
 | `--preloader-radius` / `--preloader-border-color` | 読み込み中の表示の角・枠の色 | `12px` / `--gray-500` |
 | `--searchbar-bg` / `--searchbar-border-color` / `--searchbar-radius` | リソースの選択の検索の帯の地・枠の色・角 | `#dbdbdb` / `silver` / `0` |

@@ -770,7 +770,10 @@ body.evo-shell #evoShellModalFooter #actions {
     top: auto;
     text-align: end;
     background: none;
+    border: 0;
     border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
     padding: 0 !important;
 }
 

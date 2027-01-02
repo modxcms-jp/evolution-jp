@@ -4,7 +4,7 @@
    テーマの style.css の後ろで読み込む。詳細度は .selection-dock を前に付けて、テーマの
    ul.actionButtons・.actionButtons li の規則（どれも (0,1,1) 以下）に勝つ。forms.css のボタンの規則は層の中にあるので、
    層の外のこのファイルの規則が必ず勝つ。
-   地色・枠・影・角は、下の #actions と共有の規則（テーマの --actions-* の変数）が決める */
+   地色・枠・影・角は、下の #actions と共有の規則が決める */
 .selection-dock {
     display: flex;
     flex-wrap: wrap;
@@ -18,21 +18,22 @@
     box-shadow: 0 -2px 4px rgb(0 0 0 / 8%);
 }
 
-/* 右上の操作ボタンの帯（#actions）と、操作の帯は、同じ地・枠・影・角にする。値はテーマが :root の --actions-* で決める
+/* 右上の操作ボタンの帯（#actions）と、操作の帯は、同じ地・枠・影・角にする。テーマが決めるのは地（--actions-bg）だけ
    （theme-variables.md の「操作ボタンの帯」）。上の .selection-dock の既定値に勝つよう、層の外のこのファイルに置く */
 #actions,
 .selection-dock:not(.is-empty) {
-    border: var(--actions-border, 0);
-    border-radius: var(--actions-radius, var(--radius-full, 999px));
-    background: var(--actions-bg, rgba(60, 60, 60, .2));
-    box-shadow: var(--actions-shadow, none);
+    border: var(--panel-border);
+    border-radius: var(--radius-box);
+    background: var(--actions-bg, color-mix(in srgb, var(--color-surface, #fff) 80%, transparent));
+    box-shadow: var(--panel-shadow);
+    backdrop-filter: blur(10px);
 }
 
 /* テーマの地色が半透明（右上のボタン群と同じ値）でも、下のものが透けて文字が読めなくならないよう、
    帯の後ろを白で塗りつぶす（brightness(0) で黒、invert(1) で白。帯の角の丸みにも従う）。
    白に決め打ちなので、暗い地のテーマには合わない（そのテーマは自分の規則でこの指定を上書きする）。
    var(--color-surface) は半透明のテーマがあるので使わない。非対応のブラウザでは透けるだけで、機能は変わらない。
-   テーマの共有の規則（RubberWhite の blur）と詳細度が同じなので、テーマの style.css より後ろに読み込むことで上書きする */
+   上の共有の規則のぼかしより後ろに置いて上書きする */
 .selection-dock:not(.is-empty) {
     -webkit-backdrop-filter: brightness(0) invert(1);
     backdrop-filter: brightness(0) invert(1);

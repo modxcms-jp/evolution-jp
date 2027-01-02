@@ -1,0 +1,6 @@
+/* 一覧の表。余白・線・色の直しは common/tables.css（この規則は daisyUI の層に入るので、そちらが勝つ） */
+@layer evo-components {
+    .grid {
+        @apply d-table;
+    }
+}

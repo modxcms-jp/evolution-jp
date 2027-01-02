@@ -85,7 +85,6 @@
     --comment-color: var(--color-text-muted);
 
     /* ページの見出し */
-    --page-title-padding: 8px 0;
     --page-title-draft-bg: var(--color-draft-start);
 
     /* ヘッダー */
@@ -128,38 +127,17 @@
     --color-section-header-text: var(--color-base-content);
     --color-section-header-end: var(--color-base-100);
     --color-section-bg: var(--color-base-100);
-    --section-header-border: var(--border) solid var(--color-border-light);
-    --section-header-border-bottom: none;
-    --section-header-radius: var(--radius-box) var(--radius-box) 0 0;
-    --section-body-border: var(--border) solid var(--color-border-light);
-    --section-body-radius: var(--radius-box);
-    --section-joined-body-border-top: none;
-    --section-joined-body-radius: 0 0 var(--radius-box) var(--radius-box);
-    --section-legend-shadow: none;
 
     /* タブ */
     --tab-selected-border-color: var(--color-link);
-    --tab-page-border: var(--border) solid var(--color-border-light);
 
     /* 操作ボタンの帯 */
     --actions-bg: var(--color-base-100);
-    --actions-border: var(--border) solid var(--color-border-light);
-    --actions-shadow: 0 1px 3px rgb(0 0 0 / .1);
-    --actions-radius: var(--radius-box);
-    --actions-and-color: var(--color-text-muted);
 
     /* 表 */
     --color-thead-bg: var(--color-base-200);
     --color-thead-text: var(--color-text-muted);
     --color-grid-header-text: var(--color-text-muted);
-    --grid-border: var(--border) solid var(--color-border-light);
-    --grid-header-bg: var(--color-base-200);
-    --grid-alt-bg: var(--gray-50);
-    --grid-hover-bg: var(--gray-200);
-    --pagination-active-bg: var(--color-primary);
-    --color-pagination-active-text: var(--color-primary-content);
-    --color-pagination-active-border: var(--color-primary);
-    --color-pagination-disabled: var(--gray-500);
 
     /* そのほか */
     --hr-color: var(--color-border-default);

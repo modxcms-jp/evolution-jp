@@ -77,12 +77,10 @@
 
     /* Component Colors - Sections (白いカード + ごく薄い枠と影) */
     --color-section-header-text: var(--color-heading);
-    --color-section-header-start: var(--gray-100);
     --color-section-header-end: #f7f9fa;
     --color-section-bg: var(--color-surface);
     --color-card-border: #e3e7eb;
     --color-input-border: #c4ccd3;
-    --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 8px rgba(16, 24, 40, 0.05);
 
     /* Component Colors - Navigation */
 
@@ -151,29 +149,13 @@
     --evo-submitting-style: spinner;
 
     /* セクション（common/sections.css が読む） */
-    --section-header-border: 1px solid var(--color-card-border);
-    --section-header-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    --section-body-border: 1px solid var(--color-card-border);
-    --section-body-padding: var(--space-4);
-    --section-fieldset-padding: 15px;
-    --section-legend-padding: 5px 15px;
-    --section-legend-shadow: var(--shadow-md);
-    --section-legend-radius: var(--radius-sm);
 
     /* タブ（common/tabs.css が読む） */
 
     /* 表・一覧（common/tables.css） */
-    --pagination-bg: var(--color-neutral-button-start);
-    --color-pagination-text: var(--color-secondary-text);
-    --color-pagination-border: var(--color-neutral-button-border);
-    --color-pagination-disabled: var(--gray-400);
-    --pagination-active-bg: linear-gradient(180deg, var(--color-primary-start), var(--color-primary-end));
-    --color-pagination-active-border: var(--color-primary-end);
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: var(--color-heading);
-    --page-title-radius: var(--radius-md);
-    --page-title-padding: var(--space-2);
     --page-title-draft-bg: var(--color-draft-light);
 
     /* 右クリックメニュー（common/context-menu.css） */
@@ -192,24 +174,14 @@
     --tree-pane-border: 1px solid var(--color-card-border);
 
     /* タブ（common/tabs.css） */
-    --tab-page-border: 1px solid var(--color-card-border);
     --tab-selected-border-color: var(--color-accent);
-    --tab-page-shadow: var(--shadow-card);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
     --actions-bg: rgba(255, 255, 255, 0.94);
-    --actions-border: 1px solid var(--color-card-border);
-    --actions-shadow: var(--shadow-card);
-    --actions-radius: var(--radius-lg);
 
     /* 編集画面のフォーム（common/forms.css） */
 
     /* セクション（common/sections.css） */
-    --section-header-shadow: none;
-    --section-body-radius: var(--radius-lg);
-    --section-box-bg: var(--color-surface);
-    --section-joined-body-border-top: none;
-    --section-joined-body-radius: 0 0 var(--radius-lg) var(--radius-lg);
 
     /* 素の要素（common/theme-base.css） */
     --list-marker-image: none;
@@ -331,22 +303,11 @@ li::marker {
    Used in: Document editor, settings pages, multi-tab interfaces
    ============================================================================ */
 
-.pagination li a,
-.pagination li span {
-    border-radius: var(--radius-sm);
-}
-
 /*! ============================================================================
    12. Action Buttons - Fixed Position Controls
    Used in: Document editor, form pages, action toolbars
    From: https://github.com/manse/ScienceStyle
    ============================================================================ */
-
-/* モーダルでは shell.js が #actions をフッターへ移す。shell.css は位置と背景だけを戻すため、枠と影もここで外す */
-body.evo-shell #evoShellModalFooter #actions {
-    border: none;
-    box-shadow: none;
-}
 
 /* ============================================================================
    13. Specialized Forms - Mutate Forms, Date Pickers

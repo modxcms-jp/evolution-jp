@@ -100,13 +100,10 @@
 
     /* Component Colors - Sections (白地 + 細い枠。影と丸みは控えめ) */
     --color-section-header-text: #2c3a46;
-    --color-section-header-start: var(--gray-100);
     --color-section-header-end: #f5f7f9;
-    --color-section-bg: #F7F7F7;
+    --color-section-bg: var(--color-surface);
     --color-heading: #1f2d38;
     --color-frame: #d5dce3;
-    --color-frame-light: #e3e8ec;
-    --shadow-frame: 0 1px 2px rgba(16, 24, 40, 0.05);
 
     /* Focus - キーボード操作時の枠 */
     --color-focus: #4a7ba7;
@@ -154,29 +151,13 @@
     --evo-submitting-style: spinner;
 
     /* セクション（common/sections.css が読む） */
-    --section-header-border: 1px solid var(--color-frame);
-    --section-header-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    --section-body-bg: var(--color-surface);
-    --section-body-border: 1px solid var(--color-frame);
-    --section-body-padding: 15px;
-    --section-fieldset-padding: 15px;
-    --section-legend-padding: 5px 15px;
-    --section-legend-shadow: 1px 1px 3px var(--color-border-default);
-    --section-legend-radius: 3px;
 
     /* タブ（common/tabs.css が読む） */
 
     /* 表・一覧（common/tables.css） */
-    --grid-hover-bg: #e8eaed;
-    --color-pagination-border: #ccc;
-    --color-pagination-disabled: #ccc;
-    --pagination-active-bg: var(--color-link);
-    --color-pagination-active-border: var(--color-link-hover);
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: var(--color-heading);
-    --page-title-radius: var(--radius-md);
-    --page-title-padding: var(--space-2);
     --page-title-draft-bg: #F4E2C3;
 
     /* 右クリックメニュー（common/context-menu.css） */
@@ -195,25 +176,14 @@
     --tree-pane-border: 1px solid var(--color-frame);
 
     /* タブ（common/tabs.css） */
-    --tab-page-border: 1px solid var(--color-frame);
-    --tab-page-shadow: var(--shadow-frame);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
     --actions-bg: var(--color-surface);
-    --actions-border: 1px solid var(--color-frame);
-    --actions-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
-    --actions-radius: var(--radius-lg);
 
     /* 編集画面のフォーム（common/forms.css） */
     --comment-color: #999;
 
     /* セクション（common/sections.css） */
-    --section-header-border-bottom: 1px solid var(--color-frame-light);
-    --section-header-shadow: none;
-    --section-body-radius: var(--radius-lg);
-    --section-box-bg: var(--color-surface);
-    --section-joined-body-border-top: none;
-    --section-joined-body-radius: 0 0 var(--radius-lg) var(--radius-lg);
 
     /* 素の要素（common/theme-base.css） */
     --hr-color: #777;
@@ -239,16 +209,6 @@ body#mainpane {
    ============================================================================ */
 
 /* -------------------------[ Misc stuff ]--- */
-
-.rtl .sectionHeader {
-    direction: rtl;
-    padding: 5px 18px 5px 3px;
-}
-
-.rtl .sectionBody {
-    direction: rtl;
-    position: inherit;
-}
 
 .rtl ul {
     margin: 0 10px 0 20px;
@@ -303,12 +263,6 @@ body#mainpane {
    11. Action Buttons (Fixed Position Controls)
    Used in: Document editing and other action-heavy pages
    ============================================================================ */
-
-/* モーダルでは shell.js が #actions をフッターへ移す。shell.css は位置と背景だけを戻すため、枠と影もここで外す */
-body.evo-shell #evoShellModalFooter #actions {
-    border: none;
-    box-shadow: none;
-}
 
 .rtl #actions {
     left: 10px;

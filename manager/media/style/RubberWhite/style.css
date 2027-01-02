@@ -85,7 +85,6 @@
     /* Color - Section Header */
     --color-section-header-text: #606060;
     --color-section-bg: #ffffff;
-    --color-section-header-start: #f5f5f5;
     --color-section-header-end: #dddddd;
 
     /* Color - Navigation */
@@ -130,9 +129,6 @@
     --color-table-hover: #e8eaed;
 
     /* Color - Pagination */
-    --color-pagination-border: var(--color-border-default);
-    --color-pagination-active-bg: var(--accent-blue);
-    --color-pagination-active-border: var(--accent-blue-dark);
 
     /* Color - Context Menu */
     --color-context-menu-bg: #e3e3e3;
@@ -188,34 +184,15 @@
     --evo-submitting-style: stripes;
 
     /* セクション（common/sections.css が読む） */
-    --section-header-border: 1px solid var(--clean-border);
-    --section-header-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    --section-body-border: 1px solid #e1e4e8;
-    --section-body-padding: 15px;
-    --section-fieldset-padding: 15px;
-    --section-legend-padding: 5px 15px;
-    --section-legend-shadow: 1px 1px 3px var(--color-border-default);
-    --section-legend-radius: 3px;
 
     /* タブ（common/tabs.css が読む） */
 
     /* 表・一覧（common/tables.css） */
-    --grid-border: 1px solid var(--light-border);
-    --grid-cell-padding: var(--space-2) var(--space-4);
     --color-grid-header-text: var(--color-text-primary);
-    --grid-header-weight: 600;
-    --grid-header-bg: linear-gradient(180deg, var(--color-gray-100) 0%, var(--color-gray-200) 100%);
-    --grid-alt-bg: var(--color-gray-100);
-    --grid-hover-bg: var(--color-table-hover);
-    --color-pagination-text: var(--color-text-primary);
-    --color-pagination-disabled: var(--color-pagination-border);
-    --color-pagination-active-text: var(--color-text-inverse);
-    --pagination-active-bg: var(--color-pagination-active-bg);
+    --grid-link-color: var(--color-text-primary);
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: var(--light-text-primary);
-    --page-title-radius: var(--radius-lg);
-    --page-title-padding: var(--space-3);
     --page-title-draft-bg: var(--color-draft-bg);
 
     /* 右クリックメニュー（common/context-menu.css） */
@@ -241,15 +218,9 @@
     --tree-floater-border-color: var(--color-border-default);
 
     /* タブ（common/tabs.css） */
-    --tab-page-border: 1px solid var(--clean-border);
-    --tab-page-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
     --actions-bg: rgba(255, 255, 255, 0.95);
-    --actions-border: 1px solid var(--clean-border);
-    --actions-radius: var(--radius-xl);
-    --actions-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    --actions-and-color: var(--color-secondary-hover-text);
 
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--color-gray-200);
@@ -259,11 +230,6 @@
     /* セクション（common/sections.css） */
     --section-header-bg: var(--light-bg-tertiary);
     --section-header-color: var(--light-text-primary);
-    --section-body-border-top: none;
-    --section-body-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-    --section-body-radius: 0 0 10px 10px;
-    --tab-section-body-shadow: none;
-    --tab-section-header-bg: transparent;
 
     /* 素の要素（common/theme-base.css） */
     --hr-color: var(--color-text-tertiary);
@@ -274,9 +240,6 @@
     --dashboard-link-color: var(--color-text-primary);
 
     /* 表・状態表示・メッセージなど（common/theme-base.css・tables.css） */
-    --grid-border-collapse: separate;
-    --grid-radius: var(--radius-lg);
-    --grid-shadow: var(--shadow-sm);
     --statusbar-text-color: var(--color-text-inverse);
     --access-private-color: var(--color-error);
     --label-disabled-color: var(--color-text-muted);
@@ -315,54 +278,6 @@ body#mainpane {
    8. Tree Components (Site Tree)
    Used in: Resource tree, folder navigation, context menus
    ============================================================================ */
-
-.grid th, .grid td {
-    border-bottom: 1px solid var(--color-border-lighter);
-}
-
-.grid tr:last-child td {
-    border-bottom: none;
-}
-
-.gridHeader, .grid th {
-    border-bottom: 2px solid var(--color-gray-300);
-}
-
-.grid th:first-child {
-    border-top-left-radius: var(--radius-lg);
-}
-
-.grid th:last-child {
-    border-top-right-radius: var(--radius-lg);
-}
-
-.grid > tbody > tr {
-    transition: background-color var(--transition-fast);
-}
-
-.grid > tbody > tr:hover {
-    background-color: var(--color-gray-50);
-}
-
-.grid a {
-    color: var(--color-text-primary);
-    transition: color var(--transition-fast);
-}
-
-.grid a:hover {
-    color: var(--color-link);
-}
-
-/* Nowrap utility for dates */
-.grid .nowrap {
-    white-space: nowrap;
-    color: var(--color-text-secondary);
-}
-
-.grid .nowrap.disable {
-    color: var(--color-text-muted);
-    font-style: italic;
-}
 
 /* ============================================================================
    7. Navigation (Top Menu, Supplemental Nav)
@@ -414,12 +329,6 @@ body#mainpane {
     --topnav-link-hover-bg: var(--clean-nav-bg-hover);
 }
 
-/* モーダルでは shell.js が #actions をフッターへ移す。shell.css は位置と背景だけを戻すため、枠と影もここで外す */
-body.evo-shell #evoShellModalFooter #actions {
-    border: none;
-    box-shadow: none;
-}
-
 /* ページ背景 */
 body,
 body#mainpane {
@@ -433,16 +342,3 @@ body#mainpane {
     background: transparent;
 }
 
-/* 右上の操作ボタンの帯は、すりガラスにする */
-#actions {
-    backdrop-filter: blur(10px);
-}
-
-/* タブの中の見出しは下の線だけ、本体は枠を見せない */
-.tab-page .sectionHeader {
-    border-color: transparent transparent var(--clean-border);
-}
-
-.tab-page .sectionBody {
-    border-color: transparent;
-}

@@ -7,7 +7,7 @@
         --d-tab-height: var(--tab-height, 34px);
         z-index: 1;
         gap: 0 4px;
-        border-bottom: var(--tab-row-border, var(--tab-page-border, 1px solid var(--color-border-light, #ddd)));
+        border-bottom: var(--tab-row-border, var(--panel-border));
         white-space: nowrap;
     }
 
