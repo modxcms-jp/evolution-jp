@@ -41,7 +41,12 @@
         --d-btn-border: color-mix(in srgb, var(--color-error) 45%, var(--color-surface, #fff));
     }
 
+    /* 無効なリンク。daisyUI の無効の規則は .d-btn に付くので @apply では効かない。見た目を :disabled のボタンとそろえる */
     .actionButtons a.disabled {
-        @apply d-btn-disabled;
+        border-color: transparent;
+        background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+        box-shadow: none;
+        color: color-mix(in oklch, var(--color-base-content) 20%, transparent);
+        pointer-events: none;
     }
 }

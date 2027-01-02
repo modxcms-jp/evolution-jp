@@ -107,7 +107,7 @@ function userFormProfileRows(array $data, array $countries): string
         value="<?= hsc($data['photo'] ?? '') ?>" />
     <input type="button" value="<?= lang('insert') ?>" onclick="BrowseServer();" />
     <div class="form-text"><?= lang('user_photo_message') ?></div>
-    <div><img name="iphoto" src="<?= hsc($photo) ?>" /></div>
+    <div><img name="iphoto" class="user-photo" src="<?= hsc($photo) ?>" /></div>
     <?php
     $html .= EvoFieldRow::render([
         'label' => lang('user_photo'),
