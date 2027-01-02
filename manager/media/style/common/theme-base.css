@@ -310,6 +310,12 @@ fieldset.tab-page {
     font-size: 0;
 }
 
+/* ユーザーの写真のプレビュー。原寸で出すと、大きな写真が表を押し広げて見出しの列が潰れる */
+.user-photo {
+    max-width: 200px;
+    max-height: 200px;
+}
+
 /* 状態を色で示す文字。色はテーマが変数で決める */
 .okmsg {
     margin-bottom: 8px;
