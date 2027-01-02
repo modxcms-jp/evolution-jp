@@ -37,9 +37,12 @@ const DOC_TIME = 1767225600;
 const PROBE_ID = ID_END;
 const PROBE_TEMPLATE = `${NAME_PREFIX}probe`;
 const PROBE_SETTING = `${NAME_PREFIX}probe_token`;
-// 公開側（Web）からキャッシュを作り直すスニペット。CLI の cache:clear は、今の basicConfig.php にセッション名が無いと
-// （CLI で入れたばかりのサイトなど）、方式 2 の早い返しの設定を書かない（manager/includes/cache_sync.class.php の publishBasicConfig()）
-const PROBE_CLEAR = `${NAME_PREFIX}probe_clear`;
+// 確認用の文書で動くスニペット。プラグインのイベントの登録が新しくなったかを出す（登録は設定と別のファイル
+// temp/cache/siteCache.idx.php にあり、OPcache が古い内容を返す間がずれる）。
+// User-Agent が PROBE_CLEAR_AGENT の要求では、公開側（Web）からキャッシュを作り直す。CLI の cache:clear は、今の basicConfig.php に
+// セッション名が無いと（CLI で入れたばかりのサイトなど）、方式 2 の早い返しの設定を書かない（manager/includes/cache_sync.class.php の publishBasicConfig()）
+const PROBE_SNIPPET = `${NAME_PREFIX}probe`;
+const PROBE_EVENT = 'OnWebPageComplete';
 const PROBE_CLEAR_AGENT = 'evo-tag-regression/clear';
 const PROBE_WAIT_MS = 5000;
 const PROBE_INTERVAL_MS = 250;
@@ -350,10 +353,16 @@ function seed(elements, cases) {
         statements.push(insert('system_settings', { setting_name: name, setting_value: value }));
     }
     const probeToken = `probe${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    statements.push(insert('site_templates', { templatename: PROBE_TEMPLATE, content: `<!--tagreg:probe:[(${PROBE_SETTING})]-->[!${PROBE_CLEAR}!]` }));
+    // 登録が新しいかは、実行ごとに名前の違うプラグインが登録されているかで見る
+    const probePlugin = `${NAME_PREFIX}${probeToken}`;
+    statements.push(insert('site_templates', { templatename: PROBE_TEMPLATE, content: `<!--tagreg:probe:[(${PROBE_SETTING})]:[!${PROBE_SNIPPET}!]-->` }));
+    statements.push(insert('site_plugins', { name: probePlugin, plugincode: 'return;', moduleguid: '', version: '' }));
     statements.push(insert('site_snippets', {
-        name: PROBE_CLEAR,
-        snippet: `if (serverv('HTTP_USER_AGENT', '') === '${PROBE_CLEAR_AGENT}') {\n    evo()->clearCache();\n}\nreturn '';`,
+        name: PROBE_SNIPPET,
+        snippet: `if (serverv('HTTP_USER_AGENT', '') === '${PROBE_CLEAR_AGENT}') {
+    evo()->clearCache();
+}
+return in_array('${probePlugin}', evo()->pluginEvent['${PROBE_EVENT}'] ?? [], true) ? 'ready' : 'old';`,
     }));
     statements.push(insert('system_settings', { setting_name: PROBE_SETTING, setting_value: probeToken }));
     runStatements(statements);
@@ -366,7 +375,7 @@ function seed(elements, cases) {
         const [id, name] = line.split('\t');
         eventIds[name] = Number(id);
     }
-    const rows = [];
+    const rows = [insert('site_plugin_events', { pluginid: pluginIds[probePlugin], evtid: eventIds[PROBE_EVENT] })];
     for (const [name, plugin] of Object.entries(elements.plugins)) {
         for (const event of plugin.events) {
             if (!(event in eventIds)) {
@@ -438,9 +447,9 @@ function seed(elements, cases) {
 }
 
 // CLI の cache:clear のあと、公開側（Apache の OPcache）が古い temp/cache のファイルを返すことがある
-// （opcache.revalidate_freq の間）。seed() が入れた設定が公開側に出るまで待つ
+// （opcache.revalidate_freq の間）。seed() が入れた設定とプラグインの登録が、両方とも公開側に出るまで待つ
 async function waitForFreshCache(probeToken) {
-    const expected = `<!--tagreg:probe:${probeToken}-->`;
+    const expected = `<!--tagreg:probe:${probeToken}:ready-->`;
     const deadline = Date.now() + PROBE_WAIT_MS;
     let last = '';
     do {
