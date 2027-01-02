@@ -322,3 +322,9 @@ body.is-phone #mainPane .is-tab-menu > .tab-page {
     border-top: 0;
     padding-top: 0;
 }
+
+/* ページ送り。番号 9 個と先頭・最後が 1 行に収まるように詰める */
+body.is-phone .pagination li > * {
+    min-width: 26px;
+    padding: 0 4px;
+}

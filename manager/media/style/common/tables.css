@@ -130,39 +130,68 @@
         margin-bottom: 12px;
     }
 
+    /* 番号をひと続きのボタンに見せる。形は daisyUI の join と同じ */
     .pagination ul {
+        display: inline-flex;
+        flex-wrap: wrap;
+        row-gap: 4px;
         margin: 0;
-        display: inline;
-    }
-
-    .pagination li {
-        list-style: none;
-        display: inline;
-        width: 15px;
-        margin: 0 0 0 1px;
         padding: 0;
     }
 
-    .pagination li a,
-    .pagination li span {
-        padding: 4px 8px;
-        border: 1px solid var(--color-border-default, #ccc);
-        border-radius: var(--radius-field);
-        background: none;
-        text-decoration: none;
-        color: var(--color-text-primary, #333);
+    .pagination li {
+        margin: 0;
+        padding: 0;
+        list-style: none;
     }
 
-    .pagination li span {
+    .pagination li + li {
+        margin-inline-start: -1px;
+    }
+
+    .pagination li > * {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: var(--control-height, 28px);
+        height: var(--control-height, 28px);
+        padding: 0 8px;
+        border: 1px solid color-mix(in srgb, var(--color-text-primary, #333) 22%, transparent);
+        background: var(--color-surface, #fff);
+        color: var(--color-text-primary, #333);
+        text-decoration: none;
+    }
+
+    .pagination li:first-child > * {
+        border-start-start-radius: var(--radius-field);
+        border-end-start-radius: var(--radius-field);
+    }
+
+    .pagination li:last-child > * {
+        border-start-end-radius: var(--radius-field);
+        border-end-end-radius: var(--radius-field);
+    }
+
+    .pagination li > span {
         color: var(--color-text-muted, #606060);
         cursor: default;
     }
 
-    .pagination a[aria-current="page"],
-    .pagination li a:hover {
+    .pagination li > a:hover {
+        background: linear-gradient(var(--item-active-bg) 0 0), var(--color-surface, #fff);
+    }
+
+    .pagination li > a[aria-current="page"] {
+        z-index: 1;
         border-color: var(--color-primary);
         background: var(--color-primary);
         color: var(--color-primary-content);
+    }
+
+    .pagination li > a:focus-visible {
+        z-index: 2;
     }
 
     .table-name {
