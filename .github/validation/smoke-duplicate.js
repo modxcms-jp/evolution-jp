@@ -5,6 +5,9 @@ const { config, sql, login } = require('./lib');
 const PREFIX = 'コピー - ';
 // 既定値の無い列（本文など）を省いて行を作る
 const LOOSE = "SET SESSION sql_mode='';";
+// 日本語は 16 進で受け渡す（DB のイメージによって、クライアントの既定の文字コードが違う）
+const text = value => `CONVERT(0x${Buffer.from(value).toString('hex')} USING utf8mb4)`;
+const read = (column, from) => sql(`SELECT HEX(${column}) FROM ${from}`).split('\n').map(hex => Buffer.from(hex.trim(), 'hex').toString());
 // 種類 => [表, 名前の列, 複製のアクション番号]
 const ELEMENTS = {
     template: ['site_templates', 'templatename', 96],
@@ -17,6 +20,7 @@ const ELEMENTS = {
 
 async function checkDuplicate(browser, check) {
     const content = `${config.tablePrefix}site_content`;
+    const lastDocument = sql(`SELECT MAX(id) FROM ${content}`);
     const long = '複'.repeat(50);
     const title = '題'.repeat(255);
     const page = await login(browser);
@@ -27,21 +31,18 @@ async function checkDuplicate(browser, check) {
         const seen = {};
         for (const [type, [name, column, action]] of Object.entries(ELEMENTS)) {
             const table = `${config.tablePrefix}${name}`;
-            const own = `${column} LIKE '%smoke_dup%' OR ${column} LIKE '%複複複%'`;
-            const copies = id => sql(`SELECT ${column} FROM ${table} WHERE id>${id} ORDER BY id`).split('\n');
+            const last = sql(`SELECT COALESCE(MAX(id),0) FROM ${table}`);
+            const copyTwice = async source => {
+                sql(`${LOOSE}INSERT INTO ${table} (${column}${type === 'plugin' ? ',disabled' : ''}) VALUES (${text(source)}${type === 'plugin' ? ',1' : ''})`);
+                const id = sql(`SELECT MAX(id) FROM ${table}`);
+                await duplicate(action, id);
+                await duplicate(action, id);
+                return read(column, `${table} WHERE id>${id} ORDER BY id`);
+            };
             try {
-                sql(`${LOOSE}INSERT INTO ${table} (${column}${type === 'plugin' ? ',disabled' : ''}) VALUES ('smoke_dup'${type === 'plugin' ? ',1' : ''})`);
-                let id = sql(`SELECT MAX(id) FROM ${table}`);
-                await duplicate(action, id);
-                await duplicate(action, id);
-                const short = copies(id);
-                sql(`${LOOSE}INSERT INTO ${table} (${column}${type === 'plugin' ? ',disabled' : ''}) VALUES ('${long}'${type === 'plugin' ? ',1' : ''})`);
-                id = sql(`SELECT MAX(id) FROM ${table}`);
-                await duplicate(action, id);
-                await duplicate(action, id);
-                seen[type] = [...short, ...copies(id)];
+                seen[type] = [...await copyTwice('smoke_dup'), ...await copyTwice(long)];
             } finally {
-                sql(`DELETE FROM ${table} WHERE ${own}`);
+                sql(`DELETE FROM ${table} WHERE id>${last}`);
             }
         }
         const want = [
@@ -51,14 +52,14 @@ async function checkDuplicate(browser, check) {
         check('複製: 要素の名前は、同じ名前があれば番号が付き、長ければ列の長さに収まる',
             Object.values(seen).every(names => JSON.stringify(names) === JSON.stringify(want)), JSON.stringify(seen));
 
-        sql(`${LOOSE}INSERT INTO ${content} (pagetitle,alias,published,template) VALUES ('${title}','smoke-dup',0,1)`);
+        sql(`${LOOSE}INSERT INTO ${content} (pagetitle,alias,published,template) VALUES (${text(title)},'smoke-dup',0,1)`);
         const id = sql(`SELECT MAX(id) FROM ${content}`);
         await duplicate(94, id);
-        const copied = sql(`SELECT pagetitle FROM ${content} WHERE id>${id}`);
+        const [copied] = read('pagetitle', `${content} WHERE id>${id}`);
         check('複製: 題名が上限の長さの文書も複製でき、題名は列の長さに収まる',
             copied === PREFIX + '題'.repeat(255 - PREFIX.length), copied.slice(0, 40));
     } finally {
-        sql(`DELETE FROM ${content} WHERE pagetitle LIKE '%題題題題%'`);
+        sql(`DELETE FROM ${content} WHERE id>${lastDocument}`);
         await page.context().close();
     }
 }
