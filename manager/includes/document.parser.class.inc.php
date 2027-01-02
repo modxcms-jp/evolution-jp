@@ -4151,20 +4151,24 @@ class DocumentParser
         }
 
         // get document (add so)
-        $_ = [];
         if ($this->isFrontend()) {
-            $_[] = 'sc.privateweb=0';
+            $access = $this->webDocumentAccessCondition('sc', $identifier);
         } else {
-            $_[] = 'sc.privatemgr=0';
+            $_ = ['sc.privatemgr=0'];
+            $docgrp = $this->getUserDocGroups();
+            if ($docgrp) {
+                $_[] = where_in('dg.`document_group`', $docgrp);
+            }
+            if ($this->session('mgrRole')) {
+                $_[] = sprintf('1=%d', (int)$this->session('mgrRole'));
+            }
+            $access = implode(' OR ', $_);
         }
-        $docgrp = $this->getUserDocGroups();
-        if ($docgrp) {
-            $_[] = where_in('dg.`document_group`', $docgrp);
+        $conditions = [where('`sc`.`id`', '=', (int)$identifier)];
+        if ($access !== '') {
+            $conditions[] = 'AND';
+            $conditions[] = '(' . $access . ')';
         }
-        if ($this->session('mgrRole')) {
-            $_[] = sprintf('1=%d', (int)$this->session('mgrRole'));
-        }
-        $access = implode(' OR ', $_);
 
         $result = db()->select(
             'sc.*',
@@ -4172,11 +4176,7 @@ class DocumentParser
                 '[+prefix+]site_content sc',
                 'LEFT JOIN [+prefix+]document_groups dg ON dg.document=sc.id'
             ],
-            [
-                where('`sc`.`id`', '=', (int)$identifier),
-                'AND',
-                '(' . $access . ')'
-            ],
+            $conditions,
             '',
             1
         );
@@ -4560,6 +4560,8 @@ class DocumentParser
         foreach ($ids as $i => $id) {
             $ids[$i] = trim($id);
         }
+        // getDocument() で今開いているページを読むとき（TV の読み込みなど）のため
+        $onlyId = count($ids) === 1 ? reset($ids) : 0;
 
         $where = [];
         if ($this->getUserDocGroups()) {
@@ -4569,18 +4571,16 @@ class DocumentParser
             }
             $where[] = sprintf('AND sc.deleted=%d', $deleted);
 
-            if ($this->session('mgrRole') != 1) {
-                if ($this->isFrontend()) {
-                    $where[] = sprintf(
-                        'AND (sc.privateweb=0 OR dg.document_group IN (%s))',
-                        implode(',', $this->getUserDocGroups())
-                    );
-                } else {
-                    $where[] = sprintf(
-                        'AND (sc.privatemgr=0 OR dg.document_group IN (%s))',
-                        implode(',', $this->getUserDocGroups())
-                    );
+            if ($this->isFrontend()) {
+                $access = $this->webDocumentAccessCondition('sc', $onlyId);
+                if ($access !== '') {
+                    $where[] = 'AND ' . $access;
                 }
+            } elseif ($this->session('mgrRole') != 1) {
+                $where[] = sprintf(
+                    'AND (sc.privatemgr=0 OR dg.document_group IN (%s))',
+                    implode(',', $this->getUserDocGroups())
+                );
             }
             if ($extra_where) {
                 $where[] = sprintf('AND %s', $extra_where);
@@ -4604,12 +4604,13 @@ class DocumentParser
             }
             $where[] = sprintf('AND deleted=%d', $deleted);
 
-            if ($this->session('mgrRole') != 1) {
-                if ($this->isFrontend()) {
-                    $where[] = 'AND privateweb=0';
-                } else {
-                    $where[] = 'AND privatemgr=0';
+            if ($this->isFrontend()) {
+                $access = $this->webDocumentAccessCondition('', $onlyId);
+                if ($access !== '') {
+                    $where[] = 'AND ' . $access;
                 }
+            } elseif ($this->session('mgrRole') != 1) {
+                $where[] = 'AND privatemgr=0';
             }
             if ($extra_where) {
                 $where[] = sprintf('AND %s', $extra_where);
@@ -4689,8 +4690,16 @@ class DocumentParser
             return false;
         }
 
-        // get document groups for current user
-        $docgrp = $this->getUserDocGroups();
+        if ($this->isFrontend()) {
+            $access = $this->webDocumentAccessCondition('sc', $docid);
+        } else {
+            $docgrp = $this->getUserDocGroups();
+            $access = sprintf(
+                "1='%s' OR sc.privatemgr='0' %s",
+                $this->session('mgrRole'),
+                $docgrp ? sprintf('OR dg.document_group IN (%s)', implode(',', $docgrp)) : ''
+            );
+        }
 
         $result = db()->select(
             $this->join(
@@ -4706,17 +4715,10 @@ class DocumentParser
                 'LEFT JOIN [+prefix+]document_groups dg on dg.document=sc.id'
             ],
             sprintf(
-                "(sc.id='%s' %s) AND (%s %s)",
+                "(sc.id='%s' %s)%s",
                 $docid,
                 ($activeOnly == 1) ? "AND sc.published=1 AND sc.deleted='0'" : '',
-                $this->isFrontend() ?
-                    "sc.privateweb='0'"
-                    :
-                    sprintf(
-                        "1='%s' OR sc.privatemgr='0'",
-                        $this->session('mgrRole')
-                    ),
-                ($docgrp) ? sprintf("OR dg.document_group IN (%s)", implode(',', $docgrp)) : ''
+                $access !== '' ? " AND ({$access})" : ''
             ),
             '',
             1
@@ -5782,6 +5784,35 @@ class DocumentParser
             $_SESSION['mgrDocgrpNames'] = $dgn;
         }
         return $dgn;
+    }
+
+    /**
+     * 公開側で見せてよい文書の条件（SQL の式。条件なしは空文字）。公開側の取得の関数はすべてこれを使う。
+     * Web 側で非公開でない文書と、所属するグループの文書に絞る。
+     * 管理画面にログイン中の管理者（ロール 1）にも同じ条件を使い、今開いているページを 1 件で読むときだけ外す
+     * （一覧や埋め込みに非公開の文書を混ぜると、訪問者の見る画面と変わり、ページのキャッシュにも入る）
+     *
+     * @param string $alias site_content の別名。document_groups は dg で結合しておく。空なら結合なしで、所属は見ない
+     * @param int|string $docid 1 件だけを読むときの文書の ID
+     */
+    public function webDocumentAccessCondition(string $alias = 'sc', $docid = 0): string
+    {
+        if (
+            (int)$docid > 0
+            && (int)$docid === (int)$this->documentIdentifier
+            && $this->session('mgrRole') == 1
+        ) {
+            return '';
+        }
+        if ($alias === '') {
+            return 'privateweb=0';
+        }
+        $condition = "{$alias}.privateweb=0";
+        $groups = $this->getUserDocGroups();
+        if (!$groups) {
+            return $condition;
+        }
+        return sprintf('(%s OR dg.document_group IN (%s))', $condition, implode(',', array_map('intval', $groups)));
     }
 
     # Remove unwanted html tags and snippet, settings and tags

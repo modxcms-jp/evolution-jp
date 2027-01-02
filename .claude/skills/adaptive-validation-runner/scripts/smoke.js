@@ -7,6 +7,7 @@ const {
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
 const { checkRestore } = require('./smoke-restore');
+const { checkPrivateDocs } = require('./smoke-private-docs');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -250,6 +251,7 @@ function check(name, ok, detail = '') {
 
         // 2-99. アップデート前のスナップショットのリストア
         await checkRestore(browser, check);
+        await checkPrivateDocs(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
         await clearMail();
