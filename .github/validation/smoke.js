@@ -4,7 +4,7 @@
 // EVO_FAILURE_DIR=<ディレクトリ> を渡すと、失敗した検査ごとに直近の通信の一覧と画面写真を残す（CI は成果物に上げる）
 const { [process.env.EVO_BROWSER || 'chromium']: browserType } = require('playwright');
 const {
-    config, newPage, waitForIdle, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec, passwordHash,
+    config, newPage, waitForIdle, login, openSystemSettings, shellState, isSafeModeLogin, clearMail, latestMail, sql, clickAlertOk, refreshCache, sleep, appExec, passwordHash,
     recordFailure, flushFailures, reportNetworkChange,
 } = require('./lib');
 const { checkCache } = require('./smoke-cache');
@@ -3247,7 +3247,6 @@ function updateRecord(tags) {
         {
             const screens = [
                 ['リソース', 'index.php?a=4', 'mutate', { pagetitle: 'smoke dirty', pub_date: 'xx' }],
-                ['システム設定', 'index.php?a=17', 'settings', { site_name: 'smoke dirty', filemanager_path: '/smoke-none/' }],
                 ['管理ユーザー', 'index.php?a=11', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
                 ['Web ユーザー', 'index.php?a=87', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
                 ['プロフィール', 'index.php?a=74', 'userform', { fullname: 'smoke dirty', email: 'xx' }],
@@ -3273,7 +3272,7 @@ function updateRecord(tags) {
                 }
                 await page.evaluate(() => { window.documentDirty = false; });
             }
-            check('保存のエラーで入力を戻した画面（リソース・システム設定・ユーザー）は、documentDirty が true になる', wrong.length === 0, JSON.stringify(wrong));
+            check('保存のエラーで入力を戻した画面（リソース・ユーザー）は、documentDirty が true になる', wrong.length === 0, JSON.stringify(wrong));
             await page.goto(config.manager);
             await waitForIdle(page);
         }
@@ -3476,7 +3475,7 @@ function updateRecord(tags) {
         await phoneMenuItem.last().click();
         await page.waitForFunction(() => new URLSearchParams(location.search).get('a') !== '27', null, { timeout: 10000 }).catch(() => {});
         phoneBar.moved = new URL(page.url()).searchParams.get('a') !== '27';
-        await page.goto(config.manager + 'index.php?a=17');
+        await page.goto(config.manager + 'index.php?a=11');
         await waitForIdle(page);
         phoneBar.fits = await page.evaluate(() => !document.getElementById('mainPane').classList.contains('is-actions-folded'));
         // タブが 1 段に入らない画面では、開いているタブの名前のボタンから切り替える。広げるとタブの行に戻る
@@ -3523,7 +3522,7 @@ function updateRecord(tags) {
             });
         };
         await page.setViewportSize({ width: 480, height: 800 });
-        const narrow = { settings: await narrowPane('a=17'), list: await narrowPane('a=120&id=0') };
+        const narrow = { form: await narrowPane('a=74'), list: await narrowPane('a=120&id=0') };
         // スマートフォンは viewport の指定が無いと約 980px の幅で描くので、狭い幅の規則が効かない。窓を狭めるだけの検査では気づけない
         narrow.viewport = await page.locator('head meta[name="viewport"][content*="width=device-width"]').count();
         await page.locator('.has-cards tbody [data-row-menu]').first().click({ button: 'right' });
@@ -3544,7 +3543,7 @@ function updateRecord(tags) {
         await page.waitForFunction(() => !document.getElementById('mainPane').classList.contains('is-narrow'), null, { timeout: 5000 }).catch(() => {});
         narrow.back = await page.evaluate(() => getComputedStyle(document.querySelector('.has-cards tbody tr')).display);
         check('狭い幅の表とフォーム: はみ出さずにカードと縦積みになり、カードでも行のメニュー・選択・並べ替えが使え、広げると表に戻る',
-            narrow.settings.narrow && narrow.settings.overflow <= 0 && narrow.settings.stacked === true
+            narrow.form.narrow && narrow.form.overflow <= 0 && narrow.form.stacked === true
             && narrow.list.narrow && narrow.list.overflow <= 0 && narrow.list.card === true
             && narrow.viewport === 1 && narrow.menu === 1 && narrow.selected && narrow.sorted === 1 && narrow.back === 'table-row', JSON.stringify(narrow));
         // 帯の位置を「サイドバーの上」にすると、サイドバーの上に横に並び、閉じると左端の縦に戻る。設定はプロフィールで選んで保存する
@@ -3722,14 +3721,13 @@ function updateRecord(tags) {
         try {
             sql(`REPLACE INTO ${config.tablePrefix}system_settings (setting_name, setting_value) VALUES ('base_url', '/smoke-old')`);
             await refreshCache(page);
-            await page.goto(config.manager + 'index.php?a=17');
-            await waitForIdle(page);
+            await openSystemSettings(page);
             baseUrlState.inputs = await page.locator('[name="base_url"]').count();
             sloganBefore = await page.$eval('[name="site_slogan"]', el => { const before = el.value; el.value = 'smoke base url'; return before; });
             baseUrlState.shown = await page.locator('[data-field="base_url"] code').textContent({ timeout: 3000 }).catch(() => null);
             await Promise.all([
                 page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('index.php'), { timeout: 15000 }),
-                page.click('li.primary a'),
+                page.click('#evoShellModalFooter li.primary a'),
             ]);
             await waitForIdle(page);
             baseUrlState.saved = sql(`SELECT setting_value FROM ${config.tablePrefix}system_settings WHERE setting_name='site_slogan'`).trim();
@@ -4263,6 +4261,10 @@ function updateRecord(tags) {
             };
 
             const open = async (p, query) => {
+                if (query === 'a=17') {
+                    await openSystemSettings(p);
+                    return;
+                }
                 await p.goto(config.manager + 'index.php?' + query);
                 await waitForIdle(p);
             };
@@ -4463,10 +4465,11 @@ function updateRecord(tags) {
                 for (const value of [1, 0]) {
                     await useUdperms(value);
                     const pairs = await formPairs(sp, 'a=17', 'form[name="settings"]');
-                    const disabled = await sp.$$eval('#mainPane input[name="use_udperms"]', els => els.length === 2 && els.every(el => el.disabled));
+                    const disabled = await sp.$$eval('#evoShellModalBody input[name="use_udperms"]', els => els.length === 2 && els.every(el => el.disabled));
                     await send(sp, 'index.php', change(pairs, { site_name: 'smoke grant site' }));
                     const omitted = settingValue('use_udperms');
-                    await send(sp, 'index.php', change(pairs, { use_udperms: 1 - value }));
+                    // 前の保存で設定が変わったので、読み直してから送る
+                    await send(sp, 'index.php', change(await formPairs(sp, 'a=17', 'form[name="settings"]'), { use_udperms: 1 - value }));
                     switched.push({ disabled, omitted, sent: settingValue('use_udperms'), expected: String(value) });
                     check(`権限を渡せる範囲: 管理者でない人の設定の保存は、文書グループの機能（${value}）を変えない`,
                         disabled && omitted === String(value) && settingValue('use_udperms') === String(value), JSON.stringify(switched));
@@ -4557,7 +4560,7 @@ function updateRecord(tags) {
                 await open(asName.protected, 'a=86');
                 const roleLink = await asName.protected.locator('#mainPane a[href="index.php?id=1&a=35"]').count();
                 await open(asName.protected, 'a=17');
-                const defaults = await asName.protected.$$eval('#mainPane select[name="default_role"] option', els => els.map(el => el.value));
+                const defaults = await asName.protected.$$eval('#evoShellModalBody select[name="default_role"] option', els => els.map(el => el.value));
                 await open(asName.protected, 'a=2');
                 const warned = (await asName.protected.locator('#mainPane').innerHTML()).includes('特権ロールでログインしています');
                 check('管理者のロール: ロール 1 も一覧から編集でき、ロールの初期値に選べ、ログインしても警告は出ない',

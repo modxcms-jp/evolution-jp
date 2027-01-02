@@ -31,6 +31,9 @@ final class EvoSettingsForm
         'webpwdreminder_message' => 'system_email_webreminder',
     ];
 
+    /** パスの設定（欄には設置先を置き換え文字にして出す） */
+    private const PATH_KEYS = ['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'];
+
     /** @var array */
     private $tabs;
     /** @var array */
@@ -92,15 +95,18 @@ final class EvoSettingsForm
     {
         $values = $stored;
 
-        foreach (['filemanager_path', 'rb_base_dir', 'export_dir', 'snapshot_path'] as $key) {
+        foreach (self::PATH_KEYS as $key) {
             if (isset($values[$key])) {
                 $values[$key] = self::tokenizePath((string)$values[$key]);
             }
         }
 
         if (manager()->hasFormValues()) {
-            manager()->markFormRestored();
             foreach (self::restoredValues(manager()->loadFormValues()) as $key => $value) {
+                // 複数のチェックボックスは配列で届くので、保存の形（「,」でつないだ文字列）にして戻す
+                if (is_array($value) && $value === array_filter($value, 'is_scalar')) {
+                    $value = implode(',', $value);
+                }
                 if (is_scalar($value)) {
                     $values[$key] = (string)$value;
                 }
@@ -111,6 +117,123 @@ final class EvoSettingsForm
             $values['site_url'] = MODX_SITE_URL;
         }
         return $values;
+    }
+
+    /** セッションに控える、表示したときの値の数（タブごとに 1 つ使う） */
+    private const SNAPSHOT_LIMIT = 10;
+
+    /**
+     * 画面で扱う設定の、保存値の項目ごとのハッシュ [キー => ハッシュ]。画面を表示したあとに、ほかの人が
+     * 変えた項目を、保存のときに知る。毎回自動で決まる値と、画面の外で書く値（recent_update など）は含めない
+     *
+     * @param array $stored      storedValues() の結果
+     * @param array $pluginNames プラグインの欄の名前
+     */
+    public static function snapshot(array $stored, array $pluginNames): array
+    {
+        $names = $pluginNames;
+        $rows = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (isset($row['key']) && $row['type'] !== 'static') {
+                $names[] = $row['key'];
+                $rows[$row['key']] = $row;
+            }
+        }
+        $snapshot = [];
+        foreach (array_diff(array_unique($names), ['site_url', 'base_url']) as $name) {
+            $snapshot[$name] = hash('sha256', self::screenValue($rows[$name] ?? ['key' => $name], $stored));
+        }
+        return $snapshot;
+    }
+
+    /**
+     * snapshot() を取ったあとに値が変わった項目のキー
+     *
+     * @param array $stored storedValues() の結果
+     */
+    public static function changedKeys(array $snapshot, array $stored): array
+    {
+        $now = self::snapshot($stored, array_map('strval', array_keys($snapshot)));
+        $changed = [];
+        foreach ($snapshot as $name => $hash) {
+            if ($hash !== $now[$name]) {
+                $changed[] = (string)$name;
+            }
+        }
+        return $changed;
+    }
+
+    /**
+     * 画面に出して、そのまま保存すると入る値。行が無い・空の項目は画面に出る既定値にする
+     * （ほかの人が何も変えずに保存しただけの項目を、変わったと扱わないため）
+     */
+    private static function screenValue(array $row, array $stored): string
+    {
+        $key = $row['key'];
+        $value = $stored[$key] ?? '';
+        $value = is_scalar($value) ? (string)$value : '';
+        if ($value === '') {
+            $form = new self([], $stored, $stored);
+            $missing = !isset($stored[$key]);
+            if (isset($row['default'])) {
+                $value = (string)$form->resolve($row['default']);
+            } elseif ($missing && ($row['type'] ?? '') === 'lang_text') {
+                $value = (string)lang($row['langKey']);
+            } elseif ($missing && ($row['type'] ?? '') === 'select') {
+                // 選んだ値の無い select は、ブラウザが先頭の選択肢を送る
+                $options = $form->resolve($row['options'] ?? []);
+                $value = is_array($options) ? (string)key($options) : '';
+            }
+        }
+        // 複数行の欄は、ブラウザが改行を CRLF にして送る
+        $value = str_replace("\r\n", "\n", $value);
+        return in_array($key, self::PATH_KEYS, true) ? self::tokenizePath($value) : $value;
+    }
+
+    /**
+     * 表示した画面の snapshot() をセッションに控え、画面に持たせる番号を返す。値は HTML に出さない
+     */
+    public static function rememberSnapshot(array $snapshot): string
+    {
+        $id = bin2hex(random_bytes(16));
+        $snapshots = (array)sessionv('settingsSnapshots', []) + [$id => $snapshot];
+        sessionv('*settingsSnapshots', array_slice($snapshots, -self::SNAPSHOT_LIMIT, null, true));
+        return $id;
+    }
+
+    /** 控えた snapshot()。ログインし直したなどで残っていなければ null */
+    public static function recallSnapshot(string $id): ?array
+    {
+        $snapshots = (array)sessionv('settingsSnapshots', []);
+        return $snapshots[$id] ?? null;
+    }
+
+    /**
+     * 画面の項目名。項目名の無いキー（プラグインの欄）は、キーのまま
+     */
+    public static function labels(array $keys): array
+    {
+        $labels = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (isset($row['key'], $row['label'])) {
+                $labels[$row['key']] = rtrim(strip_tags($row['label']), ':：');
+            }
+        }
+        return array_map(static function ($key) use ($labels) {
+            return ($labels[$key] ?? '') !== '' ? $labels[$key] : $key;
+        }, $keys);
+    }
+
+    /** システム設定の、複数のチェックボックスの行のキー */
+    public static function checkboxNames(): array
+    {
+        $names = [];
+        foreach (self::scopeRows('system') as $row) {
+            if (($row['type'] ?? '') === 'checkboxes') {
+                $names[] = $row['key'];
+            }
+        }
+        return $names;
     }
 
     /** 設置先の中のパスを、置き換え文字で始まる形にする */
@@ -1064,6 +1187,9 @@ final class EvoSettingsForm
         $attr = $row['attr'] ?? [];
         if (!$this->isSystem()) {
             $attr = array_merge($attr, $row['userAttr'] ?? []);
+        } elseif (!empty($row['needsCleanPane'])) {
+            // 保存している値。欄の値がこれと違う保存は、背後の画面に書きかけがあるうちは送らない（shell.js）
+            $attr['data-needs-clean-pane'] = self::screenValue($row, $this->stored);
         }
         return $this->attributes($attr);
     }

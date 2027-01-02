@@ -10,13 +10,26 @@ if (!evo()->hasPermission('settings')) {
 require_once MODX_CORE_PATH . 'special_pages.class.inc.php';
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
-$warnings = warnings();
+$stored = EvoSettingsForm::storedValues();
+// 画面を表示したあとに、ほかの人か別のタブが変えた項目。控えが無ければ（ログインし直したなど）分からないので null
+$snapshot = EvoSettingsForm::recallSnapshot(post_strvar('settings_snapshot'));
+$changed = $snapshot === null ? null : EvoSettingsForm::changedKeys($snapshot, $stored);
+
+$warnings = warnings($stored, $changed);
 if ($warnings) {
-    manager()->saveFormValues(17);
-    evo()->webAlertAndQuit(implode("\n", $warnings), 'index.php?a=17');
+    // 入力を残して画面へ戻し、理由をダイアログで出す（画面は本文に重ねたモーダルなので、ページ全体の応答を返さない）
+    keepInput((array)$changed);
+    sessionv('*mgrFormValues.17.settings_snapshot', EvoSettingsForm::rememberSnapshot(
+        EvoSettingsForm::snapshot($stored, (array)sessionv('pluginSettingNames.system', []))
+    ));
+    manager()->noticeDialog(implode('<br>', array_map(static function ($warning) {
+        return nl2br(hsc($warning));
+    }, $warnings)), lang('warning'));
+    header('Location: index.php?a=17');
     exit;
 }
 
+$before = EvoSettingsForm::storedValues();
 $managerPath = evo()->getManagerPath();
 
 if (!save_settiongs()) {
@@ -46,8 +59,38 @@ if ($newManagerPath !== $managerPath) {
     header("Location: {$newManagerPath}index.php?a=2&refresh=reload");
     return;
 }
-header("Location: index.php?a=7&refresh=page");
+// 画面の枠（言語・テーマ・帯・ツリー）に効く設定を変えたときは、管理画面ごと読み直す
+$after = EvoSettingsForm::storedValues();
+foreach (['manager_language', 'manager_theme', 'manager_direction', 'modx_charset', 'manager_activity_bar',
+             'manager_tree_narrow', 'tree_pane_open_default'] as $key) {
+    if ((string)($before[$key] ?? '') !== (string)($after[$key] ?? '')) {
+        header('Location: index.php?a=2&refresh=reload');
+        return;
+    }
+}
+header('Location: index.php?a=17&refresh=all');
 
+
+/**
+ * 戻った画面に出す入力を残す。ほかで変わった項目は残さず、今の保存値を出す
+ */
+function keepInput(array $changed): void
+{
+    // 全部外したチェックボックスは届かないので、空として残す
+    $unchecked = array_intersect(
+        array_diff(EvoSettingsForm::checkboxNames(), array_keys(postv())),
+        (array)sessionv('settingsScreenFields', [])
+    );
+    manager()->saveFormValues(17, array_fill_keys($unchecked, ''));
+
+    // パスワードの欄は伏せ字で出し直すので、打った値をセッションに残さない
+    $drop = array_merge($changed, ['smtppw']);
+    // 既定のテンプレートがほかで変わったら、前の値を元にした一括変更の選択も残さない
+    if (in_array('default_template', $changed, true)) {
+        $drop[] = 'reset_template';
+    }
+    sessionv('*mgrFormValues.17', array_diff_key((array)sessionv('mgrFormValues.17', []), array_flip($drop)));
+}
 
 function setPermission()
 {
@@ -106,9 +149,10 @@ function formv($key, $default = null)
     return postv($key, $default);
 }
 
-function warnings()
+function warnings(array $stored, ?array $changed)
 {
-    $warnings = EvoSettingsForm::problems(postv(), EvoSettingsForm::storedValues());
+    // ほかで変わった項目は、届いた値を使わずに今の値を出すので、値の決まりを確かめない
+    $warnings = EvoSettingsForm::problems(array_diff_key(postv(), array_flip((array)$changed)), $stored);
     if (!is_dir(str_replace('[(base_path)]', MODX_BASE_PATH, formv('filemanager_path')))) {
         $warnings[] = lang('configcheck_filemanager_path');
     }
@@ -126,7 +170,7 @@ function warnings()
         $warnings[] = evo()->parseText(lang('snapshot_path_invalid'), ['snapshot_path' => $snapshotStore->dir()]);
     }
     foreach (EvoSpecialPages::all() as $key => [$name, $titleKey]) {
-        $warning = invalidPageWarning($key, lang($titleKey));
+        $warning = in_array($key, (array)$changed, true) ? '' : invalidPageWarning($key, lang($titleKey));
         if ($warning) {
             $warnings[] = $warning;
         }
@@ -138,7 +182,7 @@ function warnings()
     // 管理画面の URL を変えるときも、フレンドリー URL と同じ書き換えの規則が要る
     $managerRenamed = !in_array(trim(post_strvar('manager_url_name')), ['', 'manager'], true);
     if (post_strvar('friendly_urls') !== '1' && !$managerRenamed) {
-        return $warnings;
+        return withConflict($warnings, $changed);
     }
 
     require_once MODX_CORE_PATH . 'htaccess.class.inc.php';
@@ -149,6 +193,24 @@ function warnings()
         $warnings[] = lang('settings_friendlyurls_alert2');
     } elseif ($managerRenamed && $result === EvoHtaccess::NO_SAMPLE && preg_match('/Apache|LiteSpeed/i', serverv('SERVER_SOFTWARE', ''))) {
         $warnings[] = lang('settings_friendlyurls_alert');
+    }
+    return withConflict($warnings, $changed);
+}
+
+/**
+ * 入力の誤りの理由に、ほかで変わった項目の知らせを足す。保存しないときは、打ったパスワードが残らないことも知らせる
+ */
+function withConflict(array $warnings, ?array $changed): array
+{
+    if ($changed === null) {
+        $warnings[] = lang('settings_changes_unknown');
+    } elseif ($changed) {
+        $warnings[] = sprintf(lang('settings_changed_by_others'), implode("\n", array_map(static function ($label) {
+            return "・{$label}";
+        }, EvoSettingsForm::labels($changed))));
+    }
+    if ($warnings && post_strvar('smtppw', EvoSettingsForm::PASSWORD_MASK) !== EvoSettingsForm::PASSWORD_MASK) {
+        $warnings[] = lang('settings_password_not_kept');
     }
     return $warnings;
 }
@@ -213,7 +275,7 @@ function logUnknownKeys(array $allowed): void
         array_map('strval', array_keys(postv())),
         $allowed,
         (array)sessionv('settingsScreenFields', []),
-        ['a', 'csrf_token']
+        ['a', 'csrf_token', 'settings_snapshot']
     );
     if (!$unknown) {
         return;

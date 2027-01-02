@@ -11,6 +11,7 @@ if (!window.EvoMoveDocument) {
         function showParent(pId, pName) {
             const f = form();
             f.elements.new_parent.value = pId;
+            window.documentDirty = true;
             const label = document.getElementById('parentName');
             const id = document.createElement('b');
             id.textContent = pId;

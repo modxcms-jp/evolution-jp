@@ -25,7 +25,7 @@ const { chromium } = require('playwright');
 const { config, login, waitForIdle, clickAlertOk, sql, refreshCache } = require('../../../../.github/validation/lib');
 
 // 毎回変わる値は伏せる（保存後の画面に出る sessToken も含む）
-const MASK_NAMES = ['csrf_token', 'sessToken'];
+const MASK_NAMES = ['csrf_token', 'sessToken', 'settings_snapshot'];
 
 function parseArgs(argv) {
     const opts = { width: 1280 };
@@ -51,10 +51,10 @@ function readFill(arg) {
     return JSON.parse(text);
 }
 
-// ページの中で動かす: 対象のフォームを選ぶ（.tab-pane を持つもの、無ければ #mainPane の中、無ければ最初）
+// ページの中で動かす: 対象のフォームを選ぶ（モーダルの中、無ければ .tab-pane を持つもの、無ければ #mainPane の中、無ければ最初）
 function pickForm() {
     const forms = Array.from(document.forms);
-    return forms.find(f => f.querySelector('.tab-pane')) || forms.find(f => f.closest('#mainPane')) || forms[0];
+    return forms.find(f => f.closest('#evoShellModalBody')) || forms.find(f => f.querySelector('.tab-pane')) || forms.find(f => f.closest('#mainPane')) || forms[0];
 }
 
 // ページの中で動かす: 欄の一覧を取る
@@ -201,7 +201,11 @@ function writeJson(file, data) {
         page.on('dialog', d => d.accept().catch(() => {}));
         await page.goto(config.manager + opts.path);
         await waitForIdle(page);
-        await page.waitForSelector('form', { state: 'attached', timeout: 15000 });
+        // モーダルで開く画面（システム設定など）は、ダッシュボードの上に重なるフォームを待つ
+        const action = Number(new URL(opts.path, config.manager).searchParams.get('a'));
+        const inModal = await page.evaluate(a => !!window.EvoShell?.modalScreens?.includes(a), action);
+        await page.waitForSelector(inModal ? '#evoShellModalBody form' : 'form', { state: 'attached', timeout: 15000 });
+        await waitForIdle(page);
 
         if (opts.shots) {
             fs.mkdirSync(opts.shots, { recursive: true });
@@ -251,9 +255,12 @@ function writeJson(file, data) {
 
         if (opts.submit) {
             // シェルの中のフォーム（sortFrm など）は保存後も残るので、#mainPane の中にフォームがあればその中のフォームだけに印を付ける（無ければすべて）
-            await page.evaluate(() => Array.from(document.forms)
-                .filter(f => !document.querySelector('#mainPane form') || f.closest('#mainPane'))
-                .forEach(f => { f.dataset.snapOld = '1'; }));
+            await page.evaluate(() => {
+                const area = ['#evoShellModalBody', '#mainPane'].find(id => document.querySelector(`${id} form`));
+                Array.from(document.forms)
+                    .filter(f => !area || f.closest(area))
+                    .forEach(f => { f.dataset.snapOld = '1'; });
+            });
             await page.click(opts.submit);
             const until = Date.now() + 30000;
             let done = false;

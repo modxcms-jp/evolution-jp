@@ -257,4 +257,101 @@ final class SettingsFormTest extends TestCase
             $this->defaults([['key' => 'manager_theme', 'type' => 'text', 'scope' => ['user']]], [], 'user')
         );
     }
+
+    private function defineSiteUrls(): void
+    {
+        foreach (['MODX_BASE_URL' => '/', 'MODX_SITE_URL' => 'http://example.com/', 'MODX_BASE_PATH' => dirname(__DIR__, 2) . '/'] as $name => $value) {
+            if (!defined($name)) {
+                define($name, $value);
+            }
+        }
+    }
+
+    /** EvoSettingsForm::storedValues() と同じ形（DB の行に default.config.php を下敷きにする） */
+    private function storedValues(array $rows): array
+    {
+        return array_merge(
+            include __DIR__ . '/../../manager/includes/default.config.php',
+            ['default_role' => '2'],
+            $rows
+        );
+    }
+
+    public function testSnapshotReportsOnlyChangedScreenValues(): void
+    {
+        $this->defineSiteUrls();
+        $stored = $this->storedValues(['site_name' => 'A', 'smtppw' => 'secret', 'site_url' => 'http://a/', 'base_url' => '/', 'recent_update' => '1']);
+        $snapshot = EvoSettingsForm::snapshot($stored, ['smoke_plugin']);
+        $changed = static function (array $values) use ($stored, $snapshot): array {
+            return EvoSettingsForm::changedKeys($snapshot, $values + $stored);
+        };
+
+        $this->assertSame([], $changed([]));
+        // 毎回自動で決まる値と、画面の外で書く値は見ない
+        $this->assertSame([], $changed(['site_url' => 'http://b/', 'base_url' => '/b/', 'recent_update' => '2']));
+        // 行が無い値が空になっても、変わったとは扱わない
+        $this->assertSame([], $changed(['smoke_plugin' => '']));
+        $this->assertEqualsCanonicalizing(
+            ['site_name', 'smtppw', 'smoke_plugin'],
+            $changed(['site_name' => 'B', 'smtppw' => 'other', 'smoke_plugin' => 'x'])
+        );
+        // 値そのものは控えない
+        $this->assertNotContains('secret', $snapshot);
+    }
+
+    public function testSnapshotComparesMissingRowsAsShownOnScreen(): void
+    {
+        $this->defineSiteUrls();
+        // 新しく入れたサイト。行が無く、default.config.php の値（絶対パス）が下敷き
+        $stored = $this->storedValues(['filemanager_path' => MODX_BASE_PATH, 'rb_base_dir' => MODX_BASE_PATH . 'content/']);
+        $snapshot = EvoSettingsForm::snapshot($stored, []);
+        // ほかの人が何も変えずに保存すると、画面に出ている値が行に入る
+        $saved = [
+            'filemanager_path' => '[(base_path)]',
+            'rb_base_dir' => '[(base_path)]content/',
+            'email_method' => 'mail',
+            'emailsubject' => lang('emailsubject_default'),
+        ];
+        $this->assertSame([], EvoSettingsForm::changedKeys($snapshot, $saved + $stored));
+        // 複数行の欄は、何も変えずに保存すると改行が CRLF になる
+        $mail = EvoSettingsForm::snapshot(['site_slogan' => "a\nb"] + $stored, []);
+        $this->assertSame([], EvoSettingsForm::changedKeys($mail, ['site_slogan' => "a\r\nb"] + $stored));
+        $this->assertEqualsCanonicalizing(
+            ['filemanager_path', 'email_method'],
+            EvoSettingsForm::changedKeys($snapshot, ['filemanager_path' => '[(base_path)]assets/', 'email_method' => 'smtp'] + $saved + $stored)
+        );
+    }
+
+    public function testSnapshotIsKeptPerScreenInSession(): void
+    {
+        $saved = $_SESSION ?? null;
+        $_SESSION = [];
+        $first = EvoSettingsForm::rememberSnapshot(['site_name' => '1']);
+        $second = EvoSettingsForm::rememberSnapshot(['site_name' => '2']);
+        $this->assertSame(['site_name' => '1'], EvoSettingsForm::recallSnapshot($first));
+        $this->assertSame(['site_name' => '2'], EvoSettingsForm::recallSnapshot($second));
+        $this->assertNull(EvoSettingsForm::recallSnapshot('unknown'));
+
+        // 控えは新しいものから 10 件
+        for ($i = 0; $i < 9; $i++) {
+            EvoSettingsForm::rememberSnapshot([]);
+        }
+        $this->assertNull(EvoSettingsForm::recallSnapshot($first));
+        $this->assertSame(['site_name' => '2'], EvoSettingsForm::recallSnapshot($second));
+
+        if ($saved === null) {
+            unset($_SESSION);
+        } else {
+            $_SESSION = $saved;
+        }
+    }
+
+    public function testLabelsFallBackToSettingKey(): void
+    {
+        $this->defineSiteUrls();
+        $GLOBALS['_lang']['sitename_title'] = 'サイト名：';
+        $labels = EvoSettingsForm::labels(['smoke_plugin']);
+        $this->assertSame(['smoke_plugin'], $labels);
+        $this->assertContains('api_public_tvs', EvoSettingsForm::checkboxNames());
+    }
 }

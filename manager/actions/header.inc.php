@@ -77,12 +77,14 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
         if (window.EvoShell) {
             EvoShell.unsavedMessage = <?= js_literal(lang('warning_not_saved')) ?>;
             EvoShell.moreActionsLabel = <?= js_literal(lang('more_actions')) ?>;
+            EvoShell.modalScreens = <?= js_value(array_values(ManagerAPI::MODAL_SCREENS)) ?>;
             EvoShell.closeLabel = <?= js_literal(lang('close')) ?>;
             EvoShell.networkErrorMessage = <?= js_literal(lang('shell_network_error')) ?>;
             EvoShell.sessionExpiredMessage = <?= js_literal(lang('shell_session_expired')) ?>;
             EvoShell.saveRejectedMessage = <?= js_literal(lang('shell_save_rejected')) ?>;
             EvoShell.sessionLostMessage = <?= js_literal(lang('shell_session_lost')) ?>;
             EvoShell.sessionRenewedMessage = <?= js_literal(lang('shell_session_renewed')) ?>;
+            EvoShell.paneDirtyMessage = <?= js_literal(lang('shell_pane_dirty')) ?>;
         }
         EvoDialog.cancelLabel = <?= js_literal(lang('cancel')) ?>;
         EvoDialog.closeLabel = <?= js_literal(lang('close')) ?>;
@@ -114,7 +116,6 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
         window.evoBindDirtyTracking = function (action) {
             switch (parseInt(action, 10)) {
                 case 27:
-                case 17:
                 case 4:
                 case 87:
                 case 88:
@@ -160,7 +161,7 @@ require_once MODX_MANAGER_PATH . 'media/browser/evo/lib/BrowserModules.php';
         });
 
         window.addEventListener('beforeunload', function(e) {
-            if (documentDirty) {
+            if (documentDirty || (window.EvoShell && EvoShell.isModalUnsaved())) {
                 // 戻り値だけでは確認が出ないため、preventDefault と returnValue も使う
                 var message = window.EvoShell ? window.EvoShell.unsavedMessage : <?= js_literal(lang('warning_not_saved')) ?>;
                 e.preventDefault();

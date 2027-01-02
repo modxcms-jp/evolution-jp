@@ -89,6 +89,16 @@ TopicPath 2.0.4（2023-12）で引数の名前を `&stopIds` に変えたあと�
 
 PR・Issue: #2680
 
+### システム設定をモーダルで開く
+
+システム設定（`a=17`）は、本文でなくシェルのモーダルに出す（#2680）。URL を直接開くと、ダッシュボードの上に開く（`index.php?a=2&open=settings`）。警告: なし（画面の HTML と URL の動きなので、ログには出ない）。設定のキー・欄の名前・プラグインのイベントは変わらない。
+
+- プラグインが設定画面に出す HTML や JS は、`#mainPane` の中にあることを前提にしない（モーダルの本文は `#evoShellModalBody`）
+- 保存していない入力の確認は、欄の `input`・`change` で判定する。`documentDirty` は使わない。欄の値を JS で書き換える処理は、どちらかを発火する
+- 言語の文言 `lock_settings_msg`（ほかの人がシステム設定を開いているときの知らせ）は無くなった。同時の変更は、保存のときに知らせる
+
+PR・Issue: #2680
+
 ### 管理画面の素材の URL
 
 `manager_asset()`・`manager_style_image_path()`・`manager_style_image_file()`・`manager_style_image_url()`・`style()` の画像の値（`style('tree_folder')` など）・`[+style_images_path+]` などは、`/manager/` から始まる URL を返すようになった。1.3 までは `manager/` からの相対パス（`manager_style_image_url()` はホスト名を含む URL）だった。管理画面の URL を変えられるようにするため（#672）。警告: なし。

@@ -733,6 +733,25 @@ body.evo-shell #evoShellModal {
     box-sizing: border-box;
 }
 
+/* 大きいモーダル（断片のフォームの data-modal-size="large"）。中身で高さが変わらないように固定する */
+body.evo-shell #evoShellModal.is-large {
+    width: min(1200px, 90vw);
+    max-width: none;
+    height: 85vh;
+    max-height: none;
+}
+
+body.evo-shell.is-phone #evoShellModal.is-large {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+}
+
+/* 未保存を確かめる画面は、フォーカスの行き先が無いとき、モーダル自体に当てる */
+body.evo-shell #evoShellModal:focus {
+    outline: none;
+}
+
 /* 見出しの帯(断片側の h1 をここへ移す)と閉じるボタンの見た目は、evo-dialog.js の .evo-titlebar */
 body.evo-shell #evoShellModalBody {
     overflow: auto;

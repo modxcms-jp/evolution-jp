@@ -45,18 +45,20 @@ Evo.ready(() => {
         markCurrent();
         select.value = sectionId || id;
         showCurrent();
+        // 保存の応答で画面を描き直しても、同じ大分類を表示する（remember が 0 でも）
+        window.evoSettingsCategory = id;
         if (remember) {
             WebFXTabPane.setCookie(COOKIE, id);
         }
     };
 
-    // 一覧の選択と開閉。検索中は、結果が全部の大分類にまたがるので、どれも選ばない
+    // 一覧の選択と開閉。検索中は、結果が全部の大分類にまたがるので、どれも選ばず、すべて開く
     const markCurrent = () => {
         nav.querySelectorAll('button').forEach((button) => {
             const inCategory = words.length === 0 && button.dataset.settingsCategory === current;
             const section = button.dataset.settingsSection;
             if (!section && button.hasAttribute('aria-expanded')) {
-                button.setAttribute('aria-expanded', inCategory ? 'true' : 'false');
+                button.setAttribute('aria-expanded', inCategory || words.length ? 'true' : 'false');
             }
             if (inCategory && (!section || section === currentSection)) {
                 button.setAttribute('aria-current', 'true');
@@ -64,6 +66,26 @@ Evo.ready(() => {
                 button.removeAttribute('aria-current');
             }
         });
+    };
+
+    // 検索中は、左の一覧を、当たった項目のある大分類と小見出しだけにして件数を添え、狭い幅の select は隠す
+    const markResults = () => {
+        const countIn = (id) => {
+            const area = document.getElementById(id);
+            return [...shown].filter((item) => area.contains(item)).length;
+        };
+        nav.querySelectorAll('button').forEach((button) => {
+            const count = words.length ? countIn(button.dataset.settingsSection || button.dataset.settingsCategory) : 0;
+            button.parentElement.hidden = words.length > 0 && count === 0;
+            button.querySelectorAll('.settings-nav__count').forEach((node) => node.remove());
+            if (count) {
+                const label = document.createElement('span');
+                label.className = 'settings-nav__count';
+                label.textContent = ` (${count})`;
+                button.append(label);
+            }
+        });
+        select.hidden = words.length > 0;
     };
 
     // 条件に合わず隠れている、いちばん内側の data-show-if の要素
@@ -212,8 +234,8 @@ Evo.ready(() => {
         categories.forEach((category) => {
             miss(category, !category.querySelector('.field-row--stacked:not([data-search-miss]), [data-settings-item]:not([data-search-miss])'));
         });
-        screen.classList.toggle('is-searching', words.length > 0);
         markCurrent();
+        markResults();
         const hintTexts = showHints();
         if (!words.length) {
             status.textContent = '';
@@ -237,21 +259,12 @@ Evo.ready(() => {
         filter();
     };
 
-    // 見ている位置が画面の上端より下なら、画面の先頭へ戻す
-    const scrollToTop = () => {
-        if (screen.classList.contains('is-stuck')) {
-            screen.scrollIntoView({block: 'start'});
-        }
-    };
-
+    // 検索中は、検索を残したまま、結果の中のその場所へ移る。検索を消すと、最後に選んだ大分類を出す
     const open = (id, sectionId) => {
-        clearSearch();
         selectCategory(id, sectionId);
-        if (sectionId) {
-            document.getElementById(sectionId).scrollIntoView({block: 'start'});
-        } else {
-            scrollToTop();
-        }
+        // 中身だけをスクロールする（scrollIntoView は、外側の箱もずらすことがある）
+        const target = sectionId || words.length ? document.getElementById(sectionId || id) : null;
+        content.scrollTop = target ? content.scrollTop + target.getBoundingClientRect().top - content.getBoundingClientRect().top : 0;
     };
 
     nav.addEventListener('click', (event) => {
@@ -296,17 +309,16 @@ Evo.ready(() => {
         }
     });
 
-    new IntersectionObserver((entries) => {
-        const {isIntersecting, boundingClientRect} = entries[0];
-        screen.classList.toggle('is-stuck', !isIntersecting && boundingClientRect.top < window.innerHeight / 2);
-    }).observe(screen.querySelector('.settings-sentinel'));
+    // モーダルを閉じたら、描き直しのために覚えた大分類を捨てる
+    if (!window.evoSettingsCloseBound) {
+        window.evoSettingsCloseBound = true;
+        document.addEventListener('evoshell:modalclose', () => {
+            delete window.evoSettingsCategory;
+        });
+    }
 
-    selectCategory((remember && WebFXTabPane.getCookie(COOKIE)) || categories[0].id);
+    selectCategory(window.evoSettingsCategory || (remember && WebFXTabPane.getCookie(COOKIE)) || categories[0].id);
     if (!remember) {
         WebFXTabPane.removeCookie(COOKIE);
-    }
-    // 読み込み直しで検索欄に語が戻っているとき
-    if (search.value) {
-        filter();
     }
 });

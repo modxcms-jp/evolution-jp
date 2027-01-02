@@ -25,73 +25,65 @@
 }
 
 /* 見出しの列に決めた幅は、狭いときは使わない */
-#mainPane.is-narrow .wrap-anywhere td[width] {
+:is(#mainPane, #evoShellModalBody).is-narrow .wrap-anywhere td[width] {
     width: auto;
 }
 
 /* フォームの行（field_row.tpl）: 見出しを欄の上に置く。行の部品のある表は、プラグインが足す手書きの行も同じ形にする。
    割り付けに使う手書きの表（.stack-when-narrow）も、セルを縦に積む。hidden の行と中身の無い表は隠したままにする */
-#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow):not([hidden], :empty),
-#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody,
-#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr:not([hidden]),
-#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr > :is(th, td):not([hidden]) {
+:is(#mainPane, #evoShellModalBody).is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow):not([hidden], :empty),
+:is(#mainPane, #evoShellModalBody).is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody,
+:is(#mainPane, #evoShellModalBody).is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr:not([hidden]),
+:is(#mainPane, #evoShellModalBody).is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table, .stack-when-narrow) > tbody > tr > :is(th, td):not([hidden]) {
     display: block;
     width: auto;
     height: auto;
 }
 
 /* 割り付けの表や設定の欄の中の、入力欄とボタンを並べる表。入らなければ折り返す */
-#mainPane.is-narrow :is(.stack-when-narrow, .settings-table .field-value) table tr {
+:is(#mainPane, #evoShellModalBody).is-narrow :is(.stack-when-narrow, .settings-table .field-value) table tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
 }
 
-#mainPane.is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table) > tbody > tr > th {
+:is(#mainPane, #evoShellModalBody).is-narrow :is(table:has(> tbody > .field-row), .settings-table, .user-edit-table, .export-table) > tbody > tr > th {
     padding-bottom: 0;
 }
 
-/* システム設定: 大分類の一覧を、検索欄の下の select に替える */
-#mainPane.is-narrow .settings-screen {
-    --settings-toolbar-height: calc(2 * var(--control-height, 32px) + 3 * var(--space-3, 12px));
-}
-
-#mainPane.is-narrow .settings-nav {
+/* システム設定（モーダル）: 大分類の一覧を、検索欄の下の select に替える */
+#evoShellModalBody.is-narrow .settings-nav {
     display: none;
 }
 
-#mainPane.is-narrow .settings-toolbar .settings-category-select {
+#evoShellModalBody.is-narrow .settings-toolbar .settings-category-select {
     display: block;
     flex: 1 0 100%;
 }
 
-#mainPane.is-narrow .settings-screen.is-searching .settings-category-select {
-    display: none;
-}
-
-#mainPane.is-narrow .settings-content {
+#evoShellModalBody.is-narrow .settings-content {
     padding-inline-start: 0;
     border: 0;
 }
 
-#mainPane.is-narrow .field-row--stacked .field-value table tr {
+#evoShellModalBody.is-narrow .field-row--stacked .field-value table tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
 }
 
 /* 欄は、決まった幅のものも本文の幅に収める */
-#mainPane.is-narrow :is(input, select, textarea) {
+:is(#mainPane, #evoShellModalBody).is-narrow :is(input, select, textarea) {
     max-width: 100%;
     box-sizing: border-box;
 }
 
 /* fieldset は既定で中身の最小の幅より縮まない */
-#mainPane.is-narrow fieldset {
+:is(#mainPane, #evoShellModalBody).is-narrow fieldset {
     min-width: 0;
 }
 
-#mainPane.is-narrow .sortableList {
+:is(#mainPane, #evoShellModalBody).is-narrow .sortableList {
     max-width: 100%;
     box-sizing: border-box;
 }
@@ -251,22 +243,13 @@ body.is-phone #mainPane :is(table:has(> tbody > .field-row), .settings-table, .u
     padding-inline: 0;
 }
 
-/* システム設定: 見出しの帯だけを上に残し、検索欄は本文と一緒に流す。項目の左右の余白も詰める */
-body.is-phone #mainPane .settings-toolbar {
-    position: static;
-}
-
-body.is-phone #mainPane .settings-screen.is-stuck .settings-toolbar {
-    padding-inline-end: 0;
-}
-
-/* 小見出しや画面の先頭へ移ったときは、上に残る見出しの帯のすぐ下に合わせる */
-body.is-phone #mainPane :is(.settings-screen, .settings-group) {
-    scroll-margin-top: calc(var(--phone-title-height) + var(--space-3, 12px));
-}
-
-body.is-phone #mainPane .settings-screen :is(.field-row--stacked, .settings-category__title, .settings-section) {
+/* システム設定（モーダル）: 項目の左右の余白を詰める。中見出しは、左端の線の分だけ空ける */
+body.is-phone #evoShellModalBody .settings-screen :is(.field-row--stacked, .settings-category__title) {
     padding-inline: 0;
+}
+
+body.is-phone #evoShellModalBody .settings-screen .settings-section {
+    padding-inline: var(--space-2, 8px) 0;
 }
 
 /* ファイルマネージャーの枠 */

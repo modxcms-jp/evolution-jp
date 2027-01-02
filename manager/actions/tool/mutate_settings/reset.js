@@ -125,9 +125,4 @@ Evo.ready(() => {
 
     const updateAll = () => screen.querySelectorAll('.field-row--stacked[data-default]').forEach(update);
     updateAll();
-    // 読み込み直しや「戻る」で、ブラウザが欄の値を戻すのは、この時点より後（pageshow まで）のことがある。
-    // シェルの画面遷移で開いたときは読み込みが済んでいるので、window にリスナーを足さない
-    if (document.readyState !== 'complete') {
-        window.addEventListener('pageshow', updateAll, {once: true});
-    }
 });
