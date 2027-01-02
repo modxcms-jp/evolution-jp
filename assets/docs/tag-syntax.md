@@ -45,6 +45,7 @@
 
 - 閉じ記号は、直前の組になっていない開きと組になる。組にならない開きは文字として残り、後ろのタグは展開される（`_getTagsFromContent()`、`pairing.json`）
 - `[[ ]]`・`{{ }}` は、`]]]`・`]]]]`・`;}}`・`{{}}` の並びを特別に扱う（`escaped_content()`、`pairing.json`）
+- `<![CDATA[`〜`]]>` の記号は、タグの記号の一部として読まない。中のタグは展開する（`escaped_content()`、`parser-rules/cdata-first`・`cdata-second`・`cdata-param`・`cdata-kinds`）
 - `{{ 名前` のように開きの後ろに空白を書くと、チャンクにならず文字のまま出る（`mergeChunkContent()` が `{{ ` と ` }}` を `\{\{ ` ` \}\}` に置き換える。`undefined-literal/spaces-inside`）。この置き換えは文字列の全体にかかるので、どこかに `{{ ` があると、別の場所の `{{name }}` もチャンクにならない（`undefined-literal/space-close-side-effect`・`space-close-alone`）
 - `[* pagetitle *]`・`[( site_start )]` は空白を除いて読む。`[[ name]]` は空になる。`[[name ]]` は動く（`_get_snip_result()`、`undefined-literal/spaces-inside`、`params/name-with-space`）
 - `\[\[`・`\{\{`・`\[\*` などは展開せず、仕上げで記号に戻る（`RecoveryEscapedTags()`、`undefined-literal/escape`）

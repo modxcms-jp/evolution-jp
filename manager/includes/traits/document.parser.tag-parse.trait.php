@@ -108,8 +108,23 @@ trait DocumentParserTagParseTrait
         return $tags;
     }
 
+    // タグの記号と紛らわしい並びに $spacer を挟む。見つけたタグが元の文字列と合うよう、文字は消さない（$spacer は呼び出し側が取り除く）
     private function escaped_content($content, $left, $spacer)
     {
+        // CDATA の記号の [ と ] を、タグの記号の一部として読まないようにする
+        $offset = 0;
+        while (($start = strpos($content, '<![CDATA[', $offset)) !== false) {
+            $end = strpos($content, ']]>', $start);
+            if ($end === false) {
+                break;
+            }
+            $section = '<![CDATA[' . $spacer
+                . substr($content, $start + 9, $end - $start - 9)
+                . $spacer . ']' . $spacer . ']' . $spacer . '>';
+            $content = substr_replace($content, $section, $start, $end + 3 - $start);
+            $offset = $start + strlen($section);
+        }
+
         if ($left === '{{') {
             if (strpos($content, ';}}') !== false) {
                 $content = str_replace(';}}', sprintf(';}%s}', $spacer), $content);
@@ -127,15 +142,6 @@ trait DocumentParserTagParseTrait
             }
         }
 
-        $pos['<![CDATA['] = strpos($content, '<![CDATA[');
-        if ($pos['<![CDATA[']) {
-            $pos[']]>'] = strpos($content, ']]>');
-        }
-        if ($pos['<![CDATA['] !== false && $pos[']]>'] !== false) {
-            $content = substr($content, 0, $pos['<![CDATA['])
-                . substr($content, $pos['<![CDATA['] + 9, $pos[']]>'] - ($pos['<![CDATA['] + 9))
-                . substr($content, $pos[']]>'] + 3);
-        }
         return $content;
     }
 
