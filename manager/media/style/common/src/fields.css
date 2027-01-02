@@ -1,0 +1,56 @@
+/*
+ * 文字を入れる入力欄・複数行の欄・セレクト。画面の HTML は素の要素のまま、daisyUI の部品として描く。
+ * evo-base に置くので、幅や余白を決める画面・部品の規則（evo-components と層の外）が必ず勝つ。
+ */
+@layer evo-base {
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
+        [type="submit"], [type="button"], [type="reset"], [type="image"], [class^="d-"], [class*=" d-"]) {
+        @apply d-input d-input-sm;
+    }
+
+    select:not([class^="d-"], [class*=" d-"]) {
+        @apply d-select d-select-sm;
+    }
+
+    textarea:not([class^="d-"], [class*=" d-"]) {
+        @apply d-textarea d-textarea-sm;
+        min-height: var(--control-height, 28px);
+        padding-block: var(--space-1, 4px);
+        white-space: pre-wrap;
+    }
+
+    :is(
+        input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
+            [type="submit"], [type="button"], [type="reset"], [type="image"]),
+        select,
+        textarea
+    ):not([class^="d-"], [class*=" d-"]) {
+        /* 高さはボタンとそろえ、文字は本文と同じ大きさにする。幅は画面が決める */
+        --d-size: var(--control-height, 28px);
+        --d-input-color: color-mix(in srgb, var(--color-text-primary, #333) 35%, transparent);
+        box-sizing: border-box;
+        width: auto;
+        margin: 0;
+        padding-inline-start: var(--space-2, 8px);
+        font: inherit;
+        vertical-align: middle;
+    }
+
+    :is(
+        input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
+            [type="submit"], [type="button"], [type="reset"], [type="image"]),
+        select,
+        textarea
+    ):not([class^="d-"], [class*=" d-"]):focus {
+        --d-input-color: var(--button-focus-ring-color, var(--color-primary));
+        /* 詰めて並ぶ欄で隣と重ならないよう、枠の外側に付ける */
+        outline-offset: -1px;
+    }
+
+    /* 複数の行を見せるセレクト */
+    select:is([multiple], [size]:not([size="1"])):not([class^="d-"], [class*=" d-"]) {
+        height: auto;
+        padding-inline-end: var(--space-2, 8px);
+        background-image: none;
+    }
+}

@@ -5,19 +5,12 @@
  * - 内容は HTML として表示する（説明文の <br> など。powertip と同じ）。data-powertip があればそちらを優先する
  *   （ManagerManager の mm_changefieldhelp がエスケープした説明文を入れる）
  * - ブラウザ標準の title の表示と重ならないよう、最初に出すときに title を data-evo-tooltip へ移す
+ * - 見た目は manager/media/style/common/src/tooltip.css
  * - document でイベントを受けるので、シェルが画面を差し替えた後の要素も初期化なしで動く
  */
 (function () {
     'use strict';
 
-    const STYLE = ''
-        + '#evoTooltip{position:fixed;z-index:2147483647;max-width:min(520px,calc(100vw - 32px));padding:8px 12px;border-radius:6px;'
-        + 'background:rgba(30,34,42,.94);color:#fff;font:13px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;'
-        + 'box-shadow:0 4px 16px rgba(0,0,0,.2);pointer-events:none;word-break:break-word}'
-        + '#evoTooltip[hidden]{display:none}'
-        + '#evoTooltip::before{content:"";position:absolute;top:50%;margin-top:-6px;border:6px solid transparent}'
-        + '#evoTooltip.evo-tooltip-e::before{left:-12px;border-right-color:rgba(30,34,42,.94)}'
-        + '#evoTooltip.evo-tooltip-w::before{right:-12px;border-left-color:rgba(30,34,42,.94)}';
     const GAP = 10;
 
     let tip = null;
@@ -27,9 +20,6 @@
         if (tip) {
             return tip;
         }
-        const style = document.createElement('style');
-        style.textContent = STYLE;
-        document.head.appendChild(style);
         tip = document.createElement('div');
         tip.id = 'evoTooltip';
         tip.setAttribute('role', 'tooltip');

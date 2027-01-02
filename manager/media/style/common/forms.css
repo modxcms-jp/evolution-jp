@@ -21,48 +21,6 @@
         --line-box: 1lh;
         --control-height: round(up, calc(var(--line-box) + var(--control-padding-y, 4px) * 2 + 2px), 4px);
     }
-
-    /* 文字を入れる入力欄とセレクト。チェックボックス・ラジオ・ファイル・ボタンの類は除く */
-    :where(
-        input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
-            [type="submit"], [type="button"], [type="reset"], [type="image"]),
-        select,
-        textarea
-    ) {
-        box-sizing: border-box;
-        min-height: var(--control-height, 32px);
-        margin: 0;
-        padding: 0 var(--control-padding-x, 8px);
-        border: var(--control-border, 1px solid #999);
-        border-radius: var(--control-radius, 3px);
-        background: var(--control-bg, #fff);
-        box-shadow: var(--control-shadow, none);
-        color: var(--control-color, inherit);
-        font: inherit;
-        vertical-align: middle;
-        transition: var(--control-transition, none);
-    }
-
-    /* 複数行の欄は、上下にも余白を取る */
-    :where(textarea) {
-        padding-block: var(--space-1, 4px);
-    }
-
-    :where(select) {
-        cursor: pointer;
-    }
-
-    :where(
-        input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
-            [type="submit"], [type="button"], [type="reset"], [type="image"]),
-        select,
-        textarea
-    ):focus {
-        outline: none;
-        border-color: var(--control-focus-border-color, green);
-        background: var(--control-focus-bg, var(--control-bg, #fff));
-        box-shadow: var(--control-focus-shadow, none);
-    }
 }
 
 @layer evo-components {

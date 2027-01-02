@@ -116,11 +116,6 @@
 .evo-fb-search,
 .evo-fb-sort {
     flex: 0 0 auto;
-    border: var(--border-thin, 1px) solid var(--color-border-default, #ccc);
-    border-radius: var(--radius-md, 3px);
-    padding: var(--space-1, 4px) var(--space-2, 8px);
-    color: var(--color-text-primary, #333);
-    background: var(--color-surface, #fff);
 }
 
 .evo-fb-search {

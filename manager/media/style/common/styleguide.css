@@ -83,8 +83,8 @@
 }
 
 .styleguide-sample .input-group:has(> .sg-dim) > :nth-last-child(2) {
-    border-top-right-radius: var(--control-radius, 3px);
-    border-bottom-right-radius: var(--control-radius, 3px);
+    border-top-right-radius: var(--radius-field);
+    border-bottom-right-radius: var(--radius-field);
 }
 
 /* 本文の 1 行の高さ（文字の大きさ × 行の高さ）。body で長さに決めて受け継がせる。
@@ -189,7 +189,7 @@
     align-items: center;
     padding: 0 var(--space-2);
     border: var(--border-width, 1px) solid var(--color-border-default, #ccc);
-    border-radius: var(--control-radius, 3px);
+    border-radius: var(--radius-field);
     background: var(--color-section-bg, #f7f7f7);
     color: var(--color-text-muted, #666);
     white-space: nowrap;
