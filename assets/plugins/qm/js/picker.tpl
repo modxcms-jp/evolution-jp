@@ -4,8 +4,7 @@
         if (!field) {
             return;
         }
-        // 別のホストを設定したファイルピッカーは、ホストつきの URL を返す
-        field.value = /^([a-z]+:)?\/\//i.test(url) ? url : "[+site_url+]" + url;
+        field.value = url;
         field.dispatchEvent(new Event('change', {bubbles: true}));
     }
 
