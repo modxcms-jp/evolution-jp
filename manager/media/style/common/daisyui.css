@@ -2138,35 +2138,18 @@
       --d-btn-border: color-mix(in srgb, var(--color-error) 45%, var(--color-surface, #fff));
     }
   }
-  @layer daisyui {
-    .d-btn:is(:is(.actionButtons a.disabled), :disabled, [disabled], [aria-disabled="true"]) {
-      pointer-events: none;
-      color: var(--color-base-content);
-    }
+  .actionButtons a.disabled {
+    border-color: transparent;
+    background: var(--color-base-content);
     @supports (color: color-mix(in lab, red, red)) {
-      .d-btn:is(:is(.actionButtons a.disabled), :disabled, [disabled], [aria-disabled="true"]) {
-        color: color-mix(in oklch, var(--color-base-content) 20%, #0000);
-      }
+      background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
     }
-    .d-btn:is(:is(.actionButtons a.disabled), :disabled, [disabled], [aria-disabled="true"]) {
-      --d-btn-bg: #0000;
-      --d-btn-border: #0000;
-      background-image: none;
-      --d-btn-inset: 0 0 0 0 oklch(0% 0 0/0);
-      --d-btn-shadow: 0 0 0 0 oklch(0% 0 0/0);
+    box-shadow: none;
+    color: var(--color-base-content);
+    @supports (color: color-mix(in lab, red, red)) {
+      color: color-mix(in oklch, var(--color-base-content) 20%, transparent);
     }
-    .d-btn:is(:is(.actionButtons a.disabled), :disabled, [disabled], [aria-disabled="true"]):not(.d-btn-link, .d-btn-ghost) {
-      background-color: var(--color-base-content);
-      @supports (color: color-mix(in lab, red, red)) {
-        background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-      }
-    }
-    @media (forced-colors: active) {
-      .d-btn:is(:is(.actionButtons a.disabled), :disabled, [disabled], [aria-disabled="true"]) {
-        color: GrayText;
-        border-color: GrayText;
-      }
-    }
+    pointer-events: none;
   }
   @layer daisyui.l1.l2.l3 {
     input[type="checkbox"]:not([class^="d-"], [class*=" d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
@@ -3001,6 +2984,7 @@
   }
   select:is([multiple], [size]:not([size="1"])):not([class^="d-"], [class*=" d-"]) {
     height: auto;
+    overflow: auto;
     padding-inline-end: var(--space-2, 8px);
     background-image: none;
   }

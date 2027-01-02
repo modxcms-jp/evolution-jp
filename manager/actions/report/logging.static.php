@@ -12,11 +12,23 @@ $logs = [];
 while ($row = db()->getRow($rs)) {
     $logs[] = $row;
 }
+require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 
 ?>
 <h1><?= lang('mgrlog_view') ?></h1>
 <div id="actions">
     <ul class="actionButtons">
+        <?php if ($logs && evo()->hasPermission('settings')) : ?>
+        <li>
+            <a
+                href="<?= hsc('index.php?a=54&from=logging&truncate=' . EvoDbTables::name('manager_log')) ?>"
+                data-evo-post
+                data-evo-confirm="<?= hsc(lang('confirm_clear_manager_log')) ?>"
+                data-evo-confirm-title="<?= hsc(lang('delete_all_logs')) ?>">
+                <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_logs')) ?>
+            </a>
+        </li>
+        <?php endif; ?>
         <li>
             <a
                 href="#"
@@ -256,10 +268,7 @@ while ($row = db()->getRow($rs)) {
                     $rows[] = $row;
                 }
 
-                require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
-                echo '<p>' . evo()->parseText(lang('mgrlog_sortinst'), [
-                    'empty_url' => hsc('index.php?a=54&from=logging&truncate=' . EvoDbTables::name('manager_log')),
-                ]) . '</p>';
+                echo '<p>' . lang('mgrlog_sortinst') . '</p>';
 
                 // 「X 件目から Y 件目（全 Z 件）」
                 $lower = $pager->offset() + 1;

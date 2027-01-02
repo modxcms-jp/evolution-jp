@@ -159,6 +159,14 @@ async function checkUsers(browser, check) {
         const saved = sql(`SELECT description FROM ${roles} WHERE id=${other}`).trim();
         check('ロール: 使えない名前と長すぎる説明は、保存せず、入力を残して知らせる。名前を変えない保存は通る',
             roleProblems.length === 0 && roleCount() === before && saved === 'smoke saved' && savedMessage === '', JSON.stringify({ roleProblems, before, after: roleCount(), saved, savedMessage }));
+
+        // 短いパスワードで保存しようとしたときは、送らずに、理由を 1 回だけ出す（#2767）
+        await open('a=28');
+        await page.fill('[data-password-input]', 'short');
+        await page.locator('#mainPane .actionButtons a.default').click();
+        const reasons = await page.locator('[data-password-note]:visible, [data-password-status]:visible').allInnerTexts();
+        check('パスワード変更: 短いパスワードでは送らず、理由を 1 回だけ出す',
+            reasons.filter(text => text.trim() !== '').length === 1, JSON.stringify(reasons));
     } finally {
         sql(original === ''
             ? `DELETE FROM ${settings} WHERE setting_name='use_udperms'`
