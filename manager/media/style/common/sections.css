@@ -1,7 +1,7 @@
 /*
- * 管理画面のセクション（見出しの帯 .sectionHeader と、本体の箱 .sectionBody）の共通の決まり。
- * 間・文字の太さ・小見出しの大きさは全テーマ共通。地・枠・角・影・余白・色はテーマが :root の変数で決める（無ければ既定値。既定値は RevoClassic の値）。
- * 決まりと変数の一覧は assets/docs/theme-variables.md の「セクション」。枠の太さは 1px と書く（--border-thin は一部のテーマにしか無い）。
+ * 管理画面のセクション（見出しの帯 .sectionHeader と、本体の箱 .sectionBody）の共通の決まり。帯と本体を 1 つの箱に見せる。
+ * 形は全テーマ共通で、テーマは地・枠の色・影・文字の色だけを :root の変数で決める（theme-variables.md の「セクション」）。
+ * 余白・枠・角の変数は、狭い幅（narrow.css）とダッシュボードのカード（dashboard.css）が打ち消すためのもので、テーマは決めない。
  */
 @layer evo-components {
     .section {
@@ -11,21 +11,12 @@
     .sectionHeader {
         margin: 0;
         padding: var(--section-header-padding, 8px 16px);
-        border: var(--section-header-border, 1px solid #ddd);
-        border-bottom: var(--section-header-border-bottom, var(--section-header-border, 1px solid #ddd));
-        border-radius: var(--section-header-radius, 8px 8px 0 0);
-        background: var(--section-header-bg, var(--color-section-header-end, #e0e0e0));
-        box-shadow: var(--section-header-shadow, none);
-        color: var(--section-header-color, var(--color-section-header-text, #606060));
+        border: var(--section-header-border, var(--panel-border));
+        border-radius: var(--section-header-radius, var(--radius-box) var(--radius-box) 0 0);
+        background: var(--section-header-bg, var(--color-section-header-end, var(--color-base-200)));
+        color: var(--section-header-color, var(--color-section-header-text, var(--color-text-primary, #333)));
+        font-size: 1em;
         font-weight: bold;
-        text-shadow: var(--section-header-text-shadow, none);
-    }
-
-    /* タブの中の見出し。文字だけの見出しのテーマは、大きくして下に間を空ける */
-    .tab-page .sectionHeader {
-        margin: 0 0 var(--tab-section-header-gap, 0);
-        background: var(--tab-section-header-bg, var(--section-header-bg, var(--color-section-header-end, #e0e0e0)));
-        font-size: var(--tab-section-header-font-size, 1em);
     }
 
     .sectionBody {
@@ -36,36 +27,51 @@
 
     .tab-page .sectionBody,
     .section .sectionBody {
-        margin: 0 0 12px;
         padding: var(--section-body-padding, 16px);
-        border: var(--section-body-border, 1px solid #ccc);
-        border-top: var(--section-body-border-top, var(--section-body-border, 1px solid #ccc));
-        border-radius: var(--section-body-radius, 0);
-        background: var(--section-body-bg, var(--color-section-bg, #f7f7f7));
-        box-shadow: var(--section-body-shadow, none);
+        border: var(--section-body-border, var(--panel-border));
+        border-radius: var(--section-body-radius, var(--radius-box));
+        background: var(--section-body-bg, var(--color-section-bg, var(--color-surface, #fff)));
     }
 
-    /* 見出しの帯の付いた .section の中の本体。下の間は .section が持つ */
+    /* 下の間は .section が持つ */
     .section .sectionBody {
         margin: 0;
-        background: var(--section-box-bg, var(--section-body-bg, var(--color-section-bg, #f7f7f7)));
+        box-shadow: var(--section-body-shadow, var(--panel-shadow));
     }
 
-    /* タブの中の本体 */
-    .tab-page .sectionBody {
-        box-shadow: var(--tab-section-body-shadow, var(--section-body-shadow, none));
-    }
-
-    /* 見出しの帯のすぐ後の本体。帯の下の枠を区切りにするテーマは、本体の上の枠を消して、角を下だけ丸める */
+    /* 見出しの帯のすぐ後の本体。帯の下の枠を区切りにする */
     .sectionHeader + .sectionBody {
-        border-top: var(--section-joined-body-border-top, var(--section-body-border-top, var(--section-body-border, 1px solid #ccc)));
-        border-radius: var(--section-joined-body-radius, var(--section-body-radius, 0));
+        border-top: 0;
+        border-radius: var(--section-body-radius, 0 0 var(--radius-box) var(--radius-box));
+    }
+
+    /* タブの中では、箱を重ねず、見出しと下の線だけで区切る */
+    .tab-page .sectionHeader {
+        padding: 0 0 8px;
+        border: 0;
+        border-bottom: var(--panel-border);
+        border-radius: 0;
+        background: none;
+        color: var(--color-text-primary, #333);
+        font-size: 1.1em;
+    }
+
+    .tab-page .sectionBody {
+        margin-bottom: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+    }
+
+    .tab-page .sectionHeader + .sectionBody {
+        padding-top: 12px;
     }
 
     .sectionBody h3 {
         margin-bottom: 12px;
         padding-bottom: 0;
-        color: var(--section-h3-color, inherit);
         font-size: 1.1em;
         font-weight: bold;
     }
@@ -76,11 +82,10 @@
 
     .sectionBody legend {
         font-weight: bold;
-        padding: var(--section-legend-padding, 4px 16px);
+        padding: 4px 12px;
         background: var(--color-surface, #fff);
-        border: 1px solid var(--color-border-default, #ccc);
-        box-shadow: var(--section-legend-shadow, 1px 1px 3px #ccc);
-        border-radius: var(--section-legend-radius, 3px);
+        border: var(--panel-border);
+        border-radius: var(--radius-field);
     }
 
     /* 権限の無い人に出すエラーの案内（manager_error_guide_html()）。

@@ -133,11 +133,11 @@
 
     /* 欄の下や横の説明 */
     .comment {
-        color: var(--comment-color, var(--gray-500, #999));
+        color: var(--color-text-muted, #606060);
     }
 
     p.comment {
-        color: var(--comment-p-color, var(--comment-color, var(--gray-600, #777)));
+        color: var(--color-text-muted, #606060);
         font-size: .9em;
     }
 

@@ -9,14 +9,8 @@
     overflow-x: auto;
 }
 
-/* スクロールする枠は、中の表の影を切り取る。影は枠の側に付ける */
 .table-scroll:has(> .grid) {
-    border-radius: var(--grid-radius, 0);
-    box-shadow: var(--grid-shadow, none);
-}
-
-.table-scroll > .grid {
-    box-shadow: none;
+    border-radius: var(--grid-radius, var(--radius-box));
 }
 
 /* 切れ目の無い長い値（パスや設定の値の並び）を出す表。どこでも折り返す。広い幅でも効く */
@@ -122,7 +116,7 @@
 
 /* 列の見出しは、並べ替えのリンクと「すべてを選ぶ」のチェックボックスだけを残す。地はセルではなく行に付ける */
 #mainPane.is-narrow .has-cards thead tr {
-    background: var(--grid-header-bg, #d2d2d2);
+    background: var(--grid-header-bg, color-mix(in srgb, var(--color-text-primary, #333) 8%, var(--color-surface, #fff)));
 }
 
 #mainPane.is-narrow .has-cards thead th {
@@ -172,25 +166,17 @@ body.is-phone #mainPane {
     --tab-page-shadow: none;
     --section-header-padding: 8px 0;
     --section-header-border: 0;
-    --section-header-border-bottom: 0;
     --section-header-radius: 0;
     --section-header-bg: none;
-    --section-header-shadow: none;
-    --section-header-text-shadow: none;
     --section-header-color: var(--color-text-primary, #333);
     --section-body-padding: 0;
     --section-body-border: 0;
-    --section-body-border-top: 0;
-    --section-joined-body-border-top: 0;
     --section-body-radius: 0;
-    --section-joined-body-radius: 0;
     --section-body-bg: none;
-    --section-box-bg: none;
     --section-body-shadow: none;
     --section-fieldset-padding: 12px 0;
     --grid-border: 0;
     --grid-radius: 0;
-    --grid-shadow: none;
     --grid-alt-bg: transparent;
     background: var(--color-surface, #fff);
 }

@@ -8,9 +8,9 @@
         --dashboard-gap: var(--space-3, 12px);
         --dashboard-pad: 14px;
         /* .dashboard-card が .section の変数を打ち消すので、テーマの値をここで受け取っておく */
-        --dashboard-card-bg: var(--section-box-bg, var(--section-body-bg, var(--color-section-bg, #f7f7f7)));
-        --dashboard-card-border: var(--section-body-border, 1px solid #ccc);
-        --dashboard-card-shadow: var(--section-body-shadow, none);
+        --dashboard-card-bg: var(--section-body-bg, var(--color-section-bg, var(--color-surface, #fff)));
+        --dashboard-card-border: var(--panel-border);
+        --dashboard-card-shadow: var(--panel-shadow);
         --dashboard-muted: color-mix(in srgb, var(--color-text-primary, #333) 72%, transparent);
         --dashboard-accent: var(--color-link, #1285a4);
         --dashboard-line: color-mix(in srgb, var(--color-text-primary, #333) 10%, transparent);
@@ -82,16 +82,12 @@
         flex-direction: column;
         --section-header-padding: var(--dashboard-pad) var(--dashboard-pad) 0;
         --section-header-border: 0;
-        --section-header-border-bottom: 0;
         --section-header-radius: 0;
         --section-header-bg: none;
-        --section-header-shadow: none;
-        --section-header-text-shadow: none;
         --section-header-color: var(--color-text-primary, #333);
-        --section-box-bg: none;
+        --section-body-bg: none;
+        --section-body-radius: 0;
         --section-body-border: 0;
-        --section-body-border-top: 0;
-        --section-joined-body-border-top: 0;
         --section-body-shadow: none;
         --section-body-padding: var(--space-2, 8px) var(--dashboard-pad) var(--dashboard-pad);
         position: relative;
@@ -99,7 +95,7 @@
         min-width: 0;
         margin: 0;
         border: var(--dashboard-card-border);
-        border-radius: var(--radius-lg, 8px);
+        border-radius: var(--radius-box);
         background: var(--dashboard-card-bg);
         box-shadow: var(--dashboard-card-shadow);
     }

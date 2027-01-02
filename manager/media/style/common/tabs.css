@@ -16,11 +16,11 @@
         clear: both;
         margin-top: 0;
         padding: var(--tab-page-padding, 16px 16px 20px);
-        border: var(--tab-page-border, 1px solid var(--color-border-light, #ddd));
+        border: var(--tab-page-border, var(--panel-border));
         border-top: var(--tab-page-border-top, none);
         border-radius: var(--tab-page-radius, 0 0 var(--radius-box) var(--radius-box));
         background: var(--tab-page-bg, var(--color-surface, #fff));
-        box-shadow: var(--tab-page-shadow, none);
+        box-shadow: var(--tab-page-shadow, var(--panel-shadow));
     }
 
     /* タブの中のリスト。ボタン列（action-buttons.css の ul.actionButtons）は、同じ詳細度で後から読む規則が余白を 0 にする */

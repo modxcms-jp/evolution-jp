@@ -28,6 +28,9 @@
         --size-field: .21875rem;
         --size-selector: .21875rem;
         --border: 1px;
+        /* 箱（タブの本体・セクション・表・カード・ボタンの帯）の枠と影。全テーマで同じ線にし、色はテーマの文字の色から作る */
+        --panel-border: 1px solid color-mix(in srgb, var(--color-text-primary, #333) 14%, transparent);
+        --panel-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 2px 8px rgb(0 0 0 / 4%);
         --depth: 0;
         --noise: 0;
     }

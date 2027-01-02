@@ -105,9 +105,8 @@
 
     /* Component Colors - Sections */
     --color-section-header-text: var(--color-text-muted);
-    --color-section-header-start: var(--gray-100);
     --color-section-header-end: var(--gray-300);
-    --color-section-bg: #F7F7F7;
+    --color-section-bg: var(--color-surface);
 
     /* Component Colors - Navigation */
 
@@ -157,22 +156,11 @@
     --evo-submitting-style: stripes;
 
     /* セクション（common/sections.css が読む） */
-    --section-header-border: var(--border-thin) solid var(--color-section-header-end);
-    --section-header-radius: var(--radius-full) var(--radius-full) 0 0;
-    --section-body-border: var(--border-thin) solid var(--gray-400);
-    --section-body-padding: var(--space-4);
-    --section-fieldset-padding: var(--space-4);
-    --section-legend-padding: var(--space-1) var(--space-4);
-    --section-legend-shadow: var(--shadow-lg);
-    --section-legend-radius: var(--radius-md);
 
     /* タブ（common/tabs.css が読む） */
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: var(--gray-800);
-    --page-title-bg: #d0d0d0;
-    --page-title-radius: var(--radius-md);
-    --page-title-padding: var(--space-2);
     --page-title-draft-bg: var(--color-draft-bg);
 
     /* ツリー（common/tree.css） */
@@ -183,11 +171,8 @@
     --tree-floater-border-color: var(--color-tree-border);
 
     /* タブ（common/tabs.css） */
-    --tab-page-border: var(--border-thin) solid #AAA;
 
     /* セクション（common/sections.css） */
-    --section-header-border-bottom: none;
-    --section-box-bg: var(--color-surface);
 
     /* 表・状態表示・メッセージなど（common/theme-base.css・tables.css） */
     --disabled-plugin-color: #aaa;
@@ -229,11 +214,6 @@ body#mainpane {
    10. Tabs System (Dynamic Tab Pane)
    Used in: Document editor, module configuration, multi-section forms
    ============================================================================ */
-
-.pagination li a,
-.pagination li span {
-    padding: var(--space-1) var(--space-2);
-}
 
 /* ============================================================================
    11. Action Buttons (Fixed Position Controls)
