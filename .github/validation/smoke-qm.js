@@ -1,6 +1,6 @@
 // QuickManager の、公開側の TV の編集画面のスモーク（#2756）。smoke.js から呼ばれる。これだけを流すとき:
 //   NODE_PATH=<作業用>/node_modules node .github/validation/smoke-qm.js
-const { appExec, config, sql, login } = require('./lib');
+const { appExec, config, sql, login, waitForCodeReload } = require('./lib');
 
 const ID = 99881;
 const FILE_TV = ID + 1;
@@ -26,6 +26,7 @@ async function checkQuickManager(browser, check) {
             + `INSERT INTO ${t('site_content')} (id,pagetitle,alias,template,published,contentType) VALUES (${ID},'smoke_qm','smoke-qm',${ID},1,'text/html')`);
         setProperties(Buffer.from('{"values":{"tvbuttons":"true"}}').toString('hex'));
         clearCache();
+        await waitForCodeReload(); // temp/cache のファイルに、OPcache の古い内容が残る
         const open = name => page.goto(`${config.base}/index.php?id=${ID}&quickmanagertv=1&tvname=${name}`);
 
         await open('smoke_qm_date');
@@ -50,6 +51,7 @@ async function checkQuickManager(browser, check) {
         remove();
         setProperties(properties.trim());
         clearCache();
+        await waitForCodeReload();
         await page.context().close();
     }
 }
