@@ -1076,7 +1076,11 @@ class ManagerAPI
 
         $row = array_intersect_key($source, array_flip($def['copy_fields']));
         $nameField = $def['name_field'];
-        $row[$nameField] = str_replace('[+title+]', $source[$nameField], lang('duplicate_title_string'));
+        $number = 1;
+        do {
+            $name = $this->duplicateTitle($source[$nameField], EvoElementTypes::NAME_MAX_LENGTH, $number++);
+        } while ($this->elementNameExists($type, $name));
+        $row[$nameField] = $name;
         if (isset($def['guid_field'])) {
             $row[$def['guid_field']] = $this->createGuid();
         }
@@ -1103,6 +1107,20 @@ class ManagerAPI
         }
 
         return $newId;
+    }
+
+    /**
+     * 複製したエレメント・文書に付ける名前（「コピー - 元の名前」）。列の長さに収まるよう、元の名前の末尾を切り詰める。
+     *
+     * @param string $title 元の名前
+     * @param int $maxLength 名前の列の長さ（文字数）
+     * @param int $number 2 以上なら末尾に「 (2)」のように付ける
+     */
+    public function duplicateTitle(string $title, int $maxLength, int $number = 1): string
+    {
+        $format = lang('duplicate_title_string') . ($number > 1 ? " ({$number})" : '');
+        $room = $maxLength - mb_strlen(str_replace('[+title+]', '', $format), 'UTF-8');
+        return str_replace('[+title+]', mb_substr($title, 0, $room, 'UTF-8'), $format);
     }
 
     /**

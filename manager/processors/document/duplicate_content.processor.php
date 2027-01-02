@@ -91,11 +91,7 @@ function duplicateDocument($docid, $parent = null, $_toplevel = 0, $reset_alias 
 
     // Once we've grabbed the document object, start doing some modifications
     if ($_toplevel == 0 && $reset_alias === true) {
-        $content['pagetitle'] = str_replace(
-            '[+title+]',
-            $content['pagetitle'],
-            lang('duplicate_title_string')
-        );
+        $content['pagetitle'] = manager()->duplicateTitle($content['pagetitle'], DocAPI::FIELD_LENGTH_LIMITS['pagetitle'][1]);
         $content['alias'] = '';
     } elseif (
         (!evo()->config('friendly_urls') || !evo()->config('allow_duplicate_alias'))
