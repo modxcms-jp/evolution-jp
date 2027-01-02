@@ -1357,6 +1357,8 @@ trait DocumentParserTagParseTrait
             if (strpos($source, '{{') !== false) {
                 $source = $this->mergeChunkContent($source);
             }
+            // ここまでの処理が守るのは、それぞれのタグがあるときだけ。スニペットを動かす前に、残りを必ず守る
+            $source = $this->escapeLiteralTagsContent($source);
             if (strpos($source, '[[') !== false) {
                 $source = $this->evalSnippets($source);
             }
