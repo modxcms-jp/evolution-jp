@@ -22,8 +22,12 @@
     // ボタンを持つ知らせ（読んで、押すまでの時間が必要）
     const ACTION_DURATION = 10000;
     const ACTION_KEY = 'F8';
-    // 本文の下に出る操作の帯（.selection-dock）との間
+    // 画面の下に出る操作のボタン: 一覧で行を選ぶと出る帯と、シェルのモーダルのボタンの列
+    const BOTTOM_BARS = '#mainPane .selection-dock:not(.is-empty):not(.is-hidden), #evoShellModalFooter';
+    // そのボタンとの間
     const GAP = 8;
+    // 画面の下端との間（notice.css の既定の --space-4）
+    const EDGE = 16;
 
     let region = null;
     let observer = null;
@@ -32,16 +36,20 @@
     // F8 でボタンへ移る前にフォーカスがあった要素（Esc で戻す）
     let returnFocus = null;
 
-    // 一覧で行を選ぶと画面の下に貼り付く操作の帯に重ならないよう、帯が知らせの場所に掛かるときは、その上に出す
+    // 知らせのいつもの場所（右下）に操作のボタンが掛かるときは、その上に出す
     function measureBottom() {
-        const pane = document.getElementById('mainPane');
-        const dock = pane ? pane.querySelector('.selection-dock:not(.is-empty):not(.is-hidden)') : null;
-        const rect = dock ? dock.getBoundingClientRect() : null;
         const area = region.getBoundingClientRect();
-        if (!rect || rect.height === 0 || rect.top >= window.innerHeight || rect.bottom <= window.innerHeight - area.height - GAP * 2) {
-            return null;
-        }
-        return window.innerHeight - rect.top + GAP;
+        const areaBottom = window.innerHeight - EDGE;
+        let top = null;
+        document.querySelectorAll(BOTTOM_BARS).forEach(function (bar) {
+            const rect = bar.getBoundingClientRect();
+            if (rect.height > 0
+                && rect.left < area.right && rect.right > area.left
+                && rect.top < areaBottom && rect.bottom > areaBottom - area.height) {
+                top = top === null ? rect.top : Math.min(top, rect.top);
+            }
+        });
+        return top === null ? null : window.innerHeight - top + GAP;
     }
 
     function place() {
@@ -70,15 +78,14 @@
             settling = false;
         });
         place();
-        const pane = document.getElementById('mainPane');
-        if (pane && !observer) {
+        if (!observer) {
             observer = new MutationObserver(function () {
                 if (region.childElementCount) {
                     place();
                 }
             });
-            // 帯は、選ぶとクラスが変わって出る
-            observer.observe(pane, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
+            // 帯とモーダルは、中身かクラスが変わって出る
+            observer.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
         }
         window.addEventListener('resize', place);
         document.addEventListener('scroll', function () {

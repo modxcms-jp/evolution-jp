@@ -69,7 +69,7 @@
 
 ## 置き場所と読み上げ
 
-- 画面の右下の `#evoNotice` に、新しいものを下へ積む。一覧で行を選ぶと画面の下に貼り付く操作の帯（`.selection-dock`。`data-table.md`）が出ているときは、`evo-notice.js` が帯の上端を測って `--evo-notice-bottom` に入れ、帯の上に出す。シェルが `#mainPane` を差し替えても残すため body の直下に置き、`shell.css` の body 直下の規則の例外に入れてある（`manager-shell.md`）
+- 画面の右下の `#evoNotice` に、新しいものを下へ積む。その場所に操作のボタンが掛かるときは、`evo-notice.js` がボタンの上端を測って `--evo-notice-bottom` に入れ、その上に出す。相手は `evo-notice.js` の `BOTTOM_BARS`（一覧で行を選ぶと出る操作の帯 `.selection-dock`（`data-table.md`）と、シェルのモーダルのボタンの列）。知らせは乗せている間は消えないので、ボタンに重なると押せないままになる。画面の下に固定するボタンを増やしたら、ここに足す。シェルが `#mainPane` を差し替えても残すため body の直下に置き、`shell.css` の body 直下の規則の例外に入れてある（`manager-shell.md`）
 - `#evoNotice` を読み込み時に空のまま作って `role="status"`（`aria-live="polite"`）を付け、中の知らせには role を付けない。初めて出すときは、領域を作った次のフレームで中身を入れる（空の領域が先にあるほうが、追加を読み上げに拾われる）
 - 3 秒で消える（「保存しました。」のような短い文に合わせた長さ。ボタンを持つ知らせは 10 秒）。乗せている間・中にフォーカスがある間は消さない。× で閉じられる
 - 動きを減らす設定（`prefers-reduced-motion`）では、出し入れの動きを付けない
