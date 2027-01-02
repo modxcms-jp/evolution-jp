@@ -176,7 +176,7 @@ if (getv('download') === '1' && $selectedPath !== '') {
         <?php if ($canDeleteLog) { ?>
         <li>
             <a href="#" id="systemLogClearButton">
-                <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_system_logs')) ?>
+                <img src="<?= style('icons_delete') ?>" alt="" /> <?= hsc(lang('delete_all_logs')) ?>
             </a>
         </li>
         <?php } ?>
