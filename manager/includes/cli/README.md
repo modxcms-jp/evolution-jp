@@ -45,6 +45,8 @@ php evo.php revision:show 345
 php evo.php revision:restore 345 --fields=pagetitle,content
 php evo.php user:password admin
 php evo.php element:body snippet --name=TopicPath --source=db
+php evo.php tag:survey
+php evo.php tag:survey --rule=condition-unpaired
 php evo.php db:console
 php evo.php make:command cache:clear
 php evo.php install --admin-user=admin --admin-email=admin@example.com --base-url=/
@@ -310,6 +312,10 @@ php evo.php make:migration add_example_column
 `api-token:list [--user=ID]` は、API トークンの ID・ユーザー・名前・発行・最後の使用・期限を新しい順に表示します（値は表示しません。0 件のときは `(no API tokens)`）。`api-token:issue --user=ID --name=NAME [--days=30|90|365|0]` は、そのユーザーのトークンを 1 つ発行します（`--days` の既定は 365、0 は無期限。名前は 1〜100 文字）。標準出力は値の 1 行だけで、値は 2 度と表示できません（知らせは標準エラー）。ユーザーが無いときと、ロールに「API トークンの発行」が無いときは、発行せずに終了コード 1 です。`api-token:revoke --id=ID` は 1 つ取り消し、無い ID は終了コード 1 です。発行と取り消しはシステムログに残ります。3 つとも、アップデーターを実行する前で表がないときは、案内を標準エラーに表示して終了コード 1 になります。
 `revision:list <文書の ID>` は、リソースの変更履歴を新しい順に表示します（リビジョンの ID・記録した日時・きっかけ・変更者・1 つ前から変わった項目。0 件のときは `(no revisions)`）。`revision:show <リビジョンの ID>` は、その記録の内容を項目ごとに表示します（既定値のままの TV は `(default)`）。どちらも `--json` で JSON にします（`list` は 1 行 1 件）。`revision:restore <リビジョンの ID> [--fields=pagetitle,content,tv12]` は、過去の内容へ戻します。`--fields` を省くと、今の内容と違う項目のうち、戻せるものすべてです。戻せない項目を指定すると、何も変えずに終了コード 1 です。公開中のページへすぐ反映し、戻したことも履歴に残ります（変更者は不明）。利用者の権限では絞らず、ほかの人が管理画面で編集中でも止まりません。決まりは `assets/docs/revisions.md` の「復元」です。
 `element:body <snippet|plugin|module> (--name=名前 | --id=ID) [--source=file|db]` は、同梱の要素の本体を、同梱のファイル（`file`）とこのサイトの DB（`db`）のどちらから実行するかを切り替えます。編集画面の「カスタマイズする」「標準のコードに戻す」と同じ処理です。`--source` を省くと、今の状態だけを表示します。同梱の要素でないとき、要素が無いとき、同梱のファイルを読めないとき、同じ名前の要素が 2 つ以上あるとき（`--id` で指定してください）は、何も変えずに終了コード 1 です。
+`tag:survey [--rule=規則] [--limit=N] [--json]` は、リソースの本文（ゴミ箱のものを除く）・テンプレート・チャンクのタグの書き方を調べ、思わぬ動きになりやすい所を数えます。読むだけで、何も書き換えません。
+- 何も付けなければ、規則ごとの件数と、見つかった要素の数を表示します。`--rule` を付けると、その規則の場所（種類・ID・名前・行・書かれている文字）を `--limit` 件（既定 50）まで表示します。`--json` は、すべての場所を 1 行 1 件の JSON にします。
+- 規則の一覧は `manager/includes/tag_survey.class.inc.php` の `EvoTagSurvey::RULES`、それぞれの動きは `assets/docs/tag-syntax.md` にあります。見つかったものがすべて誤りとは限りません（キャッシュしたときの値で固定されても困らない書き方など）。
+- テンプレート変数の値、スニペットの出力、ファイルから読むテンプレートに書かれたタグは調べません。
 `user:password <ログイン名>` は、管理ユーザーのパスワードを設定し直します（`--help` で使い方を表示します）。ログイン名の照合はログイン画面と同じで、メールアドレスでも指定できます。SSH などでサーバーのコマンドを使えるときの復旧の方法です。Web ユーザーは対象外です（管理画面で変えます）。
 - パスワードは引数で受けません（シェルの履歴やプロセスの一覧に残るため）。
   - 端末（STDIN が対話）で動かす: 表示せずに 2 回聞きます。手で動かすときはこれを使います。
