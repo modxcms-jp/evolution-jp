@@ -271,7 +271,10 @@ if (sessionv('result_msg')) {
                                 '<td><label><input type="checkbox" name="chk[]" value="' . $row['Name'] . '" /><b class="table-name">' . $row['Name'] . '</b></label></td>' . "\n" .
                                 '<td align="right">' . (
                                     evo()->hasPermission('settings') && $isTruncateable && $recordCount > 0
-                                    ? '<a href="' . hsc('index.php?a=54&from=bkmanager&truncate=' . $row['Name']) . '" data-evo-post title="' . lang('truncate_table') . '">' . $recordCount . '</a>'
+                                    ? '<a href="' . hsc('index.php?a=54&from=bkmanager&truncate=' . $row['Name']) . '" data-evo-post'
+                                        . ' data-evo-confirm="' . hsc(sprintf(lang('confirm_truncate_table'), hsc($row['Name']))) . '"'
+                                        . ' data-evo-confirm-title="' . hsc(lang('delete_all_logs')) . '"'
+                                        . ' title="' . lang('truncate_table') . '">' . $recordCount . '</a>'
                                     : $recordCount
                                 ) . '</td>' . "\n";
                             echo '<td align="right">' . $row['Collation'] . '</td>' . "\n";
