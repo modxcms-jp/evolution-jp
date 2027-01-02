@@ -2052,8 +2052,23 @@ class DocumentParser
         return $tags;
     }
 
+    // タグの記号と紛らわしい並びに $spacer を挟む。見つけたタグが元の文字列と合うよう、文字は消さない（$spacer は呼び出し側が取り除く）
     private function escaped_content($content, $left, $spacer)
     {
+        // CDATA の記号の [ と ] を、タグの記号の一部として読まないようにする
+        $offset = 0;
+        while (($start = strpos($content, '<![CDATA[', $offset)) !== false) {
+            $end = $this->cdataEnd($content, $start + 9);
+            if ($end === false) {
+                break;
+            }
+            $section = '<![CDATA[' . $spacer
+                . substr($content, $start + 9, $end - $start - 9)
+                . $spacer . ']' . $spacer . ']' . $spacer . '>';
+            $content = substr_replace($content, $section, $start, $end + 3 - $start);
+            $offset = $start + strlen($section);
+        }
+
         if ($left === '{{') {
             if (strpos($content, ';}}') !== false) {
                 $content = str_replace(';}}', sprintf(';}%s}', $spacer), $content);
@@ -2071,16 +2086,22 @@ class DocumentParser
             }
         }
 
-        $pos['<![CDATA['] = strpos($content, '<![CDATA[');
-        if ($pos['<![CDATA[']) {
-            $pos[']]>'] = strpos($content, ']]>');
-        }
-        if ($pos['<![CDATA['] !== false && $pos[']]>'] !== false) {
-            $content = substr($content, 0, $pos['<![CDATA['])
-                . substr($content, $pos['<![CDATA['] + 9, $pos[']]>'] - ($pos['<![CDATA['] + 9))
-                . substr($content, $pos[']]>'] + 3);
-        }
         return $content;
+    }
+
+    // CDATA の終わりの「]]>」の位置。[[name]]> の「]]>」は、スニペットの閉じと文字の「>」なので飛ばす。
+    // [[ が閉じないまま CDATA が終わるときは、最初の「]]>」にする
+    private function cdataEnd(string $content, int $start)
+    {
+        $first = strpos($content, ']]>', $start);
+        $next = strpos($content, '<![CDATA[', $start);
+        for ($end = $first; $end !== false && ($next === false || $end < $next); $end = strpos($content, ']]>', $end + 1)) {
+            $inner = substr($content, $start, $end - $start);
+            if (substr_count($inner, '[[') <= substr_count($inner, ']]')) {
+                return $end;
+            }
+        }
+        return $first;
     }
 
     public function getAliasListing($id, $key = false)
