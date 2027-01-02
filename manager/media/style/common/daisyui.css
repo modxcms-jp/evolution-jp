@@ -2169,7 +2169,7 @@
     }
   }
   @layer daisyui.l1.l2.l3 {
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       border: var(--border) solid currentColor;
       color: var(--d-input-color);
       position: relative;
@@ -2190,30 +2190,30 @@
       box-shadow: 0 1px currentColor inset;
     }
     @supports (color: color-mix(in lab, red, red)) {
-      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
         box-shadow: 0 1px color-mix(in oklab, currentColor calc(var(--depth) * 10%), #0000) inset;
       }
     }
     @media (prefers-reduced-motion: no-preference) {
-      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
         transition: color 0.3s, grid-template-columns 0.2s;
       }
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       --d-input-color: var(--color-base-content);
     }
     @supports (color: color-mix(in lab, red, red)) {
-      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
         --d-input-color: color-mix(in oklab, var(--color-base-content) 50%, #0000);
       }
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       --d-toggle-p: calc(var(--d-size) * 0.125);
       --d-size: calc(var(--size-selector, 0.25rem) * 6);
       width: calc((var(--d-size) * 2) - (var(--border) + var(--d-toggle-p)) * 2);
       height: var(--d-size);
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *)  > * {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *)  > * {
       z-index: 1;
       grid-column: span 1 / span 1;
       grid-column-start: 2;
@@ -2245,15 +2245,15 @@
         rotate: -15deg;
       }
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):has(:checked)  > :nth-child(2) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):has(:checked)  > :nth-child(2) {
       opacity: 0%;
       rotate: 15deg;
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):has(:checked)  > :nth-child(3) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):has(:checked)  > :nth-child(3) {
       opacity: 100%;
       rotate: 0deg;
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):before {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):before {
       position: relative;
       inset-inline-start: calc(0.25rem * 0);
       grid-column-start: 2;
@@ -2277,22 +2277,22 @@
       background-image: none, var(--d-fx-noise);
     }
     @media (forced-colors: active) {
-      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):before {
+      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):before {
         outline: 1px solid;
         outline-offset: -1px;
       }
     }
     @media print {
-      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):before {
+      input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):before {
         outline: 0.25rem solid;
         outline-offset: -1rem;
       }
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):focus-visible, input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):has(:focus-visible) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):focus-visible, input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):has(:focus-visible) {
       outline: 2px solid currentColor;
       outline-offset: 2px;
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):checked, input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *)[aria-checked="true"], input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):has( > input:checked) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):checked, input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *)[aria-checked="true"], input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):has( > input:checked) {
       grid-template-columns: 1fr 1fr 0fr;
       background-color: var(--color-base-100);
       --d-input-color: var(--color-base-content);
@@ -2305,10 +2305,10 @@
         }
       }
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):indeterminate {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):indeterminate {
       grid-template-columns: 0.5fr 1fr 0.5fr;
     }
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):disabled {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):disabled {
       cursor: not-allowed;
       opacity: 30%;
       &:before {
@@ -2318,20 +2318,20 @@
     }
   }
   @layer daisyui.l1.l2 {
-    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):is([type="checkbox"]), input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table) *):has([type="checkbox"]) {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):is([type="checkbox"]), input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):has([type="checkbox"]) {
       --d-size: calc(var(--size-selector, 0.25rem) * 5);
     }
   }
   @layer daisyui.l1.l2.l3 {
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       border: var(--border) solid var(--d-input-color, var(--color-base-content));
     }
     @supports (color: color-mix(in lab, red, red)) {
-      input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+      input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
         border: var(--border) solid var(--d-input-color, color-mix(in oklab, var(--color-base-content) 20%, #0000));
       }
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       position: relative;
       display: inline-block;
       flex-shrink: 0;
@@ -2344,18 +2344,18 @@
       box-shadow: 0 1px oklch(0% 0 0 / calc(var(--depth) * 0.1)) inset, 0 0 #0000 inset, 0 0 #0000;
     }
     @media (prefers-reduced-motion: no-preference) {
-      input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+      input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
         transition: background-color 0.2s, box-shadow 0.2s;
       }
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       --d-size: calc(var(--size-selector, 0.25rem) * 6);
       width: var(--d-size);
       height: var(--d-size);
       background-size: auto, calc(var(--noise) * 100%);
       background-image: none, var(--d-fx-noise);
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):before {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):before {
       --tw-content: "";
       content: var(--tw-content);
       display: block;
@@ -2373,11 +2373,11 @@
       font-size: 1rem;
       line-height: 0.75;
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):focus-visible {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):focus-visible {
       outline: 2px solid var(--d-input-color, currentColor);
       outline-offset: 2px;
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):checked, input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *)[aria-checked="true"] {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):checked, input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *)[aria-checked="true"] {
       background-color: var(--d-input-color, #0000);
       box-shadow: 0 0 #0000 inset, 0 8px 0 -4px oklch(100% 0 0 / calc(var(--depth) * 0.1)) inset, 0 1px oklch(0% 0 0 / calc(var(--depth) * 0.1));
       &:before {
@@ -2402,7 +2402,7 @@
         }
       }
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):indeterminate, input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *)[aria-checked="mixed"] {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):indeterminate, input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *)[aria-checked="mixed"] {
       background-color: var( --d-input-color, var(--color-base-content) );
       @supports (color: color-mix(in lab, red, red)) {
         background-color: var( --d-input-color, color-mix(in oklab, var(--color-base-content) 20%, #0000) );
@@ -2425,11 +2425,11 @@
     }
   }
   @layer daisyui.l1.l2 {
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):disabled {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):disabled {
       cursor: not-allowed;
       opacity: 20%;
     }
-    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *) {
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       padding: 0.125rem;
       --d-size: calc(var(--size-selector, 0.25rem) * 4);
     }
@@ -2523,7 +2523,7 @@
     --d-input-color: var(--color-primary);
     color: var(--color-primary);
   }
-  input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table) *):is(:checked, :indeterminate) {
+  input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):is(:checked, :indeterminate) {
     color: var(--color-primary-content);
   }
 }
