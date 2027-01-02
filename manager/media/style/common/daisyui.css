@@ -842,6 +842,19 @@
       }
     }
   }
+  .actionButtons li.primary:has(> .after-save) > a {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+  .actionButtons li.primary > .after-save {
+    margin-inline-start: -1px;
+    border-color: var(--d-btn-border, var(--color-primary));
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+  .actionButtons li.primary > .after-save:focus {
+    z-index: 1;
+  }
   @layer daisyui.l1.l2.l3 {
     input[type="checkbox"]:not([class^="d-"], [class*=" d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
       border: var(--border) solid currentColor;

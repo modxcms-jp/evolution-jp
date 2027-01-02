@@ -109,19 +109,7 @@ function aButtonSave()
             ],
             lang('update')
         )
-            . html_tag(
-                'span',
-                ['class' => 'and'],
-                ' + '
-            )
-            . html_tag(
-                'select',
-                [
-                    'id' => 'after_save',
-                    'name' => 'after_save'
-                ],
-                EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), true)
-            )
+            . EvoFormFlow::afterSaveSelect(EvoFormFlow::requestedAfterSave(), true)
     );
 }
 

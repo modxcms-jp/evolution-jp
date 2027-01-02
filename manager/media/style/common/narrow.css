@@ -264,17 +264,9 @@ body.is-phone #mainPane #actions .actionButtons {
     gap: 6px;
 }
 
-body.is-phone #mainPane #actions .and {
-    display: none;
-}
-
 body.is-phone #mainPane #actions :is(a, button, select) {
     min-height: 36px;
     box-sizing: border-box;
-}
-
-body.is-phone #mainPane #actions select {
-    margin-inline-start: 6px;
 }
 
 /* 「…」にまとめたボタン。場所を取らせず見えなくするだけにし、display は変えない（ほかの理由で隠した項目と見分けるため。shell.js の foldActions()） */

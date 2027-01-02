@@ -53,6 +53,7 @@ return [
     "activity_title" => 'Recently edited/created Resources',
     "add" => 'Add',
     "add_plugin" => 'Add Plugin',
+    "after_save" => 'After saving',
     "new_resource" => 'New Resource',
     "add_snippet" => 'Add Snippet',
     "new_weblink" => 'New Weblink',

@@ -55,6 +55,7 @@ return [
     "activity_title" => '最近編集したリソース',
     "add" => '追加',
     "add_plugin" => 'プラグインを追加',
+    "after_save" => '保存したあとの動き',
     "new_resource" => 'リソースを投稿',
     "add_snippet" => 'スニペットを追加',
     "new_weblink" => 'ウェブリンクを作成',

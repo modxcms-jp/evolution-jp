@@ -449,10 +449,6 @@ form input.hidden {
     gap: 4px;
 }
 
-.actionButtons span.and {
-    padding: 4px 2px;
-}
-
 .actionButtons a.disabled img {
     opacity: .3;
 }

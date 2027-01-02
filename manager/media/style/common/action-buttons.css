@@ -45,13 +45,6 @@
         padding-bottom: 0;
     }
 
-    /* 「保存して」と次の動作の選択の間の「＋」 */
-    .actionButtons .and {
-        margin: 0 2px 0 5px;
-        color: var(--color-text-muted, #606060);
-        font-weight: bold;
-    }
-
     /* 下書きを開くボタン */
     .actionButtons .opendraft a {
         border-color: var(--color-draft-end);

@@ -88,10 +88,7 @@ function ab_save(?array $draftRow)
     $selected = EvoFormFlow::requestedAfterSave(['save_draft', 'save_scheduled'])
         ?: EvoFormFlow::documentAfterSaveDefault();
 
-    $ph['select'] = sprintf(
-        '<span class="and"> + </span><select id="after_save" name="after_save">%s</select>',
-        EvoFormFlow::afterSaveOptions($selected, $withNew, $extra)
-    );
+    $ph['select'] = EvoFormFlow::afterSaveSelect($selected, $withNew, $extra);
 
     return parseText($tpl, $ph);
 }

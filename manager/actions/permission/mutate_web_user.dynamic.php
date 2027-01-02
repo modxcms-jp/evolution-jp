@@ -150,11 +150,8 @@ $_country_lang = userFormCountries();
     <div id="actions">
         <ul class="actionButtons">
             <?php if (evo()->hasPermission('save_web_user')): ?>
-                <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a><span
-                        class="and"> + </span>
-                    <select id="after_save" name="after_save">
-                        <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_web_user')) ?>
-                    </select>
+                <li class="primary"><a href="#" onclick="documentDirty=false; document.userform.save.click();"><?= lang('update') ?></a>
+                    <?= EvoFormFlow::afterSaveSelect(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_web_user')) ?>
                 </li>
             <?php endif; ?>
             <?php if ($action === 88) { ?>
