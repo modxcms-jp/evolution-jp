@@ -232,7 +232,7 @@ settings 権限のある人がいないと、管理画面からはアップデ�
 
 手順 1 と 2 は、`php evo.php system:upgrade` でまとめて行える（このコマンドを含む版、1.4 以降が入ったサイトから）。リリースの取得、DB とファイルのバックアップ、`manager/`・`install/`・ルートのファイル・`assets/` の差し替え、続けて新しいコードの `php evo.php migrate`（手順 2 の代わり）まで行い、途中で失敗したらファイルを自動で戻す。`install/` は、サイトにあるときだけ差し替える（無いサイトには置かない）。使い方・オプション・戻し方は CLI の README（`manager/includes/cli/README.md`）を参照する。手順の正本はこの節に残し、README には繰り返さない。
 
-`ONLINE_UPDATE=apply` のサイトでは、管理画面の「システムアップデート」からも手順 1 を行える。DB とファイルの控えを取って差し替え、手順 2 のアップデーターを開く（`install/` の無いサイトには置く）。対象のサーバー・失敗したとき・残る控えは `online-update.md` の「画面からのアップデート」、FTP だけで元に戻す手順は `manager/includes/setup/update_recovery.txt` を参照する。
+`ONLINE_UPDATE=apply` のサイトでは、管理画面の「システムアップデート」からも手順 1 を行える。DB とファイルの控えを取って差し替え、手順 2 のアップデーターを開く（`install/` の無いサイトには置く）。対象のサーバー・失敗したとき・残る控えは `online-update.md` の「画面からのアップデート」、FTP だけで元に戻す手順は `manager/includes/lang/ja/update_recovery.txt` を参照する。
 
 CLI はサイトの設置場所を知らないので、`--base-url=<設置場所>`（`/` や `/sub/`）を渡したときだけ、Web のアップデーターと同じく `.htaccess` を置く・規則を足す（渡さないと `RewriteBase` を誤るため、書き換えない）。渡さなければ、無い・書き換えの規則が無いときに、このオプションを案内する警告を出す。アップデート待ちでないときも、渡せば `.htaccess` の手順だけを行うので、警告を見てから付け直せばよい。管理画面のテーマが RevoStyle のサイトは、聞かずに AuroraFlow に変更する（上の「RevoStyle から AuroraFlow への切り替え」）。入れ直す要素は選べない（Web のオプション画面の既定と同じで、利用者が無効にしたプラグインは入れない）。時差の直し方は `--offset-timezone` で選ぶ（上の止まる条件）。
 

@@ -259,7 +259,12 @@ try {
             }
             $upgrade->prepare();
             $backupDir = $upgrade->openBackup();
-            // manager/ が無くなっても FTP で読めるように、手で戻す手順を、このアップデートの値を入れて控えの隣に置く
+            // manager/ が無くなっても FTP で読めるように、手で戻す手順を、このアップデートの値を入れて控えの隣に置く。
+            // 手順は今の利用者の管理画面の言語で書き、その言語のものが無ければ英語にする
+            $recovery = MODX_CORE_PATH . 'lang/' . evo()->config('manager_language', 'en') . '/update_recovery.txt';
+            if (!is_file($recovery)) {
+                $recovery = MODX_CORE_PATH . 'lang/en/update_recovery.txt';
+            }
             $added = array_filter(array_merge($plan['changed_root'], $plan['changed_assets']), static function (string $file): bool {
                 return !is_file(MODX_BASE_PATH . $file);
             });
@@ -268,15 +273,15 @@ try {
                 $snapshotFile = substr($snapshotFile, strlen(MODX_BASE_PATH));
             }
             file_put_contents($upgrade->workDir() . '/RECOVERY.txt', strtr(
-                file_get_contents(MODX_CORE_PATH . 'setup/update_recovery.txt'),
+                file_get_contents($recovery),
                 [
-                    '{日時}' => date('Y-m-d H:i:s'),
-                    '{前のバージョン}' => $upgrade->currentVersion(),
-                    '{新しいバージョン}' => $upgrade->newVersion(),
-                    '{日時のフォルダー}' => 'temp/upgrade/' . $upgrade->name() . '/',
-                    '{スナップショット}' => $snapshot,
-                    '{スナップショットのファイル}' => $snapshotFile,
-                    '{追加したファイル}' => $added ? implode("\n", $added) : 'なし',
+                    '{started_at}' => date('Y-m-d H:i:s'),
+                    '{old_version}' => $upgrade->currentVersion(),
+                    '{new_version}' => $upgrade->newVersion(),
+                    '{folder}' => 'temp/upgrade/' . $upgrade->name() . '/',
+                    '{snapshot}' => $snapshot,
+                    '{snapshot_file}' => $snapshotFile,
+                    '{added_files}' => $added ? implode("\n", $added) : lang('system_update_recovery_no_added'),
                 ]
             ));
             evo()->logEvent(0, 1, 'System update started', 'System update', [

@@ -116,7 +116,7 @@ SHA-256 と zip はどちらも GitHub から届くので、GitHub のリリー�
 - 後始末は、例外でも Fatal でも同じ処理（窓口の `$stop`）が行う。`manager_log_shutdown_fatal()` は a=313 では何もしない。先に動き、入れ替わっている途中の本体のファイルを読むため
 - 原因は、戻したあとにシステムログの `System update stopped` に残す。戻せなかったものは `not_restored` に入る
 - 差し替えが済んで応答だけが届かなかったときは、管理画面を開けば `install/` へ送られる
-- 手で直す・前のバージョンに戻す手順は、FTP だけで行えるように書いた `manager/includes/setup/update_recovery.txt` を正本とする。アップデートのたびに、始めた日時・前後のバージョン・戻すときに使うスナップショットの名前とファイル・追加したファイルの一覧を入れて `temp/upgrade/<名前>/RECOVERY.txt` に書くので、`manager/` が無くなっても、ログや管理画面を見ずに戻せる。シェルで戻す手順は CLI の README（`manager/includes/cli/README.md`）の「途中で強制終了したとき」
+- 手で直す・前のバージョンに戻す手順は、FTP だけで行えるように書いた `manager/includes/lang/ja/update_recovery.txt` と `manager/includes/lang/en/update_recovery.txt` を正本とする（両方を直す。始めた人の管理画面の言語で書き、その言語のものが無ければ英語になる）。アップデートのたびに、始めた日時・前後のバージョン・戻すときに使うスナップショットの名前とファイル・追加したファイルの一覧を入れて `temp/upgrade/<名前>/RECOVERY.txt` に書くので、`manager/` が無くなっても、ログや管理画面を見ずに戻せる。シェルで戻す手順は CLI の README（`manager/includes/cli/README.md`）の「途中で強制終了したとき」
 - 前のバージョンに戻すときは、DB のアップデートが消した「配布をやめた古いファイル」も補う。控えには入っていないので、前のバージョンの配布ファイルから、サーバーに無いものだけを足す（上書きすると、控えに入らなかった利用者の変更を消すことがある）
 
 ### 控え
