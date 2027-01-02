@@ -304,6 +304,66 @@
         "status": 200,
         "body": "s|&#123;\"A\":\"X\"}"
       }
+    },
+    {
+      "name": "all-styles",
+      "title": "値の書き方を 1 つの呼び出しに混ぜる（3 種類の引用符・引用符なし・// のコメント・値の中のタグと & = ?）",
+      "doc": {
+        "content": "[[tagreg_g_dump &a = `1` // comment\n  &b = '2'\n  &c =  3\n  &d = \"4\" // comment\n  &e = `[[tagreg_g_s]]`\n  &f = `[*pagetitle*]`\n  &g = `A&B=C?`\n]]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\",\"b\":\"2\",\"c\":\"3\",\"d\":\"4\",\"e\":\"S\",\"f\":\"title\",\"g\":\"A&B=C?\"}"
+      }
+    },
+    {
+      "name": "single-quote-tags",
+      "title": "一重引用符の中の項目と設定も、ほかの引用符と同じに展開する",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a='[*pagetitle*]' &b='[(tagreg_g_set)]']]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"title\",\"b\":\"set value\"}"
+      }
+    },
+    {
+      "name": "spaces-in-quotes",
+      "title": "引用符の中の前後の空白は残り、引用符が無ければ除く",
+      "doc": {
+        "content": "[[tagreg_g_dump?&a=`  v  ` &b='  v  ' &c=\"  v  \" &d=  v  ]]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"  v  \",\"b\":\"  v  \",\"c\":\"  v  \",\"d\":\"v\"}"
+      }
+    },
+    {
+      "name": "commented-out",
+      "title": "// で始まる行の引数は読まない。値の中の // はそのまま",
+      "doc": {
+        "content": "[[tagreg_g_dump?\n  &a=`x//y`\n  // &b=`2`\n  &c=`3`\n]]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"x//y\",\"c\":\"3\"}"
+      }
+    },
+    {
+      "name": "without-ampersand",
+      "title": "1 行に 1 つなら & を省ける",
+      "doc": {
+        "content": "[[tagreg_g_dump\n  a=`1`\n  b='2'\n]]",
+        "pagetitle": "title"
+      },
+      "expect": {
+        "status": 200,
+        "body": "&#123;\"a\":\"1\",\"b\":\"2\"}"
+      }
     }
   ]
 }
