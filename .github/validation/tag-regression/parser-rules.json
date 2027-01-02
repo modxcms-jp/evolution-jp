@@ -1,5 +1,5 @@
 {
-  "description": "これまで記録の無かった、タグの展開の動き（今の動きの記録。直す候補は .agent/plans/2027-01-02-meml-parser.md）",
+  "description": "これまで記録の無かった、タグの展開の動き（今の動きの記録。決め直す候補は .agent/plans/2027-01-02-meml-parser.md）",
   "source": "#2074",
   "templates": {
     "tagreg_pr_html": "<!--tagreg:begin--><body>[*content*]</body><!--tagreg:end-->",
