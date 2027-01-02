@@ -167,7 +167,6 @@
     --section-legend-radius: var(--radius-md);
 
     /* タブ（common/tabs.css が読む） */
-    --tab-page-padding: var(--space-4) var(--space-4) var(--space-5);
 
     /* ページの見出し（h1。common/theme-base.css） */
     --page-title-color: var(--gray-800);
@@ -184,10 +183,7 @@
     --tree-floater-border-color: var(--color-tree-border);
 
     /* タブ（common/tabs.css） */
-    --tab-page-radius: 0 0 var(--radius-xl) var(--radius-xl);
     --tab-page-border: var(--border-thin) solid #AAA;
-    --tab-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    --tab-selected-border-width: 1px 1px 0;
 
     /* セクション（common/sections.css） */
     --section-header-border-bottom: none;
@@ -233,20 +229,6 @@ body#mainpane {
    10. Tabs System (Dynamic Tab Pane)
    Used in: Document editor, module configuration, multi-section forms
    ============================================================================ */
-
-/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
-#welcomePane {
-    --tab-page-border: 1px solid #ccc;
-    --tab-page-radius: 0 0 4px 4px;
-    --section-header-bg: none;
-    --section-header-border: 0;
-    --section-header-border-bottom: 1px solid #e5e5e5;
-    --section-header-radius: 0;
-    --section-header-padding: 0 0 12px;
-    --section-body-bg: none;
-    --section-body-border: 0;
-    --section-body-padding: 12px 0 0;
-}
 
 .pagination li a,
 .pagination li span {

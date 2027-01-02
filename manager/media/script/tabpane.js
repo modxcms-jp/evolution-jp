@@ -12,7 +12,7 @@
  * - 見出しは role="tab"。Tab キーで選ばれたタブへ移り、左右・Home・End で切り替える。Enter・Space でも開く
  * - スマートフォンの幅（body の is-phone。sidebar.js）で見出しが 1 段に入らないときは、見出しの行の代わりに、開いているタブの名前のボタンを出す。
  *   押すとタブの一覧のメニュー（EvoContextMenu）が開き、選ぶと元の見出しを押す。公開側の画面は is-phone が付かないので変わらない
- * - 画面の .tab-pane に data-tab-style="daisyui" があれば、見出しの行を daisyUI のタブ（d-tabs・d-tab）で描く
+ * - 見出しの行は daisyUI のタブ（d-tabs・d-tab）で描く。選んでいるタブは aria-selected で見分ける（見た目の直しは common/src/tabs.css）
  * - 見出しの中身は <span> で包む（テーマの CSS と mm_renameTab が前提にしている）
  */
 
@@ -33,8 +33,7 @@ var WebFXTabPane = class WebFXTabPane {
 
         el.classList.add('dynamic-tab-pane-control');
         this.tabRow = document.createElement('div');
-        this.daisy = el.dataset.tabStyle === 'daisyui';
-        this.tabRow.className = this.daisy ? 'd-tabs d-tabs-border d-tabs-sm' : 'tab-row';
+        this.tabRow.className = 'tab-row d-tabs d-tabs-border';
         this.tabRow.setAttribute('role', 'tablist');
         el.insertBefore(this.tabRow, el.firstChild);
 
@@ -258,7 +257,7 @@ var WebFXTabPage = class WebFXTabPage {
         const uid = el.id || 'tabpage-' + Math.random().toString(36).slice(2, 10);
         if (!el.id) el.id = uid;
         if (!this.tab.id) this.tab.id = uid + '-tab';
-        if (tabPane.daisy) this.tab.classList.add('d-tab');
+        this.tab.classList.add('d-tab');
         this.tab.setAttribute('role', 'tab');
         this.tab.setAttribute('aria-controls', el.id);
         el.setAttribute('role', 'tabpanel');
@@ -273,14 +272,13 @@ var WebFXTabPage = class WebFXTabPage {
 
     show() {
         this.tab.classList.add('selected');
-        if (this.tabPane.daisy) this.tab.classList.add('d-tab-active');
         this.tab.setAttribute('aria-selected', 'true');
         this.tab.tabIndex = 0;
         this.element.style.display = 'block';
     }
 
     hide() {
-        this.tab.classList.remove('selected', 'd-tab-active');
+        this.tab.classList.remove('selected');
         this.tab.setAttribute('aria-selected', 'false');
         this.tab.tabIndex = -1;
         this.element.style.display = 'none';

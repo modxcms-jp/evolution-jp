@@ -1,0 +1,32 @@
+/* 状態と件数のバッジ。画面の HTML は今のクラスのまま、daisyUI のバッジとして描く */
+@layer evo-components {
+    :is(.publishedDoc, .unpublishedDoc) {
+        @apply d-badge d-badge-sm;
+        box-sizing: border-box;
+        font-size: 1em;
+        white-space: nowrap;
+    }
+
+    /* 文字は状態の色に本文の色を混ぜ、薄い地の上でも読めるようにする */
+    .publishedDoc {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--color-success) 12%, transparent);
+        color: color-mix(in srgb, var(--color-success) 25%, var(--color-text-primary, #333));
+    }
+
+    .unpublishedDoc {
+        border-color: transparent;
+        background: color-mix(in srgb, var(--color-error) 12%, transparent);
+        color: color-mix(in srgb, var(--color-error) 60%, var(--color-text-primary, #333));
+    }
+
+    .revision-count {
+        @apply d-badge d-badge-sm;
+        box-sizing: border-box;
+        margin-inline-start: 4px;
+        border: 0;
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        color: var(--color-text-primary, #333);
+        font-size: 1em;
+    }
+}

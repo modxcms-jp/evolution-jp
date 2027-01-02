@@ -194,24 +194,7 @@
     --tree-floater-border-color: var(--gray-400);
 
     /* タブ（common/tabs.css） */
-    --tab-page-radius: 0 0 5px 5px;
     --tab-page-border: 1px solid #AAA;
-    --tab-margin: 3px 4px 1px 0;
-    --tab-padding: 3px 10px;
-    --tab-border-color: var(--color-primary-end);
-    --tab-radius: 5px 5px 0 0;
-    --tab-bg: linear-gradient(var(--color-primary-start), var(--color-primary-end));
-    --tab-color: #fff;
-    --tab-text-shadow: 0 -1px 0 #2B5F0C;
-    --tab-hover-bg: linear-gradient(var(--color-primary-active-start), var(--color-primary-active-end));
-    --tab-hover-color: #fff;
-    --tab-hover-border-color: var(--color-primary-end);
-    --tab-selected-border-width: 1px 1px 0;
-    --tab-selected-border-color: #ffcc72 #AAA #FFF #AAA;
-    --tab-selected-color: #111;
-    --tab-alert-color: #ffcc72;
-    --tab-selected-alert-color: #c00;
-    --tab-page-padding: 20px 15px 14px;
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
     --actions-radius: 5px;
@@ -290,26 +273,6 @@ form input[type=text] {
    9. Tables & Grids (Data Tables, Settings)
    Used in: Configuration tables, data grids
    ============================================================================ */
-
-/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
-#welcomePane {
-    --tab-page-border: 1px solid #ccc;
-    --tab-page-radius: 0 0 4px 4px;
-    --section-header-shadow: none;
-    --section-header-text-shadow: none;
-    --section-header-bg: none;
-    --section-header-border: 0;
-    --section-header-border-bottom: 1px solid #e5e5e5;
-    --section-header-radius: 0;
-    --section-header-padding: 0 0 12px;
-    --section-body-bg: none;
-    --section-body-border: 0;
-    --section-body-padding: 12px 0 0;
-}
-
-.sectionBody .tab-page {
-    padding: 15px 15px 20px !important;
-}
 
 /* 日付の欄のアイコン（GIF）は、左上に置く作り */
 input.DatePicker,

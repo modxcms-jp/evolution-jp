@@ -174,7 +174,6 @@
     --section-legend-radius: var(--radius-md);
 
     /* タブ（common/tabs.css が読む） */
-    --tab-page-padding: var(--space-4);
 
     /* 表・一覧（common/tables.css） */
     --grid-border: 1px solid var(--pink-200);
@@ -224,27 +223,8 @@
     --tree-pane-border: 3px solid rgba(255, 255, 255, 0.6);
 
     /* タブ（common/tabs.css） */
-    --tab-row-gap: 8px;
-    --tab-top: 0;
-    --tab-margin: 0 4px 0 0;
-    --tab-padding: 8px 16px;
-    --tab-border-width: 0;
-    --tab-radius: var(--radius-full);
-    --tab-bg: transparent;
-    --tab-font-weight: 500;
-    --tab-hover-border-color: transparent;
-    --tab-selected-border-width: 0;
-    --tab-page-top: 0;
-    --tab-color: var(--color-text-dark);
-    --tab-hover-bg: rgba(255, 235, 245, 0.7);
-    --tab-selected-bg: linear-gradient(135deg, rgba(255, 182, 217, 0.35) 0%, rgba(212, 93, 167, 0.2) 100%);
-    --tab-selected-color: var(--color-nav-link-hover);
-    --tab-selected-hover-bg: linear-gradient(135deg, rgba(255, 182, 217, 0.45) 0%, rgba(212, 93, 167, 0.25) 100%);
-    --tab-alert-color: #e05a85;
-    --tab-selected-alert-color: #d44873;
     --tab-page-bg: rgba(255, 255, 255, 0.55);
     --tab-page-border: 1px solid rgba(255, 200, 230, 0.3);
-    --tab-page-radius: var(--radius-xl);
     --tab-page-shadow: var(--shadow-sm);
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
@@ -481,27 +461,6 @@ html body.evo-shell .tree-toolbar {
 
 .grid a:hover {
     color: var(--color-primary);
-}
-
-/* Status badges for resource list */
-.publishedDoc {
-    display: inline-block;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-full);
-    background: linear-gradient(135deg, var(--color-success-bg) 0%, #dcfce7 100%);
-    color: #166534;
-    font-weight: 500;
-    white-space: nowrap;
-}
-
-.unpublishedDoc {
-    display: inline-block;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-full);
-    background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%);
-    color: #991b1b;
-    font-weight: 500;
-    white-space: nowrap;
 }
 
 /* Nowrap utility for dates */

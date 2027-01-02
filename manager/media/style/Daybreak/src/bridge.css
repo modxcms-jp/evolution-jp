@@ -137,21 +137,9 @@
     --section-joined-body-radius: 0 0 var(--radius-box) var(--radius-box);
     --section-legend-shadow: none;
 
-    /* タブ（下線の型） */
-    --tab-row-border: var(--border) solid var(--color-border-default);
-    --tab-top: 0;
-    --tab-margin: 0 4px -1px 0;
-    --tab-border-width: 0 0 2px;
-    --tab-border-color: transparent;
-    --tab-radius: 0;
-    --tab-selected-bg: transparent;
-    --tab-selected-color: var(--color-base-content);
+    /* タブ */
     --tab-selected-border-color: var(--color-link);
-    --tab-selected-font-weight: 600;
-    --tab-page-top: 0;
     --tab-page-border: var(--border) solid var(--color-border-light);
-    --tab-page-border-top: none;
-    --tab-page-radius: 0 0 var(--radius-box) var(--radius-box);
 
     /* 操作ボタンの帯 */
     --actions-bg: var(--color-base-100);

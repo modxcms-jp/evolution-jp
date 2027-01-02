@@ -1,0 +1,70 @@
+/*
+ * タブの見出しの行（tabpane.js が d-tabs・d-tabs-border・d-tab を付ける）。全テーマで下線の形にする。
+ * 線は行の下線に重ね、幅はタブいっぱいにする。線の色だけを、テーマが --tab-selected-border-color で決める。
+ */
+@layer utilities {
+    .tab-row.d-tabs {
+        --d-tab-height: var(--tab-height, 34px);
+        z-index: 1;
+        gap: 0 4px;
+        border-bottom: var(--tab-row-border, var(--tab-page-border, 1px solid var(--color-border-light, #ddd)));
+        white-space: nowrap;
+    }
+
+    .tab-row > .d-tab {
+        box-sizing: border-box;
+        margin: 0 0 -1px;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        font-size: 1em;
+        font-weight: normal;
+        text-shadow: none;
+    }
+
+    .tab-row > .d-tab[hidden] {
+        display: none;
+    }
+
+    /* 選んでいないタブの文字。daisyUI の 50% では 4.5:1 に届かない */
+    .tab-row > .d-tab:not([aria-selected="true"], :hover) {
+        color: color-mix(in srgb, var(--color-text-primary, #333) 88%, transparent);
+    }
+
+    .tab-row > .d-tab:is([aria-selected="true"], :hover) {
+        color: var(--color-text-primary, #333);
+    }
+
+    .tab-row > .d-tab[aria-selected="true"] {
+        font-weight: 600;
+    }
+
+    .tab-row > .d-tab::before {
+        left: 0;
+        width: 100%;
+        height: 2px;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .tab-row > .d-tab:hover::before {
+        background-color: color-mix(in srgb, var(--color-text-primary, #333) 25%, transparent);
+    }
+
+    .tab-row > .d-tab[aria-selected="true"]::before {
+        border: 0;
+        background-color: var(--tab-selected-border-color, var(--color-primary));
+    }
+
+    .tab-row > .d-tab:focus-visible {
+        outline: 2px solid var(--button-focus-ring-color, var(--color-primary));
+        outline-offset: -2px;
+    }
+
+    /* 入力に誤りがあるタブの印 */
+    .tab-row > .d-tab .alert {
+        color: var(--color-error);
+        font-weight: 600;
+    }
+}
