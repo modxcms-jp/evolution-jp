@@ -210,7 +210,7 @@ class DocAPI
     }
 
     /**
-     * テンプレートに割り当てた TV の行を rank 順に返す。$checkAccess が真なら、今の管理ユーザーが変えられる TV だけ
+     * テンプレートに割り当てた TV の行を、編集画面と同じ順（テンプレートごとの順）に返す。$checkAccess が真なら、今の管理ユーザーが変えられる TV だけ
      * （判定は ManagerAPI::tmplvarAccessCondition()。文書グループで絞らない利用者は全部）
      */
     public function templateTmplvars($template, $checkAccess = true)
@@ -225,13 +225,13 @@ class DocAPI
             $where .= " AND {$cond}";
         }
         $rs = db()->select(
-            'DISTINCT tv.*',
+            'tv.*',
             [
                 '[+prefix+]site_tmplvars AS tv',
                 'INNER JOIN [+prefix+]site_tmplvar_templates AS tvtpl ON tvtpl.tmplvarid = tv.id'
             ],
             $where,
-            'tv.rank'
+            'tvtpl.rank, tv.rank, tv.id'
         );
         $rows = [];
         while ($row = db()->getRow($rs)) {
@@ -255,14 +255,15 @@ class DocAPI
             return false;
         }
         // @@EVAL の既定値は $row を読めるので、変数名は通常の保存のときと同じにしておく
-        $default = $row['default_text'];
+        $default = (string)$row['default_text'];
         if (substr($default, 0, 6) === '@@EVAL') {
             if (!$evaluateEvalDefault) {
                 return $value;
             }
-            $default = eval(trim(substr($default, 7)));
+            $default = (string)eval(trim(substr($default, 7)));
         }
-        return $value != $default ? $value : false;
+        // 文字列として比べる（1.0 と 1 は別の値）
+        return $value !== $default ? $value : false;
     }
 
     /**

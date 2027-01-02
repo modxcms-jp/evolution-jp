@@ -16,11 +16,14 @@ const { checkUsers } = require('./smoke-users');
 const { checkManagerUrl } = require('./smoke-manager-url');
 const { checkPrivateDocs } = require('./smoke-private-docs');
 const { checkDocumentGroups } = require('./smoke-document-groups');
+const { checkQuickManager } = require('./smoke-qm');
 const { checkSettings } = require('./smoke-settings');
 const { checkDbDown } = require('./smoke-db-down');
 const { checkMissingRow } = require('./smoke-missing-row');
 const { checkUnchecked } = require('./smoke-unchecked');
+const { checkDocManager } = require('./smoke-docmanager');
 const { checkDuplicate } = require('./smoke-duplicate');
+const { checkExport } = require('./smoke-export');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -5125,9 +5128,12 @@ function updateRecord(tags) {
         await checkDocumentGroups(browser, check);
         await checkManagerUrl(browser, check);
         await checkSettings(browser, check);
+        await checkQuickManager(browser, check);
         await checkDbDown(check);
         await checkMissingRow(browser, check);
         await checkDuplicate(browser, check);
+        await checkDocManager(browser, check);
+        await checkExport(browser, check);
         await checkUnchecked(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）

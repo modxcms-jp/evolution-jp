@@ -91,6 +91,25 @@ try {
     EvoDraftStore::save(DRAFT_ID, ['pagetitle' => 'new', 'tv' . DRAFT_ID => 'new']);
     EvoDraftAdoption::adoptNow(DRAFT_ID);
     $check('今すぐ採用: @@EVAL の既定値は、採用したあとの文書を読む（既定値と同じなので、TV の行は作らない）', db()->table('site_tmplvar_contentvalues')->where('contentid', DRAFT_ID)->count(), 0);
+    // default_text は NULL を許す列（SQL で直接作った TV）。警告が画面に出ると、保存後の画面に移れない
+    evo()->loadExtension('DocAPI');
+    $errors = [];
+    set_error_handler(function ($level, $message) use (&$errors) {
+        $errors[] = $message;
+        return true;
+    });
+    $value = evo()->doc->tmplvarValueForSave(['default_text' => null], 'value');
+    restore_error_handler();
+    $check('TV の値: 既定値が NULL でも、警告を出さずに値を保存する', [$value, $errors], ['value', []]);
+    $check(
+        'TV の値: 既定値と数値として等しいだけの値は保存し、同じ値は保存しない',
+        [
+            evo()->doc->tmplvarValueForSave(['default_text' => '1'], '1.0'),
+            evo()->doc->tmplvarValueForSave(['default_text' => '1'], '1'),
+            evo()->doc->tmplvarValueForSave(['default_text' => '@@EVAL return 1;'], '1'),
+        ],
+        ['1.0', false, false]
+    );
     foreach (['site_content' => '文書', 'site_tmplvar_contentvalues' => 'TV'] as $table => $label) {
         foreach (['今すぐ採用', '予約の採用'] as $name) {
             $published = 0;

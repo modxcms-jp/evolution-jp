@@ -3,7 +3,7 @@
     "name": "modxcms-jp/qm",
     "type": "plugin",
     "elementName": "Quick Manager+",
-    "version": "1.5.7",
+    "version": "1.5.8",
     "description": "管理画面へのアクセス不要。今開いているページから編集ウィンドウを開きます",
     "category": "Manager and Admin",
     "file": "plugin.php",

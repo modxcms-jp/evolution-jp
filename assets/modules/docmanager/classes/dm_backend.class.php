@@ -222,119 +222,51 @@ class DocManagerBackend
         return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
     }
 
+    /**
+     * 選んだ TV の値を、テンプレートが合う文書にまとめて入れる。使える TV と値の決まり（空か既定値なら行を消す）は、編集画面と同じ DocAPI に任せる
+     */
     public function changeTemplateVariables($pids)
     {
-        $tbl_site_tmplvar_contentvalues = evo()->getFullTableName('site_tmplvar_contentvalues');
         $updateError = '';
         $updated = false;
         $templateId = post_uintvar('template_id');
 
-        $results = $this->processRange($pids, 'id', 0);
-        $pids = $results[0];
-        $error = $results[1];
+        [$ids, $error] = $this->processRange($pids, 'id', 0);
 
-        if (count($pids) <= 0) {
+        if (!$ids) {
             $updateError .= $this->dm->lang['DM_tv_no_docs'] . '<br />';
         } else {
-            $tmplVars = [];
-            foreach (postv() as $key => $value) {
-                if (strpos($key, 'update_tv_') !== 0 || $value !== 'yes') {
-                    continue;
+            evo()->loadExtension('DocAPI');
+            $values = [];
+            foreach (evo()->doc->templateTmplvars($templateId) as $row) {
+                if (post_strvar('update_tv_' . $row['id']) === 'yes') {
+                    $values[(int)$row['id']] = evo()->doc->tmplvarValueForSave($row, $this->postedTmplvar($row));
                 }
-
-                //echo $key;
-                $tvKeyName = (int)substr($key, 10);
-                if (!$tvKeyName) {
-                    continue;
-                }
-
-                $typeSQL = db()->select('*', evo()->getFullTableName('site_tmplvars'), "id=" . (int)$tvKeyName);
-                $row = db()->getRow($typeSQL);
-                if (!$row) {
-                    continue;
-                }
-                if ($row['type'] === 'url') {
-                    $tmplvar = normalize_url_tv_value(
-                        post_strvar("tv" . $row['id']),
-                        post_choicevar("tv" . $row['id'] . '_prefix', tv_url_prefixes(), '--')
-                    );
-                } elseif ($row['type'] === 'file') {
-                    $tmplvar = post_strvar("tv" . $row['id']);
-                } else {
-                    // 文字列か、チェックボックスなどの配列（文字列の要素だけを「||」でつなぐ）
-                    $lst = postv("tv" . $row['id']);
-                    if (is_array($lst)) {
-                        $tmplvar = implode('||', array_filter($lst, 'is_string'));
-                    } else {
-                        $tmplvar = post_strvar("tv" . $row['id']);
-                    }
-                }
-                $tmplVars[(string)($tvKeyName)] = $tmplvar;
             }
 
-            foreach ($pids as $docID) {
-                $tempSQL = db()->select('template', evo()->getFullTableName('site_content'), "id=" . (int)$docID);
-                if (db()->count($tempSQL) <= 0) {
-                    if ((int) $docID !== 0) {
-                        $updateError .= "ID: " . $docID . " " . $this->dm->lang['DM_tv_doc_not_found'] . '<br />';
+            foreach ($ids as $id) {
+                $template = db()->getValue(
+                    db()->select('template', '[+prefix+]site_content', 'id=' . (int)$id)
+                );
+                if ($template === false || $template === null) {
+                    if ($id !== 0) {
+                        $updateError .= "ID: {$id} {$this->dm->lang['DM_tv_doc_not_found']}<br />";
                     }
                     continue;
                 }
-
-                $row = db()->getRow($tempSQL);
-                if ($templateId === null || (int)$row['template'] !== $templateId) {
-                    $updateError .= "ID: " . $docID . " " . $this->dm->lang['DM_tv_template_mismatch'] . '<br />';
+                if ($templateId === null || (int)$template !== $templateId) {
+                    $updateError .= "ID: {$id} {$this->dm->lang['DM_tv_template_mismatch']}<br />";
                     continue;
                 }
-                $tvID = $this->getTemplateVarIds($docID, $tmplVars);
-                if (count($tvID) <= 0) {
+                $changes = $this->changedTmplvars($id, $values);
+                if (!$changes) {
                     continue;
                 }
-                foreach ($tvID as $tvIndex => $tvValue) {
-                    if (postv('update_tv_' . $tvIndex) !== 'yes') {
-                        unset($noUpdate);
-                        continue;
-                    }
-                    $checkSQL = db()->select(
-                        'value',
-                        $tbl_site_tmplvar_contentvalues,
-                        sprintf("contentid=%d AND tmplvarid=%d", (int)$docID, (int)$tvValue)
-                    );
-                    $checkCount = db()->count($checkSQL);
-                    if ($checkCount) {
-                        $checkRow = db()->getRow($checkSQL);
-                        if ($checkRow['value'] == $tmplVars["$tvIndex"]) {
-                            $noUpdate = true;
-                        } elseif (trim($tmplVars["$tvIndex"]) == '') {
-                            db()->delete(
-                                $tbl_site_tmplvar_contentvalues,
-                                sprintf("contentid=%d AND tmplvarid=%d", (int)$docID, (int)$tvValue)
-                            );
-                            $noUpdate = true;
-                        }
-                    }
-
-                    if (!isset($noUpdate)) {
-                        if ($checkCount > 0) {
-                            $fields = ['value' => db()->escape($tmplVars["$tvIndex"])];
-                            db()->update(
-                                $fields,
-                                $tbl_site_tmplvar_contentvalues,
-                                sprintf("contentid=%d AND tmplvarid=%d", (int)$docID, (int)$tvValue)
-                            );
-                            $updated = true;
-                        } elseif (ltrim($tmplVars[(string)$tvIndex]) !== '') {
-                            $fields = [
-                                'value' => db()->escape($tmplVars["$tvIndex"]),
-                                'contentid' => (int)$docID,
-                                'tmplvarid' => (int)$tvValue
-                            ];
-                            db()->insert($fields, $tbl_site_tmplvar_contentvalues);
-                            $updated = true;
-                        }
-                    }
-                    unset($noUpdate);
+                if (!evo()->doc->saveTmplvars($id, $changes)) {
+                    $updateError .= "ID: {$id} {$this->dm->lang['DM_process_update_error']}<br />";
+                    continue;
                 }
+                $updated = true;
             }
         }
 
@@ -356,6 +288,39 @@ class DocManagerBackend
 
         evo()->clearCache();
         return $this->dm->parseTemplate('update.tpl', $this->dm->ph);
+    }
+
+    /**
+     * 送られた TV の値。チェックボックスなどの配列は、文字列の要素だけを残す
+     *
+     * @return string|string[]
+     */
+    private function postedTmplvar(array $row)
+    {
+        $name = 'tv' . $row['id'];
+        if ($row['type'] === 'url') {
+            return normalize_url_tv_value(
+                post_strvar($name),
+                post_choicevar($name . '_prefix', tv_url_prefixes(), '--')
+            );
+        }
+        $value = postv($name);
+        return is_array($value) ? array_filter($value, 'is_string') : post_strvar($name);
+    }
+
+    /**
+     * 今の文書の値から変わるものだけを残す（$values の false は「行を消す」）
+     */
+    private function changedTmplvars(int $id, array $values): array
+    {
+        $current = [];
+        $rs = db()->select('tmplvarid,value', '[+prefix+]site_tmplvar_contentvalues', "contentid={$id}");
+        while ($row = db()->getRow($rs)) {
+            $current[(int)$row['tmplvarid']] = (string)$row['value'];
+        }
+        return array_filter($values, static function ($value, $tmplvarId) use ($current) {
+            return $value !== ($current[$tmplvarId] ?? false);
+        }, ARRAY_FILTER_USE_BOTH);
     }
 
     public function changeDocGroups($pids, $docgroup, $action)
@@ -423,7 +388,6 @@ class DocManagerBackend
                     if (count($doc_id) > 0) {
                         foreach ($doc_id as $value) {
                             $value = (int)$value;
-                            $docsRemoved = 0;
                             $sqlResult = db()->select(
                                 '*',
                                 '[+prefix+]document_groups',
@@ -438,10 +402,10 @@ class DocManagerBackend
                                 manager()->refreshDocumentPrivateFlags($value);
                             } else {
                                 $this->dm->ph['update.message'] .= sprintf(
-                                    '%s%s%s<br />',
+                                    '%s %s %s<br />',
                                     $this->dm->lang['DM_doc_skip_message1'],
                                     $value,
-                                    $this->dm->lang['DM_doc_skip_message2']
+                                    $this->dm->lang['DM_doc_skip_not_member']
                                 );
                             }
                         }
@@ -888,49 +852,6 @@ class DocManagerBackend
             return '';
         }
         return '<br />' . sprintf($this->dm->lang['DM_process_no_access'], (int)$count);
-    }
-
-    function getTemplateVarIds($documentId, $tvNames = [], $ignoreList = [])
-    {
-        $tbl_site_tmplvar_contentvalues = evo()->getFullTableName("site_tmplvar_contentvalues");
-        if (count($tvNames) <= 0) {
-            return [];
-        }
-        $output = [];
-        foreach ($tvNames as $name => $value) {
-            if (in_array($name, $ignoreList)) {
-                continue;
-            }
-            $sql = db()->select(
-                'id,default_text',
-                '[+prefix+]site_tmplvars',
-                sprintf('id=%d', (int) $name)
-            );
-            if (db()->count($sql) <= 0) {
-                continue;
-            }
-            $row = db()->getRow($sql);
-            if ($value !== $row['default_text'] || trim($value) == '') {
-                $output["$name"] = $row['id'];
-                continue;
-            }
-            if ($value != $row["default_text"]) {
-                continue;
-            }
-            $newSql = db()->select(
-                'value',
-                '[+prefix+]site_tmplvar_contentvalues',
-                sprintf('tmplvarid=%d AND contentid=%d', (int)$row['id'], (int)$documentId)
-            );
-            if (db()->count($newSql) != 1) {
-                continue;
-            }
-            db()->delete(
-                '[+prefix+]site_tmplvar_contentvalues',
-                sprintf('tmplvarid=%d AND contentid=%d', (int)$row['id'], (int)$documentId)
-            );
-        }
-        return $output;
     }
 
     function logDocumentChange($action)

@@ -1,0 +1,94 @@
+When an update from the manager stops partway, or when you go back to the previous version
+
+These steps put the site back using only FTP. If the server stops the update while the files are
+being replaced, the site may not be put back automatically. If temp/upgrade/ has more than one
+RECOVERY.txt, use the one with the latest start time.
+
+About this update (paths are relative to the site root)
+  Started at:            {started_at}
+  Previous version:      {old_version}
+  New version:           {new_version}
+  Date-and-time folder:  {folder}
+  Database snapshot:     {snapshot}
+    Saved file:          {snapshot_file}
+
+The files from before the update are in backup/ inside the date-and-time folder.
+  backup/manager/  the previous manager/
+  backup/install/  the previous install/ (only if the site had install/ before the update)
+  backup/root/     files in the site root that were overwritten (only if there were any)
+  backup/assets/   files in assets/ that were overwritten (only if there were any)
+
+
+A. There is no manager folder in the site root
+
+  Do not open install/, and do not overwrite the site with the files of the new version
+  (the configuration file is missing, so it would be treated as a new installation).
+
+  1. Move backup/manager from the date-and-time folder to the site root.
+  2. Check that you can open the manager. The database has not been changed.
+  3. Delete the date-and-time folder.
+
+
+B. There is a manager folder, but the update stopped partway, showed no result,
+   or the manager does not display correctly
+
+  1. Before you go on with the updater (install/), overwrite all the files with the files of the
+     new version by FTP, including install/.
+  2. Log in to the manager and complete the updater.
+  3. Delete the date-and-time folder.
+
+
+Before C and D
+
+  - If you have since moved the site to an even newer version, by FTP or another way, you cannot use
+    C or D. They would take the site back two or more versions and mix files of different versions.
+  - Restoring the database loses the resources, settings and other data that were added or changed
+    after {started_at}.
+
+
+C. Go back to the previous version (you can open the manager of the new version)
+
+  1. In the manager, open "Backup", go to the "Snapshot save and recovery" tab, and click
+     "Revert this data" for this snapshot. From here until step 2 is finished, visitors see
+     the maintenance message.
+       {snapshot}
+     When the restore is finished, the updater or a message about the update in progress appears.
+     Do not go on with the updater. Go to step 2.
+     If a message says that the restore failed, go back by following D.
+  2. By FTP, put back the files from before the update.
+     - Rename the current manager folder to manager.new, and move backup/manager to the site root.
+     - Delete the install folder if there is one. If there is a backup/install, move it to the site root.
+     - Delete the files listed under "Added files" at the bottom. Also delete the folders that become
+       empty.
+     - If there is a backup/root, download it and upload the files in it to the site root, overwriting.
+     - If there is a backup/assets, download it and upload the files in it to assets/, overwriting.
+     - If you ran the updater, or are not sure whether you did, take assets/ from the distribution
+       files of the previous version and upload only the files that are not on the server (in your FTP
+       client, skip files with the same name instead of overwriting them). This is needed because
+       the updater deletes files that are no longer used.
+       The distribution files are the zip files whose names start with evo- at
+       https://github.com/modxcms-jp/evolution-jp/releases (not "Source code"). If a file that you had
+       customized was deleted, restore it from your own backup. Files that you deleted yourself
+       in the past also come back, so delete them again if you do not need them.
+  3. Log in to the manager and run "Refresh site".
+  4. Check that the site works, and then delete manager.new and the date-and-time folder.
+
+
+D. Go back to the previous version (you cannot open the manager of the new version)
+
+  1. Put back the files by following step 2 of C.
+  2. If you ran the database update in the updater, put back the database too. Do so as well if the
+     update failed partway or if you are not sure whether you ran it. If you never ran it, do nothing.
+     - Export the current database with phpMyAdmin or a similar tool, and keep the file.
+     - Download this file.
+         {snapshot_file}
+     - In a text editor, delete the first line (the one that starts with <?php), and save the file
+       with the .php at the end of its name changed to .sql.
+     - Import it into the database of the site with phpMyAdmin or a similar tool.
+  3. Log in to the manager and run "Refresh site".
+  4. Check that the site works, and then delete manager.new and the date-and-time folder.
+
+
+Added files (files that were not on the server before this update)
+
+{added_files}

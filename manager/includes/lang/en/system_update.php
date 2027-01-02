@@ -46,5 +46,6 @@ return [
     "system_update_reason_unexpected_next" => 'See the system log for the reason. The files of the site have not been changed.',
     "system_update_reason_unsupported" => 'The files cannot be replaced automatically on this server.',
     "system_update_reason_unsupported_next" => 'Update by FTP.',
+    "system_update_recovery_no_added" => 'None',
     "system_update_site_root" => 'The site root',
 ];

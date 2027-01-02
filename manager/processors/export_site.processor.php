@@ -46,20 +46,20 @@ if ($authJob !== null) {
 
 switch (post_choicevar('op', ['start', 'step', 'status', 'cancel', 'auth'], '')) {
     case 'start':
-        $target = 'all';
-        $ids = '';
         $postedTarget = post_choicevar('target', ['all', 'allow_ids', 'ignore_ids'], '');
         $allowIds = post_strvar('allow_ids');
         $ignoreIds = post_strvar('ignore_ids');
         $replBefore = post_strvar('repl_before');
         $replAfter = post_strvar('repl_after');
         $includeNoncache = post_boolvar('includenoncache');
-        if ($postedTarget === 'allow_ids' && trim($allowIds) !== '') {
+        $target = 'all';
+        $ids = [];
+        if ($postedTarget === 'allow_ids') {
             $target = 'allow';
-            $ids = $allowIds;
-        } elseif ($postedTarget === 'ignore_ids' && trim($ignoreIds) !== '') {
+            $ids = EvoSiteExportJob::parseIds($allowIds);
+        } elseif ($postedTarget === 'ignore_ids') {
             $target = 'ignore';
-            $ids = $ignoreIds;
+            $ids = EvoSiteExportJob::parseIds($ignoreIds);
         }
 
         // 次に画面を開いたときの既定値
@@ -69,6 +69,10 @@ switch (post_choicevar('op', ['start', 'step', 'status', 'cancel', 'auth'], ''))
         sessionv('*export_includenoncache', $includeNoncache);
         sessionv('*export_repl_before', $replBefore);
         sessionv('*export_repl_after', $replAfter);
+        // 読み取れない指定では始めない（違う範囲を出力せず、前回の出力も消さない）
+        if ($ids === null) {
+            exportSiteJson(['state' => 'error', 'message' => lang('export_site_invalid_ids')]);
+        }
         // 前のジョブの Basic 認証の情報は持ち越さない
         sessionv('*export_basic_auth', null);
         // 処理中でも中止などの要求を受けられるよう、セッションのロックを手放す
@@ -76,7 +80,7 @@ switch (post_choicevar('op', ['start', 'step', 'status', 'cancel', 'auth'], ''))
 
         $result = $job->start([
             'target'           => $target,
-            'ids'              => array_map('intval', array_map('trim', explode(',', $ids))),
+            'ids'              => $ids,
             'include_noncache' => $includeNoncache,
             'repl_before'      => $replBefore,
             'repl_after'       => $replAfter,

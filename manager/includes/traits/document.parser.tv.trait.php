@@ -801,7 +801,7 @@ trait DocumentParserTvTrait
                 'style'           => evo()->hsc($field_style),
                 'tvtype'          => $field_type,
                 'form_name'       => evo()->hsc($formName),
-                'cal_nodate'      => style('icons_cal_nodate'),
+                'cal_nodate'      => manager_style_image_file('icons/calendar_clear.svg'), // 公開側（QuickManager）では style() が使えない
                 'datetime_format' => $format,
                 'timepicker'      => $field_type === 'date' ? 'true' : 'false'
             ]

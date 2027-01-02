@@ -60,6 +60,7 @@ $_lang['DM_doc_radio_remove'] = 'Remove a Document Group';
 
 $_lang['DM_doc_skip_message1'] = 'Document with ID';
 $_lang['DM_doc_skip_message2'] = 'is already part of the selected document group (skipping)';
+$_lang['DM_doc_skip_not_member'] = 'is not part of the selected document group (skipping)';
 
 //-- sort menu tab
 $_lang['DM_sort_pick_item'] = 'Please click the site root or parent document from the MAIN DOCUMENT TREE that you\'d like to sort.';

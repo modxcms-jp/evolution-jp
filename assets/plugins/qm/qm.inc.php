@@ -483,10 +483,11 @@ class Qm
         evo()->clearCache();
     }
 
-    public function get_img_prev_src()
+    public function pickerHtml(bool $withPreview)
     {
         return parseText(
-            file_get_contents(__DIR__ . '/js/preview_img.tpl'),
+            ($withPreview ? file_get_contents(__DIR__ . '/js/preview_img.tpl') : '')
+            . file_get_contents(__DIR__ . '/js/picker.tpl'),
             [
                 'manager_path' => evo()->getManagerPath()
             ]
