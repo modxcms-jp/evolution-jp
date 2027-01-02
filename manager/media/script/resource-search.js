@@ -109,6 +109,14 @@
         timer = setTimeout(search, DELAY, form);
     }
 
+    // 存在しない日付（2 月 30 日など）は、フォームを送る前にその欄で知らせる
+    document.addEventListener('input', function (event) {
+        const field = window.Evo.closest(event, '.search-form .DatePicker');
+        if (field) {
+            field.setCustomValidity(field.value.trim() === '' || window.EvoDatePicker.parse(field.value) ? '' : field.dataset.invalid);
+        }
+    });
+
     // 変換を終えるまでは探さない。確定の input が compositionend の前に来るブラウザーもあるので、両方で受ける
     ['input', 'compositionend'].forEach(function (type) {
         document.addEventListener(type, function (event) {

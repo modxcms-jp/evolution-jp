@@ -11,6 +11,7 @@ return [
     "search_count" => '%1$d件',
     "search_count_limited" => '%1$d件（はじめの%2$d件を表示）',
     "search_none" => '見つかりませんでした。',
+    "search_date_invalid" => '日付を正しく入力してください。',
     "search_failed" => '検索できませんでした。もう一度お試しください。',
     "search_filter_status" => '公開状態',
     "search_status_default" => 'すべて（削除済みを除く）',

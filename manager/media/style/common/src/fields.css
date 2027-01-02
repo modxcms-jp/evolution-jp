@@ -63,6 +63,7 @@
     /* 複数の行を見せるセレクト */
     select:is([multiple], [size]:not([size="1"])):not([class^="d-"], [class*=" d-"]) {
         height: auto;
+        overflow: auto;
         padding-inline-end: var(--space-2, 8px);
         background-image: none;
     }

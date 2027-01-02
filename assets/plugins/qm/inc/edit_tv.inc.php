@@ -83,9 +83,9 @@ if ($locked) {
     // 画像はプレビューとファイルピッカー、ファイルはファイルピッカーだけ
     if (in_array(tv('type'), ['image', 'file'], true)) {
         $imagePreview = str_replace(
-            ['[+site_url+]', '[+tv_value+]', '[+tv_name+]'],
+            ['[+tv_value+]', '[+tv_name+]'],
             // tv_name is inside JS strings of the template
-            [MODX_SITE_URL, hsc(tv('value')), substr(js_literal($tvName), 1, -1)],
+            [hsc(tv('value')), substr(js_literal($tvName), 1, -1)],
             $this->pickerHtml(tv('type') === 'image')
         );
     } else $imagePreview = '';

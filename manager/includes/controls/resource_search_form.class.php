@@ -80,10 +80,10 @@ final class ResourceSearchForm
     private static function date(string $id, string $name, ResourceSearch $search): string
     {
         $format = evo()->config('datetime_format', 'YYYY/mm/dd');
-        // サイトの書式で出す。pattern は、読めない日付のまま探さないため
+        // サイトの書式で出す。書式に合わない入力は pattern、存在しない日付は resource-search.js が、探す前にその欄で知らせる
         return '<input type="text" class="DatePicker" data-timepicker="false" id="' . hsc($id) . '" name="' . hsc($name) . '"'
             . ' value="' . hsc(ResourceSearchQuery::formatDate($search->param($name))) . '"'
-            . ' placeholder="' . hsc(strtolower($format)) . '" title="' . hsc(strtolower($format)) . '" pattern="' . hsc(strtr($format, ['YYYY' => '[0-9]{4}', 'mm' => '[0-9]{2}', 'dd' => '[0-9]{2}'])) . '" />';
+            . ' placeholder="' . hsc(strtolower($format)) . '" title="' . hsc(strtolower($format)) . '" pattern="' . hsc(strtr($format, ['YYYY' => '[0-9]{4}', 'mm' => '[0-9]{2}', 'dd' => '[0-9]{2}'])) . '" data-invalid="' . hsc(lang('search_date_invalid')) . '" />';
     }
 
     private static function syntax(): string
