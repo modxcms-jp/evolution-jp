@@ -44,8 +44,8 @@ async function checkQuickManager(browser, check) {
             };
             return [opened, pick('https://cdn.example.com/a.pdf'), pick('content/files/a.pdf')];
         });
-        check('QuickManager: ファイルの TV の「挿入」がファイルピッカーを開き、ホストつきの URL はそのまま入る',
-            /browser\.php\?type=files$/.test(picker[0]) && picker[1] === 'https://cdn.example.com/a.pdf' && /content\/files\/a\.pdf$/.test(picker[2]),
+        check('QuickManager: ファイルの TV の「挿入」がファイルピッカーを開き、返った値（相対パス・ホストつきの URL）がそのまま入る',
+            /browser\.php\?type=files$/.test(picker[0]) && picker[1] === 'https://cdn.example.com/a.pdf' && picker[2] === 'content/files/a.pdf',
             JSON.stringify(picker));
     } finally {
         remove();
