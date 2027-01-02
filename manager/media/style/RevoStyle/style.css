@@ -37,11 +37,9 @@
     --gray-100: #f5f5f5;
     --gray-150: #eeeeee;
     --gray-200: #eaeaea;
-    --gray-250: #e5e5e5;
     --gray-300: #ddd;
     --gray-350: #dcdcdc;
     --gray-400: #ccc;
-    --gray-450: #d2d2d2;
     --gray-500: #999;
     --gray-600: #888;
     --gray-700: #777;
@@ -127,22 +125,9 @@
 
     /* Component Colors - Neutral Buttons */
     --color-neutral-button-start: #fafafa;
-    --color-neutral-button-end: var(--gray-450);
-    --color-neutral-button-hover-end: var(--gray-250);
-    --color-neutral-button-active-start: #f0f0f0;
-    --color-neutral-button-active-end: #cecece;
 
     /* フォーム部品の寸法（common/forms.css が読む）。凍結テーマなので、下の古い規則も残す */
-    --button-padding-x: 10px;
     --button-radius: 2px;
-    --button-color: #444;
-    --button-bg: linear-gradient(var(--color-neutral-button-start), var(--color-neutral-button-end));
-    --button-shadow: 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
-    --button-hover-bg: linear-gradient(var(--color-surface), var(--color-neutral-button-hover-end));
-    --button-active-bg: linear-gradient(var(--color-neutral-button-active-start), var(--color-neutral-button-active-end));
-    --button-primary-bg: linear-gradient(var(--color-primary-start), var(--color-primary-end));
-    --button-primary-hover-bg: linear-gradient(var(--color-primary-hover-start), var(--color-primary-hover-end));
-    --button-primary-active-bg: linear-gradient(var(--color-primary-active-start), var(--color-primary-active-end));
 
     /* Component Colors - Draft State */
     --color-draft-start: #faf1d4;
@@ -230,7 +215,6 @@
 
     /* 操作ボタンの帯（common/selection-dock.css・action-buttons.css） */
     --actions-radius: 5px;
-    --actions-disabled-color: #777;
 
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--gray-150);
@@ -318,18 +302,6 @@ form select:focus {
     border: var(--border-thin) solid green;
 }
 
-input.checkbox,
-input.radio,
-input.button,
-input[type="checkbox"],
-input[type="radio"],
-input[type="submit"],
-input[type="button"] {
-    height: auto !important;
-    width: auto !important;
-    cursor: pointer;
-}
-
 /* -------------------------[ Misc stuff ]--- */
 .sectionBody fieldset {
     padding: 15px;
@@ -388,56 +360,6 @@ input[type="button"] {
 
 select#after_save {
     padding: 5px 5px 5px 2px;
-}
-
-.actionButtons a {
-    border-radius: 2px;
-    color: #444;
-    font-size: 1em;
-    text-shadow: 0 1px 0 #fff;
-    font-weight: 700;
-    outline: medium none;
-    padding: 0 10px;
-    text-decoration: none;
-    vertical-align: top;
-    white-space: nowrap;
-    box-shadow: 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.3);
-    background-color: var(--color-neutral-button-start);
-    background-image: linear-gradient(var(--color-neutral-button-start), var(--color-neutral-button-end));
-}
-
-.actionButtons a:hover {
-    border-color: #fff;
-    background-image: linear-gradient(var(--color-surface), var(--color-neutral-button-hover-end));
-}
-
-.actionButtons a:active {
-    border-color: #F0F0F0;
-    background-image: linear-gradient(var(--color-neutral-button-active-start), var(--color-neutral-button-active-end));
-}
-
-.actionButtons li.primary a,
-.actionButtons a.primary,
-.actionButtons a.default {
-    color: var(--color-text-inverse);
-    box-shadow: -1px -1px 0 var(--color-primary-end), 1px 1px 0 var(--color-primary-end), 1px -1px 0 var(--color-primary-end), -1px 1px 0 var(--color-primary-end), 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 1px rgba(0, 0, 0, 0.8);
-    text-shadow: 0 -1px 0 #2B5F0C;
-    background-image: linear-gradient(var(--color-primary-start), var(--color-primary-end));
-}
-
-.actionButtons li.primary a:hover,
-.actionButtons a:hover.default {
-    background-image: linear-gradient(var(--color-primary-hover-start), var(--color-primary-hover-end));
-}
-
-.actionButtons li.primary a:active,
-.actionButtons a:active.default {
-    background-image: linear-gradient(var(--color-primary-active-start), var(--color-primary-active-end));
-}
-
-/* 下書きを開くボタンは、グラデーションの地にする */
-.actionButtons .opendraft a {
-    background-image: linear-gradient(var(--color-draft-start), var(--color-draft-end));
 }
 
 /* 日付の欄のアイコン（GIF）は、左上に置く作り */

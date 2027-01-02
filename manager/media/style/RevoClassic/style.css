@@ -132,8 +132,6 @@
 
     /* Component Colors - Neutral Buttons */
     --color-neutral-button-start: #f1f4f6;
-    --color-neutral-button-hover-end: #e6ecef;
-    --color-neutral-button-active-start: #dbe3e7;
     --color-neutral-button-border: #b9c4c9;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
@@ -142,10 +140,7 @@
     --control-border: var(--border-thin) solid var(--gray-500);
     --control-bg: var(--color-surface);
     --control-focus-border-color: green;
-    --button-padding-x: var(--space-3);
     --button-radius: var(--radius-lg);
-    --button-font-weight: 700;
-    --button-color: #444;
 
     /* Component Colors - Draft Status */
     --color-draft-start: #faf1d4;
@@ -215,18 +210,6 @@ body#mainpane {
    3. Utility Classes (hide, clear, status messages)
    Used in: Various components for layout and status indication
    ============================================================================ */
-
-input.checkbox,
-input.radio,
-input.button,
-input[type="checkbox"],
-input[type="radio"],
-input[type="submit"],
-input[type="button"] {
-    height: auto !important;
-    width: auto !important;
-    cursor: pointer;
-}
 
 /* ============================================================================
    6. Layout Components (Sections, Containers)

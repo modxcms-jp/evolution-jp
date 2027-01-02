@@ -15,4 +15,6 @@
 
 @import "./theme-tokens.css";
 @import "./components.css";
+@import "./buttons.css";
+@import "./choices.css";
 @import "./adjust.css";

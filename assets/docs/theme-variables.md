@@ -67,8 +67,10 @@
 - 部品の CSS は `manager/media/style/common/daisyui.css`。全テーマが読む。`manager/media/style/common/src/` から作ったファイルなので、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭
 - クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。使えるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
+- テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
+- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
+- **トグルとチェックボックスの使い分け**: 1 つの項目をオン・オフする欄はトグル。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` はチェックボックス。CSS が見分けるので、HTML に印は要らない
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
-- チェックボックス・ラジオ・トグル（`d-checkbox`・`d-radio`・`d-toggle`）は、テーマの `input[type="checkbox"]` などの規則とぶつかるので、画面ではまだ使わない
 
 ### 配色を持つテーマ（Daybreak）
 
@@ -79,8 +81,8 @@
 
 ## 書き方
 
-- 主ボタンの地・枠・文字の色（`--button-primary-*` の値）は、`--color-primary*` と `--color-text-inverse` だけで書く。色を直接（`#xxx`、`rgb()`）書かない。主ボタンの規則そのものは `common/forms.css` にあり、テーマは書かない（「フォーム部品」を参照）
-- 一覧の操作の帯（`.data-table-selection-dock`。[data-table.md](data-table.md)）のボタンは `.actionButtons` の中の `button` なので、`common/forms.css` の一般のボタンの規則が当たる（右上のボタン群と同じ見た目）。帯の地色・枠・影・角は、右上のボタン群（`#actions`）と同じ規則（`common/selection-dock.css`）が、テーマの `--actions-*` の変数で決める（下の「操作ボタンの帯」。ファイルブラウザの選択の帯も同じクラス）
+- 主ボタンの地は `--color-primary`、文字は `--color-text-inverse` から作る。テーマは主ボタンの規則を書かない（「daisyUI の部品」を参照）
+- 一覧の操作の帯（`.data-table-selection-dock`。[data-table.md](data-table.md)）のボタンは `.actionButtons` の中の `button` なので、`common/src/buttons.css` の一般のボタンの規則が当たる（右上のボタン群と同じ見た目）。帯の地色・枠・影・角は、右上のボタン群（`#actions`）と同じ規則（`common/selection-dock.css`）が、テーマの `--actions-*` の変数で決める（下の「操作ボタンの帯」。ファイルブラウザの選択の帯も同じクラス）
 - `.actionButtons` のボタンの `:focus-visible` の枠（`outline: 2px solid` と `outline-offset: 2px`、色はテーマのフォーカス色か本文の色。帯の地が灰色のテーマでも 3:1 以上になる色にする。リンク色は灰色の地で 3:1 を下回るテーマがある）は、`outline: none` を持つテーマが必ず足す。帯の上下の余白（8px 以上）が枠の 4px を切らない
 - テーマ固有の別名（`--color-accent-green-*` など）を作って主ボタンの色にしない。別名を挟むと、共通部と同じ色の根拠がなくなる
 - 主な操作の色を 2 色で描くか単色で描くかは、テーマが決める。`--color-primary` と `-start` / `-end` の両方を必ず定義し、共通部がどちらを読んでも主ボタンと同じ系統の色になるようにする
@@ -92,7 +94,7 @@
 
 ## フォーム部品
 
-入力欄・セレクト・ボタンの見た目は、共通部の `manager/media/style/common/forms.css` が 1 か所で決める。テーマは `:root` で下の変数の値を決めるだけにし、同じ性質を書いた規則（`form input[type=text]`、`form select`、`.actionButtons :is(a, button)` の地や枠など）を持たない。
+入力欄・セレクトの見た目は `manager/media/style/common/forms.css`、ボタン・チェックボックス・トグル・ラジオの見た目は daisyUI（下の「daisyUI の部品」）が決める。テーマは `:root` で下の変数の値を決めるだけにし、同じ性質を書いた規則（`form input[type=text]`、`form select`、`.actionButtons :is(a, button)` の地や枠など）を持たない。
 
 - 土台（`@layer evo-base`）: 素の `input`（文字を入れる種類。`text`・`password`・`search`・`email`・`url`・`number`・`date` など）・`select`・`textarea`。目印のクラスは要らない。`form` の中かどうかも問わない
 - 部品（`@layer evo-components`）: ボタン。単独で置くボタンは `class="button"`、主ボタンは `class="button primary"`。`.actionButtons` の中の `a`・`button` も同じボタンとして扱い、その中の `li.primary a`、`a.primary`、`a.default` も主ボタンになる
@@ -111,20 +113,11 @@
 | `--control-bg` / `--control-color` | 入力欄・セレクトの地（`background` の値）と文字の色 | `#fff` / 親の色 |
 | `--control-shadow` / `--control-transition` | 入力欄・セレクトの影と動き | なし |
 | `--control-focus-border-color` / `--control-focus-bg` / `--control-focus-shadow` | フォーカスしたときの枠の色・地・影 | `green` / `--control-bg` / なし |
-| `--button-padding-x` / `--button-radius` | ボタンの左右の余白と角 | `12px` / `4px` |
-| `--button-font-size` / `--button-font-weight` | ボタンの文字の大きさと太さ | `1em` / `700` |
-| `--button-color` / `--button-bg` | 一般のボタンの文字の色と地（`background` の値。グラデーションも可） | `#444` / `--color-neutral-button-start` |
-| `--button-border-width` / `--button-border-color` | 一般のボタンの枠 | `0` / `transparent` |
-| `--button-shadow` / `--button-backdrop-filter` / `--button-transition` | 一般のボタンの影・背景のぼかし・動き | なし |
-| `--button-hover-color` / `--button-hover-bg` / `--button-hover-border-color` / `--button-hover-shadow` / `--button-hover-transform` | ホバーしたとき | 文字・枠・影は通常と同じ、地は `--color-neutral-button-hover-end`、動きなし |
-| `--button-active-bg` / `--button-active-shadow` / `--button-active-transform` | 押したとき | 地は `--color-neutral-button-active-start`、影は通常と同じ、動きなし |
+| `--button-radius` | ボタンの角（daisyUI の `--radius-field` になる） | `4px` |
+| `--button-backdrop-filter` | ボタンの後ろのぼかし。地が半透明のテーマ（AromaHop・SakuraFlow）が使う | なし |
 | `--button-focus-ring-color` | キーボードで選んだときの枠（`outline`）の色 | `--color-text-primary` |
-| `--button-primary-color` / `--button-primary-bg` / `--button-primary-border-color` / `--button-primary-shadow` | 主ボタン | `--color-text-inverse` / `--color-primary` / `transparent` / なし |
-| `--button-primary-font-weight` | 主ボタンの文字の太さ | `--button-font-weight` |
-| `--button-primary-hover-bg` / `--button-primary-hover-border-color` / `--button-primary-hover-shadow` | 主ボタンをホバーしたとき | `--color-primary-hover-start` / 通常と同じ / 通常と同じ |
-| `--button-primary-active-bg` / `--button-primary-active-border-color` / `--button-primary-active-shadow` | 主ボタンを押したとき | `--color-primary-active-start` / 通常と同じ / 通常と同じ |
 
-`input[type=submit|button|reset]` も、`.button` と同じ部品として、この変数で描く（主ボタンの `.primary` は付けない）。テーマは `input` のボタンだけの規則を書かない。
+`input[type=submit|button|reset]` も、`.button` と同じ部品として、daisyUI のボタンとして描く（主ボタンの `.primary` は付けない）。テーマは `input` のボタンだけの規則を書かない。
 
 編集画面の欄の名前（行の部品の `.field-label`・`.field-title`。RTE の見出しなどの `.mutate-field-title` も同じ）・説明（`.comment`・`p.comment`）・テキスト欄（`form textarea`）の大きさは `forms.css`（層の中）が、日付の欄（`input.DatePicker`）・TV の欄の地（`#tv_body`）・読み取り専用の欄（`[readonly]`・`.readonly`）は `theme-base.css`（層の外。テーマの入力欄の規則と詳細度で張り合うため）が決める。テーマは下の変数で色とアイコンを決め、これらの規則を書かない。編集画面（`form#mutate`）の欄の既定の幅（300px）は `forms.css` の `evo-components` 層の中。テーマで変えるときは層の中に書く（層の外に書くと日付の欄などの規則に勝ってしまう）。
 
@@ -240,7 +233,6 @@
 | --- | --- | --- |
 | `--actions-bg` / `--actions-border` / `--actions-shadow` / `--actions-radius` | 帯の地・枠（`border` に入れる値）・影・角 | `rgba(60, 60, 60, .2)` / `0` / なし / `--radius-full` |
 | `--actions-and-color` | 「保存して」と次の動作の選択の間の「＋」の文字の色 | `#3b454f` |
-| `--actions-disabled-color` | 使えないボタン（`a.disabled`）の文字の色 | `--gray-700` |
 
 既定値は RevoClassic の値。
 
@@ -320,7 +312,6 @@
 
 1. `:root` に上の表の変数をすべて定義する
 2. 共通の CSS（`common/forms.css`・`common/theme-base.css`・`common/settings-screen.css`・`common/sections.css`・`common/tabs.css`・`common/tables.css`・`common/action-buttons.css`・`common/context-menu.css`・`common/topmenu.css`・`common/tree.css`）にある規則は、テーマに書かない（値を変えたいときの上書きは除く）。共通の CSS はテーマより先に読まれる（`manager_theme_stylesheets()`）。`theme-base.css` の規則のうち、素の要素の規則（`h1` など）は土台の層、ほかは層の外にある。層の外の規則をテーマで上書きするときは、同じか高い詳細度で書く
-3. 主ボタンの規則を、`--color-primary*` と `--color-text-inverse` だけで書く
-4. `grep -nE "color-primary|color-text-inverse" style.css` で、定義と主ボタンでの参照がそろっているか確かめる
+3. `grep -nE "color-primary|color-text-inverse" style.css` で、定義がそろっているか確かめる
 
 同梱テーマの例は `manager/media/style/RevoClassic/style.css`、`SoftSlate/style.css` など。

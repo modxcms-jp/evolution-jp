@@ -21,7 +21,9 @@
 | 一覧の表・ページ送りの見た目（`.grid`・`.pagination`） | 共通の CSS | `manager/media/style/common/tables.css` | `theme-variables.md`（表・一覧） |
 | セクションの箱（`.sectionHeader`・`.sectionBody`） | 共通の CSS | `manager/media/style/common/sections.css` | `theme-variables.md`（セクション） |
 | 操作ボタンの帯（`#actions`・`.actionButtons`） | 共通の CSS | `manager/media/style/common/action-buttons.css` | `theme-variables.md`（操作ボタンの帯） |
-| ボタン（`.button`）・入力欄 | 共通の CSS | `manager/media/style/common/forms.css` | `theme-variables.md`（フォーム部品） |
+| ボタン（`.button`） | daisyUI | `manager/media/style/common/src/buttons.css` | `theme-variables.md`（daisyUI の部品） |
+| チェックボックス・トグル・ラジオ | daisyUI | `manager/media/style/common/src/choices.css` | `theme-variables.md`（daisyUI の部品） |
+| 入力欄 | 共通の CSS | `manager/media/style/common/forms.css` | `theme-variables.md`（フォーム部品） |
 | ボタンをリンクの見た目にする（押すと何かを開く。画面の移動は `a` のまま） | 共通の CSS（`.evo-link-button`）。使っている画面は、要素の編集画面の「設定」タブの「manifest.json の場所」（`EvoElementPropertiesForm::metaRows()`） | `manager/media/style/common/forms.css` | `element-manifest.md`（管理画面） |
 | 編集画面の行（見出しと値。表の行と、項目名・説明・入力欄を縦に並べる行） | `EvoFieldRow` | `manager/includes/field_row.class.inc.php`・`manager/media/style/common/field_row.tpl`・`field_row_stacked.tpl` | `manager-form-row.md` |
 | 画面の本文に出す枠つきのメッセージ（成功 `.okmsg`・失敗 `.errmsg`。`<div class="okmsg">…</div>` の形） | 共通の CSS。色つきの文字だけのときは `.success`・`.warning`・`.fail`（言語ファイルの文の中も同じ） | `manager/media/style/common/theme-base.css` | `theme-variables.md`（`--okmsg-border-color`・`--color-error-bg`） |

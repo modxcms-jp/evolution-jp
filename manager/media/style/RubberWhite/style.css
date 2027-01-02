@@ -110,8 +110,6 @@
 
     /* Color - Neutral Button */
     --color-neutral-button-start: #f1f4f6;
-    --color-neutral-button-hover-end: #e6ecef;
-    --color-neutral-button-active-start: #dbe3e7;
     --color-neutral-button-border: #b9c4c9;
 
     /* Color - Draft */
@@ -190,31 +188,8 @@
     --control-transition: all 0.2s ease;
     --control-focus-border-color: var(--accent-blue);
     --control-focus-shadow: 0 0 0 3px rgba(74, 123, 167, 0.1);
-    --button-padding-x: var(--space-3);
     --button-radius: var(--radius-md);
-    --button-font-weight: 500;
-    --button-color: var(--light-text-primary);
-    --button-bg: #f7f9fa;
-    --button-border-width: var(--border-thin);
-    --button-border-color: rgba(0, 0, 0, 0.1);
-    --button-transition: all 0.2s ease;
-    --button-hover-bg: #eef2f5;
-    --button-hover-border-color: rgba(0, 0, 0, 0.12);
-    --button-hover-transform: translateY(-1px);
-    --button-active-bg: #e2e7eb;
-    --button-active-transform: translateY(0);
     --button-focus-ring-color: var(--color-text-primary);
-    --button-primary-color: var(--color-text-inverse);
-    --button-primary-font-weight: 600;
-    --button-primary-bg: var(--color-primary);
-    --button-primary-border-color: var(--color-primary-end);
-    --button-primary-shadow: 0 2px 4px rgba(74, 123, 167, 0.25);
-    --button-primary-hover-bg: var(--color-primary-hover-start);
-    --button-primary-hover-shadow: 0 3px 6px rgba(74, 123, 167, 0.35);
-    --button-primary-active-bg: var(--color-primary-active-start);
-    --button-primary-hover-border-color: var(--color-primary-hover-end);
-    --button-primary-active-border-color: var(--color-primary-active-end);
-    --button-primary-active-shadow: 0 1px 3px rgba(74, 123, 167, 0.25) inset;
 
     /* 送信中の見た目(assets/docs/theme-variables.md) */
     --evo-submitting-style: stripes;
@@ -297,7 +272,6 @@
     --actions-radius: var(--radius-xl);
     --actions-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
     --actions-and-color: var(--color-secondary-hover-text);
-    --actions-disabled-color: var(--color-text-tertiary);
 
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--color-gray-200);
@@ -354,18 +328,6 @@ body#mainpane {
    Used in: Error messages, visibility controls
    ============================================================================ */
 
-input.checkbox,
-input.radio,
-input.button,
-input[type="checkbox"],
-input[type="radio"],
-input[type="submit"],
-input[type="button"] {
-    height: auto !important;
-    width: auto !important;
-    cursor: pointer;
-}
-
 /* ============================================================================
    6. Layout Components (Sections, Containers)
    Used in: Content sections, panels, containers
@@ -411,15 +373,6 @@ input[type="button"] {
 
 .grid a:hover {
     color: var(--color-link);
-}
-
-/* Grid checkbox styling */
-.grid input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--color-primary);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
 }
 
 /* Status badges for resource list */
