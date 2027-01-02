@@ -47,6 +47,16 @@
         outline-offset: -1px;
     }
 
+    /* 使えない欄も、欄の形が分かるように枠を残す */
+    :is(
+        input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"],
+            [type="submit"], [type="button"], [type="reset"], [type="image"]),
+        select,
+        textarea
+    ):not([class^="d-"], [class*=" d-"]):disabled {
+        border-color: color-mix(in srgb, var(--color-text-primary, #333) 20%, transparent);
+    }
+
     /* 複数の行を見せるセレクト */
     select:is([multiple], [size]:not([size="1"])):not([class^="d-"], [class*=" d-"]) {
         height: auto;

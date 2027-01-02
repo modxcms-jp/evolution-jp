@@ -2993,6 +2993,12 @@
     --d-input-color: var(--button-focus-ring-color, var(--color-primary));
     outline-offset: -1px;
   }
+  :is( input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"], [type="submit"], [type="button"], [type="reset"], [type="image"]), select, textarea ):not([class^="d-"], [class*=" d-"]):disabled {
+    border-color: var(--color-text-primary, #333);
+    @supports (color: color-mix(in lab, red, red)) {
+      border-color: color-mix(in srgb, var(--color-text-primary, #333) 20%, transparent);
+    }
+  }
   select:is([multiple], [size]:not([size="1"])):not([class^="d-"], [class*=" d-"]) {
     height: auto;
     padding-inline-end: var(--space-2, 8px);
