@@ -48,9 +48,7 @@
 - `{{ 名前` のように開きの後ろに空白を書くと、チャンクにならず文字のまま出る（`mergeChunkContent()` が `{{ ` と ` }}` を `\{\{ ` ` \}\}` に置き換える。`undefined-literal/spaces-inside`）。この置き換えは文字列の全体にかかるので、どこかに `{{ ` があると、別の場所の `{{name }}` もチャンクにならない（`undefined-literal/space-close-side-effect`・`space-close-alone`）
 - `[* pagetitle *]`・`[( site_start )]` は空白を除いて読む。`[[ name]]` は空になる。`[[name ]]` は動く（`_get_snip_result()`、`undefined-literal/spaces-inside`、`params/name-with-space`）
 - `\[\[`・`\{\{`・`\[\*` などは展開せず、仕上げで記号に戻る（`RecoveryEscapedTags()`、`undefined-literal/escape`）
-- `<@LITERAL>` の中は、記号をエスケープした形に変えるので展開しない。チャンクの中に書いても同じ（`undefined-literal/literal`・`literal-in-chunk`）。守られないものが 2 つある
-  - 本文・テンプレートに書いた `[[ ]]`。守る処理は `[* *]`・`[( )]`・`{{ }}`・`[+ +]` の展開の中にあり、それぞれのタグが文字列のどこかにあるときだけ動く。本文のスニペットより先に動くのは、`[( )]` か `{{ }}` が、`<@LITERAL>` の中かその外（テンプレートなど）にあるときで、無ければスニペットが動く（`parser-rules/literal-with-other`・`literal-setting-in-template`・`literal-with-field`・`literal-with-placeholder`）。ほかのタグが 1 つも無ければ、`<@LITERAL>` と `<@ENDLITERAL>` も文字のまま出る（`literal-snippet-only`）。チャンクに書いたものは、いつも守られる（`literal-snippet-in-chunk`）
-  - 中の条件分岐。前処理が先に評価する（`parser-rules/literal-if`）
+- `<@LITERAL>` の中は、記号をエスケープした形に変えるので展開しない。チャンクの中に書いても同じ（`undefined-literal/literal`・`literal-in-chunk`）。`parseDocumentSource()` が、スニペットを動かす前に必ず守る（`parser-rules/literal-snippet-only`・`literal-uncached-snippet`）。中の条件分岐だけは守られず、前処理が先に評価する（`parser-rules/literal-if`）
 
 ### コメント
 

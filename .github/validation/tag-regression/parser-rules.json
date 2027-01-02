@@ -40,13 +40,46 @@
   "cases": [
     {
       "name": "literal-snippet-only",
-      "title": "スニペットより先に展開するタグが同じ文字列に無いと、<@LITERAL> が守られず、スニペットが動いて目印も出る（直す候補）",
+      "title": "<@LITERAL> の中がスニペットだけでも、展開しない",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "<@LITERAL>1<@ENDLITERAL>"
+        "body": "[[tagreg_pr_n]]"
+      }
+    },
+    {
+      "name": "literal-uncached-snippet",
+      "title": "<@LITERAL> の中の [! !] も、書いたとおりの文字で出す",
+      "doc": {
+        "content": "<@LITERAL>[!tagreg_pr_n!]<@ENDLITERAL> [!tagreg_pr_n!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[!tagreg_pr_n!] 1"
+      }
+    },
+    {
+      "name": "literal-link",
+      "title": "<@LITERAL> の中がリンクタグだけでも、展開しない",
+      "doc": {
+        "content": "<@LITERAL>[~%id:self%~]<@ENDLITERAL>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[~%id:self%~]"
+      }
+    },
+    {
+      "name": "literal-text",
+      "title": "<@LITERAL> の中にタグが無くても、<@LITERAL> と <@ENDLITERAL> は出さない",
+      "doc": {
+        "content": "a<@LITERAL>b<@ENDLITERAL>c"
+      },
+      "expect": {
+        "status": 200,
+        "body": "abc"
       }
     },
     {
@@ -85,25 +118,25 @@
     },
     {
       "name": "literal-with-field",
-      "title": "本文の <@LITERAL> の中に [* *] があっても、スニペットは先に動く（[* *] は守られる。直す候補）",
+      "title": "<@LITERAL> の中のスニペットと [* *]",
       "doc": {
         "pagetitle": "T",
         "content": "<@LITERAL>[[tagreg_pr_n]][*pagetitle*]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "1[*pagetitle*]"
+        "body": "[[tagreg_pr_n]][*pagetitle*]"
       }
     },
     {
       "name": "literal-with-placeholder",
-      "title": "<@LITERAL> の中に [+ +] があっても、スニペットは先に動く（[+ +] は守られる。直す候補）",
+      "title": "<@LITERAL> の中のスニペットと [+ +]",
       "doc": {
         "content": "<@LITERAL>[[tagreg_pr_n]][+x+]<@ENDLITERAL>"
       },
       "expect": {
         "status": 200,
-        "body": "1[+x+]"
+        "body": "[[tagreg_pr_n]][+x+]"
       }
     },
     {
