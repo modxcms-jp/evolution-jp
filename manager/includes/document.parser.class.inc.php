@@ -164,6 +164,8 @@ class DocumentParser
     // いま展開している途中の値（withExpansion() のキー => 警告に出す名前）と、警告を残した循環
     private $expanding = [];
     private $reportedExpansionCycles = [];
+    // 警告を残した、組にならない条件分岐のタグ（reportUnpairedCTags()）
+    private $reportedUnpairedCTags = [];
     // 解析の途中で、外から値を持ち込んだもの（タグから動かしたスニペット、チャンクのタグを含む値を差し込んだプレースホルダー）を、
     // 「名前?中身のハッシュ」で起きた順に控える。チャンクの循環を、これらを挟まない範囲で見るのに使う（withChunkExpansion()）
     private $expansionCrossings = [];
