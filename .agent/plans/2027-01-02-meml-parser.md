@@ -10,7 +10,7 @@
 
 - [x] (2027-01-02) M0 調査: 今の仕様・依存・記録の空白の確認、未記録の挙動の実測
 - [x] (2027-01-02) M1 記録の穴埋めと、検証の仕組みの拡張（#2724）。旧パーサーで直す不具合は別の Issue で先に終える
-- [ ] M2 構文解析と AST（副作用なし）。サイトのタグの書き方を調べる診断の CLI として先に出す
+- [x] (2027-01-02) M2 構文解析と AST（副作用なし）。サイトのタグの書き方を調べる診断の CLI `tag:survey` として先に出す（#2744）
 - [ ] M3 関門: 診断の数字を見て、作る範囲と優先順を本人が決める（問題の書き方がまれなら、縮める・やめるも含む）
 - [ ] M4 捨てる前提の試作で、難所の成否を確かめる
 - [ ] M5 新しい仕様の決定（`assets/docs/meml-spec.md`）
@@ -114,6 +114,9 @@ M1 で分かったこと: CLI の `cache:clear` は、今の `basicConfig.php` �
 
 ## Outcomes & Retrospective
 
+- (2027-01-02) 構文解析は `manager/includes/tag_syntax.class.inc.php` に置き、1.5 の `core/` への移動は先取りしない。まわりのファイルと置き場所が分かれると探しにくく、移すときはまとめて移せる。
+- (2027-01-02) M2 の構文解析は、タグの名前・修飾子・引数の範囲までを分ける。引数の 1 つずつの区切りは、M5 で決める仕様（バッククォートの入れ子、カンマ）で変わるので、M6 で足す。
+
 ## Context and Orientation
 
 今の動きの正本は `assets/docs/tag-syntax.md` と `assets/docs/template-system.md`。コードは `manager/includes/traits/` の `document.parser.tag-parse.trait.php`（解析）・`document.parser.element-exec.trait.php`（スニペットと引数）・`document.parser.request-response.trait.php`（ページの組み立て）、修飾子は `manager/includes/extenders/ex_modifiers.php` と `manager/includes/modifier_syntax.class.inc.php`。回帰テストは `.github/validation/tag-regression.js` と同名のフォルダー、単体テストは `tests/Unit/`。
@@ -198,10 +201,19 @@ M1 で変えたファイルは次のとおり。本体のコードは変えて�
 - `assets/docs/tag-syntax.md`（食い違い 7 件と、実測で確かめた未確認 2 件）・`assets/docs/testing.md`
 - `.github/workflows/nightly-validation.yml`: `paths` にパーサーと修飾子のファイル
 
-M2 の着手のときに、続きをここに書く。基準値の取り方は次のとおり。
+M2 で足したファイルは次のとおり。公開側のパーサーは変えていない。
+
+- `manager/includes/tag_syntax.class.inc.php`（構文解析）・`tag_survey.class.inc.php`（診断の規則）・`cli/commands/tag-survey.php`
+- `tests/Unit/TagSyntaxTest.php`（形、乱数で作った入力が元に戻ること、長さに比例すること）・`TagSurveyTest.php`
+
+M3 では、実際のサイトで次を流し、規則ごとの件数を見て決める。
+
+    php evo.php tag:survey
+
+回帰テストの基準値の取り方は次のとおり。
 
     EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> node .github/validation/tag-regression.js
-    期待: 576/576 PASS
+    期待: 594/594 PASS
 
 ## Validation and Acceptance
 
@@ -224,6 +236,7 @@ Issue の完了条件を、次のように機械で確かめる。
 - M1 の Issue: #2724
 - この計画のブランチと PR: `docs/2074-meml-parser-plan`（#2726）
 - M1 のブランチと PR: `test/2724-parser-records`（#2727）
+- M2 の Issue とブランチ: #2744、`feat/2744-tag-syntax`
 - 実測に使ったケースと結果: `.github/validation/tag-regression/parser-rules.json`（R07 だけは、PHP の版で結果が違う見込みなので入れていない）
 
 関連: #2699（棚卸し）、#2059（トレイトの分割）、#2189（品質保証の土台）、#1446〜 の画面の作業とは独立。
@@ -232,4 +245,4 @@ Issue の完了条件を、次のように機械で確かめる。
 
 - 保つ公開 API: `parseDocumentSource()`・`merge*Content()`・`evalSnippets()`・`runSnippet()`・`getChunk()`・`setPlaceholder()` など今の `$modx` のメソッドすべて。
 - PHP 7.4 以上（#2115）。外部のライブラリは足さない。
-- 1.5 で予定している `core/` への移動（名前空間 `Evo\`）と、新しいファイルの置き場所を合わせるかは M2 の前に決める。
+- 新しいファイルは `manager/includes/` に置く（Decision Log）。1.5 の `core/` への移動（名前空間 `Evo\`）では、ほかのファイルと一緒に移す。

@@ -9,6 +9,8 @@
 - 「未確認」は、コードを読んだだけか、読んでもいないことで、出力を確かめていない
 - 関数の置き場所は、特に書かなければ `manager/includes/traits/` の `document.parser.tag-parse.trait.php`（解析）・`document.parser.element-exec.trait.php`（スニペット・引数・イベント）・`document.parser.request-response.trait.php`（ページの組み立て）。`rewriteUrls()` は `document.parser.url-alias.trait.php`
 
+サイトの中で、思わぬ動きになりやすい書き方のある場所は、CLI の `php evo.php tag:survey` で調べられる（`manager/includes/cli/README.md`）。調べるのは、公開側のパーサーとは別の構文解析（`EvoTagSyntax`。`manager/includes/tag_syntax.class.inc.php`）で、公開側の出力には関わらない。
+
 ## タグの種類
 
 | 書き方 | 種類 | 読む関数 | 無いとき |

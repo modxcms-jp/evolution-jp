@@ -149,6 +149,7 @@ PHP の処理を書く前に、使える既存のメソッドを、やりたい�
 | やりたいこと | 使うもの | 違い・注意 |
 | --- | --- | --- |
 | タグの修飾子（`strip_tags`・`limit`・`date` など）を PHP の値に当てる | `evo()->filter($value)->stripTags()->limit(100)->get()` | 値と引数のタグを解析しないので、利用者の入力に使える。タグの展開が要るときは `evo()->applyFilter($value, $modifiers)`（`assets/docs/modifiers.md` の「filter() と applyFilter() の使い分け」） |
+| 文字列に書かれたタグを、評価せずに木にする・書き方を調べる | `new EvoTagSyntax($source)` の `nodes`、`EvoTagSurvey::inspect($source, $inDocument)` | `manager/includes/tag_syntax.class.inc.php`・`tag_survey.class.inc.php`。DB と `$modx` に触れない。公開側のパーサーは使っていない |
 
 ## 公開の入口で文書を展開する
 
