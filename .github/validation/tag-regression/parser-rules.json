@@ -15,6 +15,7 @@
     "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
     "tagreg_pr_lit": "<@LITERAL>[[tagreg_pr_n]]<@ENDLITERAL>",
     "tagreg_pr_ifchunk": "[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]",
+    "tagreg_pr_cd": "<![CDATA[x[*pagetitle*]]]>",
     "tagreg_pr_ifopen": "[<@IF:1>c]"
   },
   "snippets": {
@@ -153,47 +154,105 @@
     },
     {
       "name": "cdata-second",
-      "title": "2 つめの CDATA の直後に [[ があると、出力の文字が壊れる（直す候補）",
+      "title": "複数の CDATA の中のタグ",
       "doc": {
         "content": "-<![CDATA[[[tagreg_pr_n]]]]> <![CDATA[[[tagreg_pr_n?&v=`B`]]]]>"
       },
       "expect": {
         "status": 200,
-        "body": "-<![CDATA[1]]> <![CDATA]]>"
+        "body": "-<![CDATA[1]]> <![CDATA[B2]]>"
+      }
+    },
+    {
+      "name": "cdata-first",
+      "title": "CDATA で始まるチャンク",
+      "doc": {
+        "pagetitle": "T",
+        "content": "{{tagreg_pr_cd}}"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[xT]]>"
+      }
+    },
+    {
+      "name": "cdata-kinds",
+      "title": "CDATA の前後・中の、種類の違うタグ",
+      "doc": {
+        "pagetitle": "T",
+        "content": "<![CDATA[[*pagetitle*]{{tagreg_pr_cd}}[(tagreg_pr_cfg)]]]>[*pagetitle*]<![CDATA[[+none+]a]]>[[tagreg_pr_n]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[T<![CDATA[xT]]>old]]>T<![CDATA[a]]>1"
+      }
+    },
+    {
+      "name": "cdata-snippet-before-gt",
+      "title": "CDATA の中の [[ ]] の直後に > があっても、CDATA の終わりと読まない",
+      "doc": {
+        "content": "x<![CDATA[<i [[tagreg_pr_n]]>t</i>]]>[[tagreg_pr_n]] <![CDATA[if([[tagreg_pr_n]]>0){}]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x<![CDATA[<i 1>t</i>]]>1 <![CDATA[if(1>0){}]]>"
+      }
+    },
+    {
+      "name": "cdata-unpaired-bracket",
+      "title": "CDATA の中に閉じていない [[ があっても、CDATA の外のタグは展開する",
+      "doc": {
+        "content": "<![CDATA[a[[b]]> [[tagreg_pr_n]] <![CDATA[[[tagreg_pr_n]]]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[a[[b]]> 1 <![CDATA[1]]>"
+      }
+    },
+    {
+      "name": "cdata-unclosed",
+      "title": "閉じていない CDATA",
+      "doc": {
+        "pagetitle": "T",
+        "content": "<![CDATA[[*pagetitle*] [[tagreg_pr_n]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[T 1"
       }
     },
     {
       "name": "cdata-param",
-      "title": "引数の中に CDATA があると、スニペットは周回のたびに動くのに、タグが文字のまま残る（直す候補）",
+      "title": "引数の中の CDATA はそのまま渡り、スニペットは 1 回だけ動く",
       "trace": true,
       "doc": {
         "content": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
       },
       "expect": {
         "status": 200,
-        "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=3",
+        "body": "-<![CDATA[x]]>1 runs=1",
         "trace": {
           "run": [],
           "events": [
             "OnLoadWebDocument",
-            "OnParseDocument x8",
+            "OnParseDocument x5",
             "OnWebPagePrerender",
             "OnBeforeSaveWebPageCache",
             "OnWebPageComplete"
           ],
           "saved": {
             "to": "row",
-            "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] [!tagreg_pr_count!]"
+            "body": "-<![CDATA[x]]>1 [!tagreg_pr_count!]"
           }
         },
         "cached": {
           "status": 200,
-          "body": "-[[tagreg_pr_n?&v=`<![CDATA[x]]>`]] runs=1",
+          "body": "-<![CDATA[x]]>1 runs=0",
           "trace": {
             "run": [],
             "events": [
               "OnLoadWebPageCache",
-              "OnParseDocument x4",
+              "OnParseDocument x2",
               "OnWebPagePrerender",
               "OnWebPageComplete"
             ]
