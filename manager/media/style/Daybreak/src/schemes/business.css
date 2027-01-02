@@ -1,0 +1,13 @@
+/* 暗い配色。daisyUI の business をもとに、エラーの文字とリンクが読める明るさにしたもの */
+@plugin "daisyui/theme" {
+    name: "business";
+    color-scheme: dark;
+    themecontroller: false;
+    --color-error: oklch(72% 0.146 29.674);
+    --color-error-content: oklch(20% 0.05 29);
+    --link-strength: 30%;
+    --icon-filter: brightness(1.35) saturate(.8);
+    --radius-selector: 0.25rem;
+    --size-field: 0.21875rem;
+    --size-selector: 0.21875rem;
+}

@@ -644,7 +644,7 @@ return [
                         'type' => 'select',
                         'label' => lang('color_scheme'),
                         'options' => static function () {
-                            return EvoSettingsForm::colorSchemes();
+                            return manager_color_schemes();
                         },
                         'desc' => lang('color_scheme_message'),
                     ],

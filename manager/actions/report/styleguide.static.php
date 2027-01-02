@@ -36,7 +36,7 @@ $current = (string)evo()->config('manager_theme');
             </label>
             <label><?= lang('color_scheme') ?>
                 <select id="styleguideScheme">
-                    <?php foreach (EvoSettingsForm::colorSchemes() as $name => $label) { ?>
+                    <?php foreach (manager_color_schemes() as $name => $label) { ?>
                         <option value="<?= hsc($name) ?>"<?= $name === manager_color_scheme() ? ' selected' : '' ?>><?= hsc($label) ?></option>
                     <?php } ?>
                 </select>

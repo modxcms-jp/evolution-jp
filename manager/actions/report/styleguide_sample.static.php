@@ -20,7 +20,7 @@ if ($theme !== '') {
     // アイコンの画像（style('icons_*')）も、そのテーマのものにする
     include MODX_MANAGER_PATH . 'media/style/' . $theme . '/style.php';
 }
-$scheme = get_choicevar('scheme', array_keys(EvoSettingsForm::colorSchemes()), '');
+$scheme = get_choicevar('scheme', array_keys(manager_color_schemes()), '');
 if ($scheme !== '') {
     evo()->setConfig('manager_color_scheme', $scheme);
 }

@@ -1,6 +1,6 @@
 <?php
-// 利用者が自分の管理画面のテーマと明るさを選ぶ（ヘッダーのユーザーのメニュー。user-theme.js が送る）。
-// POST: theme（テーマの名前）か color_scheme（auto・light・dark）のどちらか。{ok} の JSON で返す。CSRF は csrfProtectedActions()、権限は ManagerAPI::ROUTE_OPERATIONS で確かめ済み
+// 利用者が自分の管理画面のテーマと配色を選ぶ（ヘッダーのユーザーのメニュー。user-theme.js が送る）。
+// POST: theme（テーマの名前）か color_scheme（manager_color_schemes() の値）のどちらか。{ok} の JSON で返す。CSRF は csrfProtectedActions()、権限は ManagerAPI::ROUTE_OPERATIONS で確かめ済み
 if (empty($modx) || !evo()->isLoggedin()) {
     exit;
 }
@@ -9,7 +9,7 @@ require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
 
 $scheme = post_strvar('color_scheme');
 if ($scheme !== '') {
-    [$name, $value, $ok] = ['manager_color_scheme', $scheme, isset(EvoSettingsForm::colorSchemes()[$scheme])];
+    [$name, $value, $ok] = ['manager_color_scheme', $scheme, isset(manager_color_schemes()[$scheme])];
 } else {
     $theme = post_strvar('theme');
     [$name, $value, $ok] = ['manager_theme', $theme, EvoSettingsForm::isTheme($theme)];

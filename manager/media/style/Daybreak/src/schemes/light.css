@@ -12,6 +12,7 @@
     --color-error-content: oklch(100% 0 0);
     --color-info: oklch(50% 0.13 240);
     --color-info-content: oklch(100% 0 0);
+    --link-strength: 50%;
     --icon-filter: none;
     --radius-selector: 0.25rem;
     --size-field: 0.21875rem;

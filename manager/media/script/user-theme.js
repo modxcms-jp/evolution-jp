@@ -1,7 +1,7 @@
 // ヘッダーのユーザーのメニューの「テーマ」（manager/frames/menu.php）。選ぶと、ページを読み直さずにテーマの CSS を替え、自分の設定として保存する。
 // 項目は [data-theme-choice="<テーマの名前>"]（data-theme-css に CSS の URL）。開閉とキー操作は context-menu.js。
-// 「明るさ」も同じで、<html> の data-theme を替える（auto は属性なし。OS の設定に従う）。
-// テーマは、対応する明るさを :root の --evo-color-schemes（例: light dark）で知らせる。無ければ「明るさ」を出さない。
+// 「配色」も同じで、<html> の data-theme を替える（auto は属性なし。OS の設定に従う）。
+// テーマは、持っている配色を :root の --evo-color-schemes（例: light dark）で知らせる。無い配色は項目を出さず、1 つも無ければ「配色」ごと出さない。
 // ページを読んだときに 1 回だけ動く（ヘッダーの読み直しでは動き直さない）
 (function () {
     'use strict';
@@ -105,9 +105,14 @@
 
     function syncSchemeMenu() {
         const item = document.querySelector('[aria-controls="evoColorSchemeMenu"]');
-        if (item) {
-            item.hidden = getComputedStyle(root).getPropertyValue('--evo-color-schemes').trim() === '';
+        if (!item) {
+            return;
         }
+        const names = getComputedStyle(root).getPropertyValue('--evo-color-schemes').split(/\s+/).filter(Boolean);
+        item.hidden = names.length === 0;
+        document.querySelectorAll('[data-color-scheme-choice]').forEach(function (el) {
+            el.hidden = el.dataset.colorSchemeChoice !== 'auto' && !names.includes(el.dataset.colorSchemeChoice);
+        });
     }
 
     document.addEventListener('click', function (event) {
@@ -129,7 +134,7 @@
             .catch(function () {
                 EvoContextMenu.hide('evoUserMenu');
                 EvoDialog.alert(Evo.escapeHtml(failed), '', null, {icon: 'warning'});
-                // あとから別の明るさを選んでいたら、そちらを残す
+                // あとから別の配色を選んでいたら、そちらを残す
                 if ((root.dataset.theme || 'auto') === name) {
                     showScheme(savedScheme);
                 }

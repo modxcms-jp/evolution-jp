@@ -5,7 +5,7 @@
  */
 :root {
     --evo-submitting-style: spinner;
-    --evo-color-schemes: light dark;
+    --evo-color-schemes: light dark corporate business;
 
     --font-size-base: 12px;
     --page-padding-x: 16px;
@@ -30,8 +30,8 @@
     --gray-50: color-mix(in oklab, var(--color-base-content) 3%, var(--color-base-100));
     --gray-100: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
     --gray-200: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
-    --gray-500: color-mix(in oklab, var(--color-base-content) 62%, var(--color-base-100));
-    --gray-600: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+    --gray-500: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+    --gray-600: color-mix(in oklab, var(--color-base-content) 68%, var(--color-base-100));
     --gray-700: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
     --gray-900: var(--color-base-content);
 
@@ -44,7 +44,7 @@
     --color-text-inverse: var(--color-primary-content);
     --color-border-default: color-mix(in oklab, var(--color-base-content) 20%, var(--color-base-100));
     --color-border-light: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
-    --color-link: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-content));
+    --color-link: color-mix(in oklab, var(--color-primary) var(--link-strength), var(--color-base-content));
     --color-link-hover: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
 
     /* 主な操作 */
@@ -81,7 +81,7 @@
     --control-radius: var(--radius-field);
     --control-border: var(--border) solid var(--color-border-default);
     --control-bg: var(--color-base-100);
-    --control-focus-border-color: var(--color-primary);
+    --control-focus-border-color: var(--color-link);
     --control-focus-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 25%, transparent);
     --button-radius: var(--radius-field);
     --button-font-weight: 600;
@@ -122,6 +122,7 @@
     --tree-button-hover-border-color: var(--color-border-default);
     --tree-floater-border-color: var(--color-border-default);
     --activity-bar-bg: var(--color-base-200);
+    --activity-bar-active-color: var(--color-link);
 
     /* メニュー */
     --context-menu-border-color: var(--color-border-default);
@@ -157,7 +158,7 @@
     --tab-radius: 0;
     --tab-selected-bg: transparent;
     --tab-selected-color: var(--color-base-content);
-    --tab-selected-border-color: var(--color-primary);
+    --tab-selected-border-color: var(--color-link);
     --tab-selected-font-weight: 600;
     --tab-page-top: 0;
     --tab-page-border: var(--border) solid var(--color-border-light);

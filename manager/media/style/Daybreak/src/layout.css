@@ -45,7 +45,8 @@
     margin: 0;
 }
 
-/* 選んでいないタブの文字。daisyUI の 50% では 4.5:1 に届かない */
-.d-tab:not(.d-tab-active) {
+/* 選んでいないタブと表の見出しの文字。daisyUI の薄さでは 4.5:1 に届かない */
+.d-tab:not(.d-tab-active),
+.d-table thead th {
     color: var(--color-text-muted);
 }

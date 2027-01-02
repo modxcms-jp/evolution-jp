@@ -15,6 +15,8 @@
 
 @import "./schemes/light.css";
 @import "./schemes/dark.css";
+@import "./schemes/corporate.css";
+@import "./schemes/business.css";
 @import "./components.css";
 @import "./bridge.css";
 @import "./layout.css";
