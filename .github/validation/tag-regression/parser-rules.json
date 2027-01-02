@@ -187,6 +187,28 @@
       }
     },
     {
+      "name": "cdata-snippet-before-gt",
+      "title": "CDATA の中の [[ ]] の直後に > があっても、CDATA の終わりと読まない",
+      "doc": {
+        "content": "x<![CDATA[<i [[tagreg_pr_n]]>t</i>]]>[[tagreg_pr_n]] <![CDATA[if([[tagreg_pr_n]]>0){}]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "x<![CDATA[<i 1>t</i>]]>1 <![CDATA[if(1>0){}]]>"
+      }
+    },
+    {
+      "name": "cdata-unpaired-bracket",
+      "title": "CDATA の中に閉じていない [[ があっても、CDATA の外のタグは展開する",
+      "doc": {
+        "content": "<![CDATA[a[[b]]> [[tagreg_pr_n]] <![CDATA[[[tagreg_pr_n]]]]>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<![CDATA[a[[b]]> 1 <![CDATA[1]]>"
+      }
+    },
+    {
       "name": "cdata-unclosed",
       "title": "閉じていない CDATA",
       "doc": {

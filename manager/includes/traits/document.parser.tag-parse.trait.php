@@ -114,7 +114,7 @@ trait DocumentParserTagParseTrait
         // CDATA の記号の [ と ] を、タグの記号の一部として読まないようにする
         $offset = 0;
         while (($start = strpos($content, '<![CDATA[', $offset)) !== false) {
-            $end = strpos($content, ']]>', $start);
+            $end = $this->cdataEnd($content, $start + 9);
             if ($end === false) {
                 break;
             }
@@ -143,6 +143,21 @@ trait DocumentParserTagParseTrait
         }
 
         return $content;
+    }
+
+    // CDATA の終わりの「]]>」の位置。[[name]]> の「]]>」は、スニペットの閉じと文字の「>」なので飛ばす。
+    // [[ が閉じないまま CDATA が終わるときは、最初の「]]>」にする
+    private function cdataEnd(string $content, int $start)
+    {
+        $first = strpos($content, ']]>', $start);
+        $next = strpos($content, '<![CDATA[', $start);
+        for ($end = $first; $end !== false && ($next === false || $end < $next); $end = strpos($content, ']]>', $end + 1)) {
+            $inner = substr($content, $start, $end - $start);
+            if (substr_count($inner, '[[') <= substr_count($inner, ']]')) {
+                return $end;
+            }
+        }
+        return $first;
     }
 
     // mod by Raymond
