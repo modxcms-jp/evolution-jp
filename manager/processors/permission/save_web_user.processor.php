@@ -7,6 +7,7 @@ if (!evo()->hasPermission('save_web_user')) {
     alert()->dumpError();
 }
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
+require_once MODX_CORE_PATH . 'user_profile.class.inc.php';
 $id = post_intvar('id');
 $oldusername = post_strvar('oldusername');
 $newusername = trim(post_strvar('newusername'));
@@ -45,9 +46,15 @@ if (config('required_email_wuser') === null) {
 
 if (config('required_email_wuser')) {
     if ($email == '' || !preg_match('/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,20}$/i', $email)) {
-        webAlert("E-mail address doesn't seem to be valid!");
+        webAlert(lang('user_email_invalid'));
         exit;
     }
+}
+
+$lengthError = EvoUserProfile::lengthError('post_strvar');
+if ($lengthError !== '') {
+    webAlert($lengthError);
+    exit;
 }
 
 // 解釈できない日付は、DB に渡さず差し戻す
@@ -59,7 +66,7 @@ if ($dob === null || $blockeduntil === null || $blockedafter === null) {
 switch ($mode) {
     case 'new': // new user
         if ($newusername === '') {
-            webAlert('Missing user name!');
+            webAlert(lang('user_name_required'));
             exit;
         }
         // check if this user name already exist
@@ -69,7 +76,7 @@ switch ($mode) {
             sprintf("username='%s'", db()->escape($newusername))
         );
         if (db()->count($rs)) {
-            webAlert('User name is already in use!');
+            webAlert(lang('user_name_in_use'));
             exit;
         }
 
@@ -85,7 +92,7 @@ switch ($mode) {
                 exit;
             }
             if (db()->count($rs)) {
-                webAlert("Email is already in use!");
+                webAlert(lang('user_email_in_use'));
                 exit;
             }
         }
@@ -197,7 +204,7 @@ switch ($mode) {
             exit;
         }
         if ($newusername === '') {
-            webAlert('Missing user name!');
+            webAlert(lang('user_name_required'));
             exit;
         }
         // generate a new password for this user
@@ -226,7 +233,7 @@ switch ($mode) {
         if ($limit > 0) {
             $row = db()->getRow($rs);
             if ($row['id'] != $id) {
-                webAlert('User name is already in use!');
+                webAlert(lang('user_name_in_use'));
                 exit;
             }
         }
@@ -245,7 +252,7 @@ switch ($mode) {
             if (0 < db()->count($rs)) {
                 $row = db()->getRow($rs);
                 if ($row['internalKey'] != $id) {
-                    webAlert("Email is already in use!");
+                    webAlert(lang('user_email_in_use'));
                     exit;
                 }
             }

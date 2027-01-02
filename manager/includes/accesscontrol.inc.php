@@ -94,27 +94,7 @@ if (is_post()) {
 }
 
 if (manager()->action != 1) {
-    // DBAPI は値を呼び出し側で安全化する取り決め。数値は整数化し、SQL に入る値は組み立ての直前にまとめてエスケープする
-    $fields = [
-        'internalKey' => (int) evo()->getLoginUserID(),
-        'username'    => (string) sessionv('mgrShortname'),
-        'lasthit'     => (int) serverv('REQUEST_TIME', time()),
-        'action'      => (int) manager()->action,
-        'id'          => request_intvar('id'),
-        'ip'          => (string) real_ip()
-    ];
-
-    $fields = db()->escape($fields);
-    $sql = sprintf(
-        "REPLACE INTO %s (%s) VALUES ('%s')",
-        evo()->getFullTableName('active_users'),
-        implode(',', array_keys($fields)),
-        implode("','", array_values($fields))
-    );
-    if (!db()->query($sql)) {
-        echo "error replacing into active users! SQL: " . $sql . "\n" . db()->getLastError();
-        exit;
-    }
+    manager()->recordActiveUser();
     sessionv('*mgrDocgroups', manager()->getMgrDocgroups(evo()->getLoginUserID()));
 }
 

@@ -8,6 +8,8 @@ const {
 const { checkCache } = require('./smoke-cache');
 const { checkCondition } = require('./smoke-condition');
 const { checkRestore } = require('./smoke-restore');
+const { checkEditing } = require('./smoke-editing');
+const { checkUsers } = require('./smoke-users');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -245,6 +247,12 @@ function check(name, ok, detail = '') {
             JSON.stringify(limited));
 
         await page.context().close();
+
+        // 2-96. 編集中の印と、準備が終わる前のクリック
+        await checkEditing(browser, check);
+
+        // 2-97. ユーザーとグループの保存で、受け取れない入力を断る
+        await checkUsers(browser, check);
 
         // 2-98. サイトのキャッシュの作り直しと同時の要求
         await checkCache(check);
