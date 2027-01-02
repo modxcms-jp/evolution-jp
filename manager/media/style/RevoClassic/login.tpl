@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <title>[+login_title+]</title>
-    [+theme_stylesheets+]
     <style type="text/css">
         /* Reset and Base Styles */
         * {
@@ -624,6 +623,16 @@
             margin-top: 16px !important;
         }
 
+        #mx_loginbox input {
+            font-family: inherit;
+            line-height: 1.6;
+        }
+
+        /* プラグインが出すリンク（パスワードを忘れた場合） */
+        #mx_loginbox .body a {
+            color: #1285a4;
+        }
+
         /* Checkbox */
         #mx_loginbox .checkbox-wrapper {
             display: flex;
@@ -663,11 +672,13 @@
             transition: all 0.3s ease !important;
             box-shadow: 0 4px 12px rgba(44, 83, 100, 0.4) !important;
             margin: 8px 0 0 0 !important;
+            line-height: 1.2;
         }
 
         /* Plugin content after submit button */
         #mx_loginbox input.login + * {
-            margin-top: 8px !important;
+            display: inline-block;
+            margin-top: 16px !important;
         }
 
         #mx_loginbox input.login:hover,
