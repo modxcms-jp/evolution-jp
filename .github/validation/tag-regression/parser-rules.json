@@ -1,5 +1,5 @@
 {
-  "description": "これまで記録の無かった、タグの展開の動き（今の動きの記録。直す候補は .agent/plans/2027-01-02-meml-parser.md）",
+  "description": "これまで記録の無かった、タグの展開の動き（今の動きの記録。決め直す候補は .agent/plans/2027-01-02-meml-parser.md）",
   "source": "#2074",
   "templates": {
     "tagreg_pr_html": "<!--tagreg:begin--><body>[*content*]</body><!--tagreg:end-->",
@@ -9,7 +9,24 @@
       "parent": "tagreg_pr_p"
     },
     "tagreg_pr_set": "<!--tagreg:begin-->[(tagreg_pr_cfg)] [*content*]<!--tagreg:end-->",
-    "tagreg_pr_ifparam": "<!--tagreg:begin-->[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]<!--tagreg:end-->"
+    "tagreg_pr_ifparam": "<!--tagreg:begin-->[[tagreg_pr_v?&v=`<@IF:1>a<@ENDIF>`]]<!--tagreg:end-->",
+    "tagreg_pr_pu": "<!--tagreg:begin-->P[*content:ucase*]<!--tagreg:end-->",
+    "tagreg_pr_ku": {
+      "content": "c(x)",
+      "parent": "tagreg_pr_pu"
+    },
+    "tagreg_pr_kh": {
+      "content": "c([*#content*])",
+      "parent": "tagreg_pr_p"
+    },
+    "tagreg_pr_g": {
+      "content": "g([*content:ucase*])",
+      "parent": "tagreg_pr_mid"
+    },
+    "tagreg_pr_mid": {
+      "content": "m([*content*])",
+      "parent": "tagreg_pr_p"
+    }
   },
   "chunks": {
     "tagreg_pr_cond": "<@IF:[+a+]>T<@ELSE>F<@ENDIF>[+a+]",
@@ -792,14 +809,50 @@
     },
     {
       "name": "inherit",
-      "title": "子のテンプレートの [*content*] に付けた修飾子が、子のテンプレートにもかかる（直す候補）",
+      "title": "子のテンプレートの [*content*] に付けた修飾子は、本文にだけかかる",
       "doc": {
         "template": "tagreg_pr_k",
         "content": "body"
       },
       "expect": {
         "status": 200,
-        "body": "Pc(C(BODY))"
+        "body": "Pc(BODY)"
+      }
+    },
+    {
+      "name": "inherit-hash",
+      "title": "子のテンプレートの [*#content*] には、本文が 1 回だけ入る",
+      "doc": {
+        "template": "tagreg_pr_kh",
+        "content": "body"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Pc(body)"
+      }
+    },
+    {
+      "name": "inherit-three",
+      "title": "3 段の継承で、いちばん下の [*content*] に修飾子を付ける",
+      "doc": {
+        "template": "tagreg_pr_g",
+        "content": "body"
+      },
+      "expect": {
+        "status": 200,
+        "body": "Pm(g(BODY))"
+      }
+    },
+    {
+      "name": "inherit-parent-modifier",
+      "title": "親の [*content*] に付けた修飾子は、子のテンプレートにかかる",
+      "doc": {
+        "template": "tagreg_pr_ku",
+        "content": "body"
+      },
+      "expect": {
+        "status": 200,
+        "body": "PC(X)"
       }
     }
   ]

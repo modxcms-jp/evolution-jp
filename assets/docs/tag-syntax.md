@@ -160,7 +160,7 @@
 `prepareResponse()` と `outputContent()`。
 
 1. ページキャッシュがあれば、それを使う（2〜4 を飛ばす）
-2. テンプレートをつなぐ（`_getTemplateCode()`。いちばん親の `<@IF:` はここで評価する。子のテンプレートの `[*content*]` に付けた修飾子は、本文だけでなく子のテンプレートにもかかる。`parser-rules/inherit`）
+2. テンプレートをつなぐ（`_getTemplateCode()`。いちばん親の `<@IF:` はここで評価する。親の `[*content*]` に子のテンプレートを差し込む。付けた修飾子は、親に書けば子のテンプレートに、子に書けば本文にかかる。`parser-rules/inherit`・`inherit-parent-modifier`）
 3. `OnLoadWebDocument`
 4. `parseDocumentSource()`（`[! !]` は残る）。この結果がページキャッシュに入る
 5. `[! !]` を展開する（`parseNonCachedSnippets()`）
