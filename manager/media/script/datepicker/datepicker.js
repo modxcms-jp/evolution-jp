@@ -315,6 +315,8 @@
     });
 
     window.EvoDatePicker = {
+        // サイトの書式の文字列を Date にする。書式に合わない・存在しない日付は null
+        parse: parse,
         setup: function (options) {
             Object.assign(config, options);
             document.querySelectorAll('input.DatePicker').forEach(function (el) {

@@ -2172,6 +2172,11 @@ function updateRecord(tags) {
                         dirty: await page.evaluate(() => !!window.documentDirty),
                     };
                 };
+                await page.fill('#searchPane [name="edited_from"]', await page.evaluate(() => document.querySelector('#searchPane [name="edited_from"]').placeholder.replace('yyyy', '2027').replace('mm', '02').replace('dd', '30')));
+                await page.press('#searchPane [name="edited_from"]', 'Tab');
+                await waitForIdle(page);
+                const noSuchDay = { ids: (await pane()).ids, message: await page.evaluate(() => document.querySelector('#searchPane [name="edited_from"]').validationMessage) };
+                check('検索の区画: 存在しない日付では探さず、その欄で知らせる', noSuchDay.ids === inBody.ids && noSuchDay.message !== '', JSON.stringify(noSuchDay));
                 const fromToday = await pickDate('today');
                 const anyDate = await pickDate('clear');
                 check('検索の区画: 更新日をカレンダーで選ぶとすぐ絞り込み、消すと戻る。本文の画面に未保存の印を付けない',
