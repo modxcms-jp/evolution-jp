@@ -178,20 +178,6 @@
     --page-title-color: var(--color-text-dark);
     --page-title-draft-bg: linear-gradient(135deg, var(--color-draft-start) 0%, var(--color-draft-end) 100%);
 
-    /* 右クリックメニュー（common/context-menu.css） */
-    --context-menu-border-color: var(--pink-200);
-    --context-menu-radius: var(--radius-lg);
-    --context-menu-shadow: var(--shadow-lg);
-    --context-menu-title-bg: linear-gradient(135deg, var(--color-primary-start) 0%, var(--color-primary-end) 100%);
-    --context-menu-title-color: var(--color-text-inverse);
-    --context-menu-title-text-shadow: none;
-    --context-menu-item-color: var(--color-text-dark);
-    --context-menu-item-radius: var(--radius-md);
-    --context-menu-item-hover-bg: linear-gradient(135deg, var(--pink-50) 0%, var(--lavender-50) 100%);
-    --context-menu-item-hover-color: var(--color-primary-dark);
-    --context-menu-item-hover-border-color: transparent;
-    --context-menu-item-disabled-color: var(--gray-400);
-    --context-menu-separator: linear-gradient(90deg, transparent, var(--pink-200), transparent);
 
     /* ツリー（common/tree.css） */
     --tree-bg: transparent;

@@ -21,14 +21,13 @@
         gap: var(--space-2, 8px);
         box-sizing: border-box;
         width: 100%;
-        padding: var(--space-3, 12px) var(--space-3, 12px) var(--space-3, 12px) var(--space-4, 16px);
+        padding: var(--space-3, 12px) var(--space-4, 16px);
         border: 1px solid var(--okmsg-border-color, var(--color-success-light, #3ab63a));
-        border-inline-start-width: 4px;
-        border-radius: 6px;
+        border-radius: var(--radius-box);
         /* 地の色が半透明のテーマでも、本文が透けないよう明るさに合う不透明な地（Canvas）の上に重ねる */
         background: linear-gradient(var(--evo-notice-bg), var(--evo-notice-bg)), Canvas;
         color: var(--color-text-primary, #333);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
+        box-shadow: var(--overlay-shadow);
         line-height: 1.6;
         pointer-events: auto;
         animation: evo-notice-in .2s ease-out;

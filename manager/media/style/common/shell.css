@@ -700,7 +700,7 @@ body.evo-shell > #evoShellModalOverlay {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, .5);
+    background: var(--overlay-backdrop);
 }
 
 body.evo-shell > #evoShellModalOverlay.hidden {
@@ -711,13 +711,13 @@ body.evo-shell #evoShellModal {
     position: relative;
     display: flex;
     flex-direction: column;
-    background: var(--color-surface, #fff);
+    background: var(--overlay-bg);
     color: inherit;
     max-width: min(720px, 92vw);
     max-height: 85vh;
-    border-radius: 4px;
+    border-radius: var(--radius-box);
     overflow: hidden;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+    box-shadow: var(--overlay-shadow);
     box-sizing: border-box;
 }
 
@@ -757,7 +757,7 @@ body.evo-shell #evoShellModalFooter:empty {
 body.evo-shell #evoShellModalFooter {
     flex: 0 0 auto;
     padding: var(--space-3, 12px) var(--space-4, 16px);
-    border-top: 1px solid rgba(0, 0, 0, .1);
+    border-top: var(--panel-border);
 }
 
 /* テーマの#actionsは通常ページ右上への浮遊バー(半透明背景・角丸・fixed)を

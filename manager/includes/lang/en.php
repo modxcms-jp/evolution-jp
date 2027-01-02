@@ -1168,7 +1168,6 @@ return [
     "styleguide_view_current" => 'Current',
     "styleguide_view_proposal" => 'Proposed scale',
     "styleguide_view_compare" => 'Side by side',
-    "styleguide_view_daisyui" => 'Current and daisyUI components',
     "cannot_unpublish_site_start" => 'This Resource is set as the site start page, so it cannot be unpublished.',
     "cannot_pub_dates_site_start" => 'This Resource is set as the site start page, so its publish and unpublish dates cannot be set.',
     "cannot_unpublish_error_page" => 'This Resource is set as the error page, so it cannot be unpublished.',

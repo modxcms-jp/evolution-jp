@@ -1170,7 +1170,6 @@ return [
     "styleguide_view_current" => '今の見た目',
     "styleguide_view_proposal" => '目盛りの案',
     "styleguide_view_compare" => '並べて比べる',
-    "styleguide_view_daisyui" => '今の部品と daisyUI の部品',
     "cannot_unpublish_site_start" => 'このリソースはトップページに設定されているため、非公開にできません。',
     "cannot_pub_dates_site_start" => 'このリソースはトップページに設定されているため、公開日・公開終了日を設定できません。',
     "cannot_unpublish_error_page" => 'このリソースはエラーページに設定されているため、非公開にできません。',

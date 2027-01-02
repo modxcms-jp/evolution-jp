@@ -29,7 +29,7 @@
 
 ## 見出しの帯
 
-ダイアログ・モーダルの見出しは、テーマの主色の帯と右端の × にそろえる。見た目は `evo-dialog.js` が読み込み時に足す `.evo-titlebar`（帯）・`.evo-titlebar-title`（見出し）・`.evo-titlebar-close`（×）の 1 か所で持ち、ほかの部品はこのクラスを付けるだけにする（見た目を自分の CSS に書き写さない）。
+ダイアログ・モーダルの見出しは、地を持たない帯（下の線で本文と分ける）と右端の × にそろえる。見た目は `evo-dialog.js` が読み込み時に足す `.evo-titlebar`（帯）・`.evo-titlebar-title`（見出し）・`.evo-titlebar-close`（×）の 1 か所で持ち、ほかの部品はこのクラスを付けるだけにする（見た目を自分の CSS に書き写さない）。
 
 ```html
 <div class="evo-titlebar">

@@ -175,21 +175,6 @@
     --page-title-color: var(--color-text-dark);
     --page-title-draft-bg: linear-gradient(135deg, var(--color-draft-start) 0%, var(--color-draft-end) 100%);
 
-    /* 右クリックメニュー（common/context-menu.css） */
-    --context-menu-bg: linear-gradient(180deg, rgba(253, 253, 251, 0.5) 0%, transparent 2px), rgba(253, 253, 251, 0.96);
-    --context-menu-border-color: rgba(255, 255, 255, 0.5);
-    --context-menu-radius: var(--radius-lg);
-    --context-menu-shadow: 0 8px 32px rgba(90, 154, 94, 0.15), 0 4px 12px rgba(90, 154, 94, 0.1);
-    --context-menu-title-bg: linear-gradient(135deg, #DFF5D7 0%, #CBEEC5 50%, #B6E7B3 100%);
-    --context-menu-title-color: #3A6A40;
-    --context-menu-title-text-shadow: none;
-    --context-menu-item-color: #3A6A40;
-    --context-menu-item-radius: var(--radius-md);
-    --context-menu-item-hover-bg: linear-gradient(135deg, rgba(234, 252, 207, 0.7) 0%, rgba(223, 245, 215, 0.6) 100%);
-    --context-menu-item-hover-color: #2E5535;
-    --context-menu-item-hover-border-color: transparent;
-    --context-menu-item-disabled-color: #8DC78A;
-    --context-menu-separator: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
 
     /* ツリー（common/tree.css） */
     --tree-bg: rgba(253, 253, 251, 0.32);

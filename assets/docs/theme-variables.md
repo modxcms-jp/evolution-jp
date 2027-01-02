@@ -62,14 +62,14 @@
 
 ## daisyUI の部品
 
-管理画面の部品は、共通の CSS（`common/forms.css` など）から daisyUI へ順に移す（#2288）。移すまでは両方が並ぶ。
+管理画面の部品は、共通の CSS（`common/forms.css` など）から daisyUI へ順に移す（#2288）。
 
 - 部品の CSS は `manager/media/style/common/daisyui.css`。全テーマが読む。`manager/media/style/common/src/` から作ったファイルなので、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭
-- クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。使えるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す
+- クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。HTML に直接書けるのは `manager/media/style/common/src/components.css` の一覧にあるものだけで、足すときは一覧に書いて作り直す。全画面が読むので、使うものだけを載せる
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
 - テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
 - ログイン画面（各テーマの `login.tpl`）の飾りもテーマの個性として残す。SakuraFlow と AromaHop の、パスワードを表示するボタンの絵（♡と花、葉とメロン）は、共通の目のアイコンに置き換えない
-- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
+- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）、タブ（`manager/media/style/common/src/tabs.css`）、バッジ（`manager/media/style/common/src/badges.css`）、表（`manager/media/style/common/src/tables.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
 - **トグルとチェックボックスの使い分け**: 単独でオン・オフする欄はトグル。まとめて並べる欄は、トグルが並ぶとうるさいのでチェックボックス。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` は CSS が見分ける。1 件ずつ `name` が違う欄を並べるとき（ロールの権限など）は、囲む要素に `class="check-list"` を付ける
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
 
@@ -83,6 +83,18 @@
 ### 箱の枠と影
 
 タブの本体・セクション・表・ダッシュボードのカード・操作ボタンの帯は、同じ枠（`--panel-border`）を使い、表のほかは同じ影（`--panel-shadow`）も付ける。正本は `manager/media/style/common/src/theme-tokens.css`。枠の色は `--color-text-primary` から作るので、テーマごとに枠の値を決めない。
+
+### 重なって出る箱
+
+メニュー・ダイアログ（`EvoDialog`）・シェルのモーダル・知らせ・検索パレット・ファイルブラウザのダイアログは、同じ変数から作る。正本は `manager/media/style/common/src/theme-tokens.css`。テーマは値を決めない。
+
+| 変数 | 意味 |
+| --- | --- |
+| `--overlay-bg` | 地。`--color-surface` が半透明のテーマでも、後ろの文字が透けない |
+| `--overlay-shadow` / `--overlay-backdrop` | 影・後ろの画面を暗くする色 |
+| `--item-active-bg` | 乗せた項目・選んだ項目の地（`--color-primary` から作る） |
+
+枠は `--panel-border`、角は `--radius-box`（項目は `--radius-field`）。ログイン画面のダイアログのように、この CSS を読まない画面のため、`evo-dialog.js` の中では既定値も書く。
 
 ## 書き方
 
@@ -181,19 +193,7 @@
 
 ## 右クリックメニュー
 
-共通のメニュー（`.contextMenu`。`manager/includes/controls/contextmenu.php` と `context-menu.js` の `openItems()` が出す。ツリーの右クリックメニュー・一覧の操作メニュー・右上のユーザーのメニュー・ファイルブラウザーの右クリックメニュー）は、`manager/media/style/common/context-menu.css`（`@layer evo-components`）が同じ見た目で描く。幅（項目が折り返さない幅。最小の幅は呼び出し側が決める。ツリーは 180px）・行の高さ（`1.4`）・余白・アイコンの薄さは全テーマ共通。テーマは `:root` で下の変数の値を決め、右クリックメニューの規則を書かない。リソースのメニューの項目（ツリーと子リソースの一覧）の定義は `manager-shell.md` の「リソースの右クリックメニュー」を見る。
-
-| 変数 | 意味 | 既定値（context-menu.css） |
-| --- | --- | --- |
-| `--context-menu-bg` / `--context-menu-border-color` / `--context-menu-radius` / `--context-menu-shadow` | メニューの地・枠の色（4 辺を分けて書いてよい）・角・影 | `--color-surface` / `--color-border-light #dcdcdc #dcdcdc --color-border-light` / `0` / `--shadow-xl` |
-| `--context-menu-title-bg` / `--context-menu-title-color` / `--context-menu-title-text-shadow` | ツリーのメニューの見出し（選んだ項目の名前）の地・文字の色・文字の影 | `--color-primary-start` から `--color-primary-end` へのグラデーション / `--color-surface` / `0 -1px 0 var(--gray-900)` |
-| `--context-menu-item-color` / `--context-menu-item-radius` | 項目の文字の色・角（見出しの角も同じ） | `--gray-900` / `0` |
-| `--context-menu-item-hover-bg` / `--context-menu-item-hover-color` / `--context-menu-item-hover-border-color` | 乗せたときの地・文字の色・枠の色 | `#dde4eb` / `--color-text-primary` / `#fdfdfd #fdfdfd #dcdcdc` |
-| `--context-menu-item-disabled-color` | 使えない項目の文字の色 | `#787878` |
-| `--context-menu-button-gap` / `--context-menu-button-overhang` | ボタンで開くメニュー（右上のユーザーのメニューなど）の、ボタンの下端からの間隔と、ボタンの端からのはみ出し（px で書く。`context-menu.js` が読む） | `0px` / `0px`（ヘッダーのメニューは `topmenu.css` の `#topMenu` が間隔を `6px` にする） |
-| `--context-menu-separator` | 区切り線（`background` に入れるので、グラデーションも書ける） | `silver` |
-
-既定値は RevoClassic の値。
+共通のメニュー（`.contextMenu`。右クリック・行のメニュー・右上のユーザーのメニュー）は `manager/media/style/common/context-menu.css` が描く。箱と項目の見た目は、下の「重なって出る箱」の変数から作る。テーマは値を決めない。
 
 ## セクション
 

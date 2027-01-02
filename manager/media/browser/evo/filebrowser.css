@@ -41,6 +41,7 @@
     height: auto;
     border: var(--panel-border, 1px solid #ddd);
     border-radius: var(--radius-box, 4px);
+    overflow: clip;
 }
 
 /* EvoShellモーダル内: ファイルブラウザ表示中だけモーダルを広げ、高さを確保する。
@@ -845,7 +846,7 @@
 }
 
 .evo-fb-overlay::backdrop {
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--overlay-backdrop, rgb(0 0 0 / 35%));
 }
 
 .evo-fb-overlay-panel {
@@ -858,11 +859,9 @@
     --evo-fb-panel-pad: var(--space-4, 16px);
     padding: 0 var(--evo-fb-panel-pad) var(--evo-fb-panel-pad);
     overflow: hidden;
-    background: var(--color-surface, #fff);
-    border-radius: var(--radius-lg, 4px);
-    /* 暗い背景の上に出すので、シェルのモーダル(shell.css の #evoShellModal)と同じ暗い影にする。
-       テーマの --shadow-xl は明るい画面に浮かべる要素向けで、明るい色のテーマでは白く光って見える */
-    box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
+    background: var(--overlay-bg, #fff);
+    border-radius: var(--radius-box, 4px);
+    box-shadow: var(--overlay-shadow, 0 12px 32px rgb(0 0 0 / 18%));
 }
 
 .evo-fb-overlay-panel > .evo-titlebar {

@@ -2,8 +2,7 @@
 
 /**
  * 管理画面のフォームの行を描く部品。形は、見出しのセルと値のセルを持つ tr と、
- * 項目名・説明・入力欄を縦に並べる div（stacked）と、
- * daisyUI の fieldset（fieldset）の 3 つ。
+ * 項目名・説明・入力欄を縦に並べる div（stacked）の 2 つ。
  * 使い方と決まりは assets/docs/manager-form-row.md
  */
 final class EvoFieldRow
@@ -17,7 +16,6 @@ final class EvoFieldRow
      *                   help（値の下の説明の HTML。空なら出さない）/ class（行に足す class）/
      *                   attr（行に足す属性 [名前 => 値]。値は hsc() する）/
      *                   stacked（true なら tr でなく、項目名・説明・入力欄を縦に並べる div）
-     *                   fieldset（true なら daisyUI の fieldset）
      *                   HTML を受けるキーは、呼び出し側で出力に合わせてエスケープしてから渡す。
      *                   差し込んだ値は再評価しない（値の中の [+…+] はそのまま出る）
      */
@@ -29,11 +27,7 @@ final class EvoFieldRow
         }
         $help = (string)($row['help'] ?? '');
 
-        $tpl = !empty($row['fieldset'])
-            ? 'field_row_fieldset.tpl'
-            : (!empty($row['stacked']) ? 'field_row_stacked.tpl' : 'field_row.tpl');
-
-        return strtr(self::tpl($tpl), [
+        return strtr(self::tpl(!empty($row['stacked']) ? 'field_row_stacked.tpl' : 'field_row.tpl'), [
             '[+field+]' => hsc($row['field'] ?? ''),
             '[+label+]' => $row['label'] ?? '',
             '[+label_extra+]' => $row['label_extra'] ?? '',

@@ -109,17 +109,6 @@
     --activity-bar-bg: var(--color-base-200);
     --activity-bar-active-color: var(--color-link);
 
-    /* メニュー */
-    --context-menu-border-color: var(--color-border-default);
-    --context-menu-radius: var(--radius-box);
-    --context-menu-title-bg: var(--color-base-200);
-    --context-menu-title-color: var(--color-base-content);
-    --context-menu-title-text-shadow: none;
-    --context-menu-item-radius: var(--radius-field);
-    --context-menu-item-hover-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    --context-menu-item-hover-border-color: transparent;
-    --context-menu-item-disabled-color: var(--gray-500);
-    --context-menu-separator: var(--color-border-light);
 
     /* セクション */
     --color-section-header-text: var(--color-base-content);

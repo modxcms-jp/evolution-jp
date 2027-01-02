@@ -158,10 +158,6 @@
     --page-title-color: var(--color-heading);
     --page-title-draft-bg: var(--color-draft-light);
 
-    /* 右クリックメニュー（common/context-menu.css） */
-    --context-menu-shadow: var(--shadow-lg);
-    --context-menu-title-text-shadow: 0 -1px 0 var(--color-text-dark);
-    --context-menu-item-color: var(--color-text-dark);
 
     /* ツリー（common/tree.css） */
     --tree-bg: #f6f8fa;

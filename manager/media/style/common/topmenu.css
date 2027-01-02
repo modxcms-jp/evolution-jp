@@ -12,8 +12,6 @@
         box-sizing: border-box;
         padding-inline: 8px;
         color: var(--topnav-link-color, #e1f1f4);
-        /* メニュー（共通のメニュー）の、ボタンの下端からの間隔 */
-        --context-menu-button-gap: 6px;
     }
 
     /* 項目（リンクとボタン） */
