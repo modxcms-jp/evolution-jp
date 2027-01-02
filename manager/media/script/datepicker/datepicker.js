@@ -1,5 +1,6 @@
 // 管理画面の日付選び。class="DatePicker" の入力欄にカレンダーを出す。
 // カレンダーは入力欄の直後に作り、閉じたら取り除く(body直下には何も作らない)
+// 時刻の要らない欄には data-timepicker="false" を付ける
 (function (window, document) {
     'use strict';
 
@@ -95,9 +96,16 @@
         return d.getMonth() === p.mm - 1 && d.getDate() === p.dd ? d : null;
     }
 
+    // 検索などの GET のフォームは保存するものではないので、未保存の印を付けない
+    function markDirty(el) {
+        if (!el.form || el.form.method !== 'get') {
+            window.documentDirty = true;
+        }
+    }
+
     function write(value) {
         input.value = value;
-        window.documentDirty = true;
+        markDirty(input);
         input.dispatchEvent(new Event('input', {bubbles: true}));
         input.dispatchEvent(new Event('change', {bubbles: true}));
     }
@@ -303,7 +311,7 @@
         }
         field.value = '';
         field.dispatchEvent(new Event('change', { bubbles: true }));
-        window.documentDirty = true;
+        markDirty(field);
     });
 
     window.EvoDatePicker = {

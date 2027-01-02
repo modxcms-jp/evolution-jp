@@ -75,6 +75,10 @@
 
     function search(form) {
         clearTimeout(timer);
+        // 読めない日付は、条件から落とさずにその欄で知らせる
+        if (!form.reportValidity()) {
+            return;
+        }
         const id = ++requestId;
         const pane = form.closest('.search-pane');
         const params = conditions(form);

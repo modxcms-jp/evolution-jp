@@ -21,5 +21,6 @@ include_once MODX_CORE_PATH . 'controls/resource_search_form.class.php';
         </div>
     </div>
 <?php } ?>
+    <?= manager()->loadDatePicker('media/script/datepicker/datepicker.inc.php') ?>
     <script>EvoSidebar.sync();</script>
 </section>

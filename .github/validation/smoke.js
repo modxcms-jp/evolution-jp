@@ -2160,6 +2160,22 @@ function updateRecord(tags) {
                 await page.click('#searchPane [data-search-syntax]');
                 const syntax = await page.evaluate(() => document.querySelectorAll('dialog[open] .search-syntax dt').length);
                 await page.click('dialog[open] .evo-dialog-ok');
+                // 見本の文書の更新日は 0 なので、今日からに絞ると外れ、消すと戻る
+                const pickDate = async action => {
+                    await page.click('#searchPane [name="edited_from"]');
+                    await page.click(`#searchPane .evo-datepicker [data-action="${action}"]`);
+                    await waitForIdle(page);
+                    return {
+                        ids: (await pane()).ids,
+                        value: await page.inputValue('#searchPane [name="edited_from"]'),
+                        dirty: await page.evaluate(() => !!window.documentDirty),
+                    };
+                };
+                const fromToday = await pickDate('today');
+                const anyDate = await pickDate('clear');
+                check('検索の区画: 更新日をカレンダーで選ぶとすぐ絞り込み、消すと戻る。本文の画面に未保存の印を付けない',
+                    fromToday.ids === '' && /^\d+\D\d+\D\d+$/.test(fromToday.value) && !fromToday.dirty && anyDate.ids === '99941' && anyDate.value === '' && !anyDate.dirty,
+                    JSON.stringify({ fromToday, anyDate }));
                 await page.click('#searchPane [data-search-filters]');
                 check('検索の区画: 書き方の説明をダイアログで出す', syntax === 8, String(syntax));
                 check('検索の区画: 本文の画面を変えずに結果を出し、結果を開いても一覧が残る',

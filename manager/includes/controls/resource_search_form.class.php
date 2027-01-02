@@ -79,7 +79,11 @@ final class ResourceSearchForm
 
     private static function date(string $id, string $name, ResourceSearch $search): string
     {
-        return '<input type="date" id="' . hsc($id) . '" name="' . hsc($name) . '" value="' . hsc($search->param($name)) . '" />';
+        $format = evo()->config('datetime_format', 'YYYY/mm/dd');
+        // サイトの書式で出す。pattern は、読めない日付のまま探さないため
+        return '<input type="text" class="DatePicker" data-timepicker="false" id="' . hsc($id) . '" name="' . hsc($name) . '"'
+            . ' value="' . hsc(ResourceSearchQuery::formatDate($search->param($name))) . '"'
+            . ' placeholder="' . hsc(strtolower($format)) . '" title="' . hsc(strtolower($format)) . '" pattern="' . hsc(strtr($format, ['YYYY' => '[0-9]{4}', 'mm' => '[0-9]{2}', 'dd' => '[0-9]{2}'])) . '" />';
     }
 
     private static function syntax(): string

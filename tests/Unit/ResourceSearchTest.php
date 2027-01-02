@@ -43,4 +43,16 @@ final class ResourceSearchTest extends TestCase
         $this->assertSame('', $search->excerpt(['content_head' => ''] + $row));
         $this->assertSame('長い目的', $search->excerpt(['longtitle' => '長い目的'] + $row));
     }
+
+    /** 条件の日付は YYYY-MM-DD。存在しない日と、時刻の数値に見える数字だけの入力は受け付けない */
+    public function testNormalizeDateAcceptsIsoDate(): void
+    {
+        $this->assertSame('2027-01-03', ResourceSearchQuery::normalizeDate('2027-01-03'));
+        foreach (['', '20270103'] as $value) {
+            $this->assertSame('', ResourceSearchQuery::normalizeDate($value), $value);
+        }
+        foreach (['2027-02-30', '2027-13-01', "2027-01-03\n", '2027/01/03'] as $value) {
+            $this->assertFalse(ResourceSearchQuery::isDate($value), $value);
+        }
+    }
 }

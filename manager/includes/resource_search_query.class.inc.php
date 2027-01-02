@@ -198,10 +198,10 @@ class ResourceSearchQuery
                     $out[] = lang('search_cond_is_' . $c['value']);
                     break;
                 case 'edited_from':
-                    $out[] = sprintf(lang('search_cond_after'), $c['value']);
+                    $out[] = sprintf(lang('search_cond_after'), self::formatDate($c['value']));
                     break;
                 case 'edited_to':
-                    $out[] = sprintf(lang('search_cond_before'), $c['value']);
+                    $out[] = sprintf(lang('search_cond_before'), self::formatDate($c['value']));
                     break;
             }
         }
@@ -432,10 +432,27 @@ class ResourceSearchQuery
         return db()->escape(addcslashes($value, '%_\\'));
     }
 
-    /** YYYY-MM-DD（date の入力欄の形）か */
+    /** 日付の欄の値（サイトの書式か YYYY-MM-DD）を YYYY-MM-DD にする。読めなければ空文字 */
+    public static function normalizeDate(string $v): string
+    {
+        // 数字だけの入力は、parseDateInput() が時刻の数値として読むので渡さない
+        if ($v === '' || ctype_digit($v) || self::isDate($v)) {
+            return self::isDate($v) ? $v : '';
+        }
+        $timestamp = evo()->parseDateInput($v);
+        return $timestamp === null ? '' : date('Y-m-d', $timestamp);
+    }
+
+    /** YYYY-MM-DD を、日付の欄と画面に出すサイトの書式にする。空文字はそのまま */
+    public static function formatDate(string $date): string
+    {
+        return $date === '' ? '' : (string) evo()->toDateFormat(strtotime($date), 'dateOnly');
+    }
+
+    /** YYYY-MM-DD（条件と URL で使う形）か */
     public static function isDate(string $v): bool
     {
-        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) !== false;
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $v, $m) === 1 && checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
     }
 
     /** テンプレートを ID か名前（完全一致）で探す */
