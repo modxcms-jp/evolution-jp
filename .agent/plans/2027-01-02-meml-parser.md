@@ -236,7 +236,7 @@ Issue の完了条件を、次のように機械で確かめる。
 - M1 の Issue: #2724
 - この計画のブランチと PR: `docs/2074-meml-parser-plan`（#2726）
 - M1 のブランチと PR: `test/2724-parser-records`（#2727）
-- M2 の Issue とブランチ: #2744、`feat/2744-tag-syntax`
+- M2 の Issue・ブランチ・PR: #2744、`feat/2744-tag-syntax`（#2746）
 - 実測に使ったケースと結果: `.github/validation/tag-regression/parser-rules.json`（R07 だけは、PHP の版で結果が違う見込みなので入れていない）
 
 関連: #2699（棚卸し）、#2059（トレイトの分割）、#2189（品質保証の土台）、#1446〜 の画面の作業とは独立。
