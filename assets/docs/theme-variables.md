@@ -69,7 +69,7 @@
 - 部品の色と丸み（`--color-base-100`・`--radius-field` など）は、`manager/media/style/common/src/theme-tokens.css` がこの文書の変数から作る。テーマは何も足さなくてよい。自分の値にしたいテーマだけが、同じ名前を `:root` で決める
 - テーマの個性は、配色・背景の模様・地の透け具合（半透明の地と `backdrop-filter`）で出す。部品の形・大きさ・影・動きは daisyUI で全テーマそろえ、テーマに書かない
 - ログイン画面（各テーマの `login.tpl`）の飾りもテーマの個性として残す。SakuraFlow と AromaHop の、パスワードを表示するボタンの絵（♡と花、葉とメロン）は、共通の目のアイコンに置き換えない
-- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
+- **移し終えた部品**: ボタン（`manager/media/style/common/src/buttons.css`）と、チェックボックス・トグル・ラジオ（`manager/media/style/common/src/choices.css`）、入力欄・複数行の欄・セレクト（`manager/media/style/common/src/fields.css`）、説明の吹き出し（`manager/media/style/common/src/tooltip.css`。色と角だけを daisyUI にそろえ、位置は `manager/media/script/evo-tooltip.js` が決める）。画面の HTML には `d-` のクラスを書かず、今までどおり `.button`・`.actionButtons`・素の `input` を書く。Tailwind の `@apply` が daisyUI の見た目を付けるので、外部のモジュールの HTML も同じ見た目になる
 - **トグルとチェックボックスの使い分け**: 単独でオン・オフする欄はトグル。まとめて並べる欄は、トグルが並ぶとうるさいのでチェックボックス。表（`.grid`・`.data-table`）の中、`name` が `[]` で終わるもの、`data-select-all` は CSS が見分ける。1 件ずつ `name` が違う欄を並べるとき（ロールの権限など）は、囲む要素に `class="check-list"` を付ける
 - 画面の中の並べ方は daisyUI に任せず、今までどおり共通の CSS に書く。Tailwind の配置用のクラスは入っていない
 
@@ -95,7 +95,7 @@
 
 ## フォーム部品
 
-入力欄・セレクトの見た目は `manager/media/style/common/forms.css`、ボタン・チェックボックス・トグル・ラジオの見た目は daisyUI（下の「daisyUI の部品」）が決める。テーマは `:root` で下の変数の値を決めるだけにし、同じ性質を書いた規則（`form input[type=text]`、`form select`、`.actionButtons :is(a, button)` の地や枠など）を持たない。
+入力欄・セレクト・ボタン・チェックボックス・トグル・ラジオの見た目は daisyUI（下の「daisyUI の部品」）が、高さと編集画面での幅は `manager/media/style/common/forms.css` が決める。テーマは `:root` で下の変数の値を決めるだけにし、同じ性質を書いた規則（`form input[type=text]`、`form select`、`.actionButtons :is(a, button)` の地や枠など）を持たない。
 
 - 土台（`@layer evo-base`）: 素の `input`（文字を入れる種類。`text`・`password`・`search`・`email`・`url`・`number`・`date` など）・`select`・`textarea`。目印のクラスは要らない。`form` の中かどうかも問わない
 - 部品（`@layer evo-components`）: ボタン。単独で置くボタンは `class="button"`、主ボタンは `class="button primary"`。`.actionButtons` の中の `a`・`button` も同じボタンとして扱い、その中の `li.primary a`、`a.primary`、`a.default` も主ボタンになる
@@ -108,15 +108,9 @@
 | --- | --- | --- |
 | `--control-height` | 入力欄・セレクト・ボタン（`input[type=submit\|button\|reset]` を含む）の高さ（`min-height`）。テーマは決めない。forms.css が `body` で「本文の 1 行の高さ ＋ 上下の余白 × 2 ＋ 枠 2px」を 4px の目盛りに切り上げて決める（本文 12px・行の高さ 1.5 なら 28px） | 計算 |
 | `--control-padding-y` | 高さの計算に使う上下の余白 | `4px` |
-| `--control-padding-x` | 入力欄・セレクトの左右の余白 | `8px` |
-| `--control-radius` | 入力欄・セレクトの角 | `3px` |
-| `--control-border` | 入力欄・セレクトの枠（`border` の値） | `1px solid #999` |
-| `--control-bg` / `--control-color` | 入力欄・セレクトの地（`background` の値）と文字の色 | `#fff` / 親の色 |
-| `--control-shadow` / `--control-transition` | 入力欄・セレクトの影と動き | なし |
-| `--control-focus-border-color` / `--control-focus-bg` / `--control-focus-shadow` | フォーカスしたときの枠の色・地・影 | `green` / `--control-bg` / なし |
-| `--button-radius` | ボタンの角（daisyUI の `--radius-field` になる） | `4px` |
+| `--button-radius` | 入力欄・セレクト・ボタンの角（daisyUI の `--radius-field` になる） | `4px` |
 | `--button-backdrop-filter` | ボタンの後ろのぼかし。地が半透明のテーマ（AromaHop・SakuraFlow）が使う | なし |
-| `--button-focus-ring-color` | キーボードで選んだときの枠（`outline`）の色 | `--color-text-primary` |
+| `--button-focus-ring-color` | 入力欄・セレクトを選んだときの枠と、ツリー・縦の帯・検索をキーボードで選んだときの枠の色 | 入力欄は `--color-primary`、ほかは `--color-text-primary` |
 
 `input[type=submit|button|reset]` も、`.button` と同じ部品として、daisyUI のボタンとして描く（主ボタンの `.primary` は付けない）。テーマは `input` のボタンだけの規則を書かない。
 

@@ -181,13 +181,6 @@
     --border-thick: 3px;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
-    --control-padding-x: var(--space-2);
-    --control-radius: var(--radius-md);
-    --control-border: var(--border-thin) solid var(--light-border);
-    --control-bg: var(--color-surface);
-    --control-transition: all 0.2s ease;
-    --control-focus-border-color: var(--accent-blue);
-    --control-focus-shadow: 0 0 0 3px rgba(74, 123, 167, 0.1);
     --button-radius: var(--radius-md);
     --button-focus-ring-color: var(--color-text-primary);
 

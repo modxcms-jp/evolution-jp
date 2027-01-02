@@ -13,7 +13,7 @@
 | 済んだことを短く知らせる（操作を止めない）。取り消しのボタン（「元に戻す」）を 1 つ持てる | `EvoNotice`・`manager()->notice()` | `manager/media/script/evo-notice.js`・`manager/media/style/common/notice.css` | `manager-notice.md` |
 | 「元に戻す」の控え（セッション・1 回だけ使える番号・10 件まで）とボタンつきの知らせ | `EvoUndoStore`（PHP） | `manager/includes/undo_store.class.inc.php` | `manager-notice.md`（元に戻す） |
 | リソースの移動・削除の「元に戻す」（操作の控え・知らせ・戻す処理） | `EvoDocumentUndo`（PHP） | `manager/includes/document_undo.class.inc.php` | `manager-notice.md`（元に戻す（リソースの移動・削除）） |
-| 説明の吹き出し | `EvoTooltip` | `manager/media/script/evo-tooltip.js` | 先頭の docblock |
+| 説明の吹き出し | `EvoTooltip` | `manager/media/script/evo-tooltip.js`・`manager/media/style/common/src/tooltip.css` | 先頭の docblock |
 | 文書の削除・公開などの確認と実行（入口が共通で使う） | `EvoDocumentActions` | `manager/media/script/document-actions.js` | `manager-shell.md`（文書の操作の設定） |
 | 一覧の選択の設定（文言・上限）・見出しのチェックボックスの列・選んだ ID の受け取り | `EvoListSelection`（PHP） | `manager/includes/controls/list_selection.class.php` | `data-table.md`（選択の帯） |
 | 表・ページ送り・並べ替え・一括の選択 | `DataTable`・`EvoDataTable` | `manager/includes/controls/data_table.class.php`・`manager/media/script/data-table.js`・`manager/media/style/common/selection-dock.css` | `data-table.md` |
@@ -23,7 +23,7 @@
 | 操作ボタンの帯（`#actions`・`.actionButtons`） | 共通の CSS | `manager/media/style/common/action-buttons.css` | `theme-variables.md`（操作ボタンの帯） |
 | ボタン（`.button`） | daisyUI | `manager/media/style/common/src/buttons.css` | `theme-variables.md`（daisyUI の部品） |
 | チェックボックス・トグル・ラジオ | daisyUI | `manager/media/style/common/src/choices.css` | `theme-variables.md`（daisyUI の部品） |
-| 入力欄 | 共通の CSS | `manager/media/style/common/forms.css` | `theme-variables.md`（フォーム部品） |
+| 入力欄・複数行の欄・セレクト | daisyUI | `manager/media/style/common/src/fields.css` | `theme-variables.md`（フォーム部品） |
 | ボタンをリンクの見た目にする（押すと何かを開く。画面の移動は `a` のまま） | 共通の CSS（`.evo-link-button`）。使っている画面は、要素の編集画面の「設定」タブの「manifest.json の場所」（`EvoElementPropertiesForm::metaRows()`） | `manager/media/style/common/forms.css` | `element-manifest.md`（管理画面） |
 | 編集画面の行（見出しと値。表の行と、項目名・説明・入力欄を縦に並べる行） | `EvoFieldRow` | `manager/includes/field_row.class.inc.php`・`manager/media/style/common/field_row.tpl`・`field_row_stacked.tpl` | `manager-form-row.md` |
 | 画面の本文に出す枠つきのメッセージ（成功 `.okmsg`・失敗 `.errmsg`。`<div class="okmsg">…</div>` の形） | 共通の CSS。色つきの文字だけのときは `.success`・`.warning`・`.fail`（言語ファイルの文の中も同じ） | `manager/media/style/common/theme-base.css` | `theme-variables.md`（`--okmsg-border-color`・`--color-error-bg`） |
@@ -67,5 +67,4 @@
 
 ## 今の部品で、決まりとそろっていないもの
 
-- `EvoTooltip` は CSS を JS の中に持ち、テーマの変数を使っていない（上の 3.）。ログインや単独のページでは読まない（`header.inc.php` だけが読む）ので、`EvoDialog` のような例外の理由は当たらない。直すときは `manager/media/style/common/tooltip.css` へ移す
 - `EvoDatePicker` の CSS（`manager/media/script/datepicker/datepicker.css`）は JS の隣にあり、`@layer evo-components` に入っていない（上の 3.）

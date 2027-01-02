@@ -119,7 +119,6 @@ $allow = [
         'assets/plugins/managermanager/mm_rules.inc.php' => 'サイトが作るルールのファイル（今までの場所）',
     ],
     'assets/docs/manager-components.md' => [
-        'manager/media/style/common/tooltip.css' => '予定。EvoTooltip の CSS を移す先',
     ],
     'assets/docs/migrations.md' => [
         'manager/includes/version_mismatch_guard.php' => '1.2 系の index.php が読むファイル（今の main には無い）',

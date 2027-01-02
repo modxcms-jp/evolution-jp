@@ -1,0 +1,43 @@
+/*
+ * 説明の吹き出し（evo-tooltip.js の #evoTooltip）。色と角は daisyUI の吹き出しと同じ変数から取る。
+ * d-tooltip は使わない。CSS だけで出すので、スクロールする枠の中で切れ、画面の端でも向きが変わらない。
+ */
+@layer evo-components {
+    #evoTooltip {
+        --tooltip-bg: var(--color-neutral);
+        position: fixed;
+        z-index: 2147483647;
+        box-sizing: border-box;
+        max-width: min(520px, calc(100vw - 32px));
+        padding: 8px 12px;
+        border-radius: var(--radius-field);
+        background: var(--tooltip-bg);
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-neutral-content) 25%, transparent), 0 4px 16px rgb(0 0 0 / .2);
+        color: var(--color-neutral-content);
+        line-height: 1.6;
+        pointer-events: none;
+        word-break: break-word;
+    }
+
+    #evoTooltip[hidden] {
+        display: none;
+    }
+
+    #evoTooltip::before {
+        position: absolute;
+        top: 50%;
+        margin-top: -6px;
+        border: 6px solid transparent;
+        content: "";
+    }
+
+    #evoTooltip.evo-tooltip-e::before {
+        left: -12px;
+        border-right-color: var(--tooltip-bg);
+    }
+
+    #evoTooltip.evo-tooltip-w::before {
+        right: -12px;
+        border-left-color: var(--tooltip-bg);
+    }
+}

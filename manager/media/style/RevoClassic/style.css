@@ -135,11 +135,6 @@
     --color-neutral-button-border: #b9c4c9;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
-    --control-padding-x: var(--space-2);
-    --control-radius: var(--radius-md);
-    --control-border: var(--border-thin) solid var(--gray-500);
-    --control-bg: var(--color-surface);
-    --control-focus-border-color: green;
     --button-radius: var(--radius-lg);
 
     /* Component Colors - Draft Status */

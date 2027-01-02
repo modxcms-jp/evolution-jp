@@ -110,12 +110,6 @@
     --color-neutral-button-border: #b9c4c9;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
-    --control-padding-x: var(--space-1);
-    --control-radius: var(--radius-sm);
-    --control-border: 1px solid var(--color-input-border);
-    --control-bg: var(--color-surface);
-    --control-focus-border-color: var(--color-primary-start);
-    --control-focus-shadow: 0 0 0 2px rgba(14, 47, 71, 0.18);
     --button-radius: var(--radius-md);
     --button-focus-ring-color: var(--color-accent);
     /* 主ボタンは、上部ナビのネイビーに合わせた濃い青 */

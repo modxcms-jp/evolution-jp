@@ -78,11 +78,6 @@
     --resource-description-color: var(--color-text-muted);
 
     /* 入力欄とボタン */
-    --control-radius: var(--radius-field);
-    --control-border: var(--border) solid var(--color-border-default);
-    --control-bg: var(--color-base-100);
-    --control-focus-border-color: var(--color-link);
-    --control-focus-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 25%, transparent);
     --button-radius: var(--radius-field);
     --button-focus-ring-color: var(--color-link);
     --readonly-bg: var(--color-base-300);

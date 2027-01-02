@@ -246,60 +246,13 @@
 }
 
 /* 素の要素の規則。部品の CSS（evo-components）の規則が勝つよう、土台の層に入れる */
-@layer evo-base {
-    select {
-        border: 0;
-        background: #fcfcfc;
-        cursor: pointer;
-    }
-}
-
 /* ============================================================================
    3. Utility Classes (hide, clear, status messages)
    Used in: All pages for common helpers
    ============================================================================ */
 
-form select {
-    background: var(--color-surface);
-    border-color: #AAAAAA #DEDEDE #DEDEDE #AAAAAA;
-    border-style: solid;
-    border-width: var(--border-thin);
-    padding: 4px;
-    margin: 0;
-    min-height: 17px;
-    vertical-align: baseline;
-    border-radius: var(--radius-md);
-}
-
 form input[type=text] {
     line-height: 1;
-}
-
-form input[type=text],
-form input[type=password],
-form textarea {
-    background: var(--color-surface);
-    border-color: #999 #DDD #DDD #999;
-    border-style: solid;
-    border-width: 1px;
-    padding: 4px 2px 4px 4px;
-    margin: 0 2px 0 0;
-    min-height: 17px;
-    vertical-align: baseline;
-    border-radius: var(--radius-md);
-    box-shadow: 0px var(--border-thin) var(--radius-md) #E8E8E8 inset;
-}
-
-input[type="email"]:focus,
-input[type="password"]:focus,
-input[type="search"]:focus,
-input[type="text"]:focus,
-input[type="url"]:focus,
-textarea:focus,
-form select:focus {
-    outline: none;
-    background: var(--color-surface);
-    border: var(--border-thin) solid green;
 }
 
 /* -------------------------[ Misc stuff ]--- */
@@ -356,10 +309,6 @@ form select:focus {
 
 .sectionBody .tab-page {
     padding: 15px 15px 20px !important;
-}
-
-select#after_save {
-    padding: 5px 5px 5px 2px;
 }
 
 /* 日付の欄のアイコン（GIF）は、左上に置く作り */

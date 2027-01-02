@@ -114,14 +114,6 @@
     --color-neutral-button-border: rgba(215, 180, 200, 0.6);
 
     /* フォーム部品の寸法（common/forms.css が読む） */
-    --control-padding-x: var(--space-2);
-    --control-radius: var(--radius-sm);
-    --control-border: 1px solid rgba(220, 180, 210, 0.4);
-    --control-bg: rgba(255, 255, 255, 0.9);
-    --control-transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
-    --control-focus-border-color: rgba(220, 160, 200, 0.6);
-    --control-focus-bg: #fff;
-    --control-focus-shadow: 0 0 0 4px rgba(220, 160, 200, 0.15);
     --button-radius: var(--radius-md);
     --button-backdrop-filter: blur(10px);
     --button-focus-ring-color: var(--color-text-primary);
