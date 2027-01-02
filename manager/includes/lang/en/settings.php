@@ -73,7 +73,7 @@ return [
     'setting_convert_datauri_to_file' => 'Auto-convert Data URI to file',
     'setting_convert_datauri_to_file_desc' => 'When set to Yes, images pasted into the content as Data URIs (data:image/png;base64,...) are saved as files when the resource is saved, and the content refers to those files instead. Save location: images/year/month/ in the file browser (pasted-doc-{resource_id}-{number}). Roles without the file upload permission, and images the file browser would reject (file type, size), are left as Data URIs.',
     'setting_legacy_cache' => 'Legacy cache mechanism',
-    'setting_legacy_cache_desc' => 'Some old snippets and plugins do not work unless the <a href="https://www.google.co.jp/search?q=modx+aliasListing+ddocumentMap+ocumentListing" target="_blank">legacy cache mechanism</a> is enabled. Enable this setting in that case. This cache mechanism puts a heavier load on the server as the site grows, so be careful.',
+    'setting_legacy_cache_desc' => 'Some old snippets and plugins work only when $modx->aliasListing and $modx->documentMap hold the information of every resource. Enable this setting in that case. The load on the server increases as the site grows.',
     "settings_friendlyurls_alert" => 'The .htaccess file could not be placed. Rename the sample.htaccess file in the distribution package to .htaccess.',
     "settings_friendlyurls_alert2" => 'The contents of .htaccess need to be checked or changed (it has no RewriteEngine, or could not be written). Refer to sample.htaccess in the distribution package.',
     "setting_cache_type_standard" => 'Standard mode',

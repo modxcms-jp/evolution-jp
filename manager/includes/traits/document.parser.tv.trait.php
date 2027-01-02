@@ -802,7 +802,6 @@ trait DocumentParserTvTrait
                 'tvtype'          => $field_type,
                 'form_name'       => evo()->hsc($formName),
                 'cal_nodate'      => style('icons_cal_nodate'),
-                'yearOffset'      => evo()->config('datepicker_offset'),
                 'datetime_format' => $format,
                 'timepicker'      => $field_type === 'date' ? 'true' : 'false'
             ]

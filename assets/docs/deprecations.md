@@ -23,6 +23,7 @@
 | システム設定 `server_protocol`（画面の「サーバータイプ」。`[(server_protocol)]`・`config('server_protocol')`） | なし（警告なしで 1.3 で廃止） | 1.3 | `[(site_url)]`（常に https にするなら `fixed_site_url` を `https://` で書く。`site-url.md`） |
 | システム設定 `server_offset_time`（画面の「サーバーオフセットタイム」。`[(server_offset_time)]`・`config('server_offset_time')`） | なし（警告なしで 1.4 で廃止） | 1.4 | `site_timezone`（「サイトのタイムゾーン」。下の「1.4 で消した・変えたもの」） |
 | システム設定 `fe_editor_lang`（画面の「フロントエンドエディターの言語」。`[(fe_editor_lang)]`・`config('fe_editor_lang')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（読んでいたのは1.1 系まで同梱していた旧 TinyMCE 3（`assets/plugins/tinymce/`。上書きで更新したサイトには残る）だけ。TinyMCE 7 は `manager_language` を使う。下の「1.4 で消した・変えたもの」） |
+| システム設定 `datepicker_offset`（画面の「デートピッカーオフセット」。`[(datepicker_offset)]`・`config('datepicker_offset')`） | なし（警告なしで 1.4 で廃止） | 1.4 | なし（カレンダーはこの値を読んでいなかった。下の「1.4 で消した・変えたもの」） |
 | TinyMCE 7 の設定 `tinymce7_template_category`（「チャンクのカテゴリー」。カテゴリーの名前の文字列） | なし（警告なしで 1.4 で廃止） | 1.4 | `tinymce7_template_category_id`（カテゴリーの id。設定画面でカテゴリーを選ぶ。下の「1.4 で消した・変えたもの」） |
 | 言語の名前 `japanese-utf8`・`english`（言語ファイルの名前と、設定 `manager_language` の値） | 設定値の変更には警告なし | 1.4 | 言語のコード `ja`・`en`（下の「1.4 で消した・変えたもの」） |
 | Ditto・eForm の `&language` の旧い言語の名前（`japanese-utf8`・`japanese-euc`・`english`） | 1.4 | 未定 | `ja`・`en` |
@@ -140,7 +141,7 @@ PR・Issue: #1893。設定 `session.cookie.lifetime` の削除は、下の「ses
 - システム設定の「サイトのタイムゾーン」の欄の説明に、`site_timezone` と、ふだんの PHP の時間帯（サイトのタイムゾーンに切り替える前のもの）が違うときだけ、PHP の時間帯と今の時刻を続けて出す。上のように意図しない値が保存されたサイトが気づけるようにするため。意図して違う時間帯にしているなら、そのままでよい
 - 下書きの中身（`site_revision.content` にシリアライズした `pub_date`・`unpub_date` とチェックサム）も、同じく時差を引く。採用・復元で `site_content` に書き戻されるため
 - アップデートが途中で止まっても、やり直すと続きから進む（二重に引かない）
-- 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）。「公開日を自動で入れる」（`auto_pub_date`）で入った過去の公開日（`pub_date`。公開した本当の時刻が入っていた）も、時差を引くので、その分早く表示される（予約の動きには影響しない。`publishedon` はそのまま）
+- 戻せない値: 保存のたびにずれた予約の日時と、過去に予約公開した文書の公開日時（`publishedon`）。「公開開始日時の自動入力」（`auto_pub_date`）で入った過去の公開日（`pub_date`。公開した本当の時刻が入っていた）も、時差を引くので、その分早く表示される（予約の動きには影響しない。`publishedon` はそのまま）
 - 設定ファイルの雛形の `date_default_timezone_set('Asia/Tokyo')` を外した（アップデーターが `config.inc.php` を書き直すので、既存のサイトからも消える）。`extra.config.php` でタイムゾーンを設定していたサイトは、移し替えのときの値が `site_timezone` に入り、以後は設定が優先する
 
 PR・Issue: #1852・#2025・#2048
@@ -369,6 +370,15 @@ PR・Issue: #1789
 - `config('fe_editor_lang')` を読むスニペット・プラグインは、値が null になるので、`manager_language` など別の値に置き換える
 
 PR・Issue: #2241
+
+### datepicker_offset（デートピッカーオフセット）
+
+システム設定 `datepicker_offset`（画面の「デートピッカーオフセット」）を消した。警告: なし。カレンダーでさかのぼって選べる年数の設定だったが、今のカレンダーは年を制限せず、この値を読んでいなかった。
+
+- カレンダーの動きは変わらない
+- 保存済みの行は消さない。行があるサイトでは `config('datepicker_offset')` は保存した値のまま。行が無いサイトでは、既定値の `-10` が無くなり null になる
+
+Issue: #2706
 
 ### CLI の db:backup
 

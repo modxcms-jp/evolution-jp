@@ -21,7 +21,6 @@ $default_config = [
     'captcha_words' => include __DIR__ . '/captcha_words.default.php',
     'clean_uploaded_filename' => '0',
     'custom_contenttype' => 'application/rss+xml,application/pdf,application/vnd.ms-word,application/vnd.ms-excel,text/html,text/css,text/xml,text/javascript,text/plain,application/json',
-    'datepicker_offset' => '-10',
     'datetime_format' => 'YYYY/mm/dd',
     'default_template' => '1',
     'docid_incrmnt_method' => '0',
