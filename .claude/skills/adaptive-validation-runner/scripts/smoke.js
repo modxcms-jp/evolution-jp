@@ -2,6 +2,8 @@
 //   NODE_PATH=<作業用>/node_modules node .claude/skills/adaptive-validation-runner/scripts/smoke.js
 // 失敗が 1 件でもあれば終了コード 1 を返す
 const { chromium } = require('playwright');
+const { checkDocumentGroups } = require('./smoke-document-groups');
+const { checkUnchecked } = require('./smoke-unchecked');
 const {
     config, newPage, login, shellState, isSafeModeLogin, clearMail, latestMail, sql, refreshCache,
 } = require('./lib');
@@ -242,6 +244,10 @@ function check(name, ok, detail = '') {
             && limited.adopted === '99952:standby 99952:99951:smoke others 99953:99951:draft own 99954:99951:smoke public'
             && limited.moved === '99952:99951:smoke others 99953:99955:changed own 99954:99955:smoke public',
             JSON.stringify(limited));
+
+        // 編集画面の開き直しで、選んだもの・外したものが残ること
+        await checkDocumentGroups(browser, check);
+        await checkUnchecked(browser, check);
 
         await page.context().close();
 

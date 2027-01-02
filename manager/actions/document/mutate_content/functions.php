@@ -172,33 +172,45 @@ function rte_fields()
     return $rte_fields;
 }
 
-function getGroups($docid)
+/**
+ * 編集画面で、選んだ状態にする文書グループの id。
+ * 開き直しと差し戻しでは、送られた選択だけにする（外したグループは外れたまま）。
+ * 新規で、グループを変えずに親を選び直して開き直したときは、選び直した親のグループにする
+ *
+ * @param int $docid グループの元にする文書。新規は親
+ * @param bool $isNew
+ * @param array $access documentGroupAccess() の結果
+ * @return int[]
+ */
+function selectedDocumentGroupIds($docid, $isNew, $access)
 {
-    // Load up, the permissions from the parent (if new document) or existing document
-    $rs = db()->select(
-        'id, document_group',
-        '[+prefix+]document_groups',
-        sprintf('document=%d', (int)$docid)
-    );
-    $groups = [];
-    while ($row = db()->getRow($rs)) {
-        $groups[] = sprintf('%s,%s', $row['document_group'], $row['id']);
+    $restored = reloadFormValues();
+    if ($restored !== null && !postv()) {
+        $selected = array_get($restored, 'document_groups', []);
+        return manager()->postedChangeableDocumentGroupIds($access, is_array($selected) ? $selected : []);
     }
-    return $groups;
+    if (postv()) {
+        $posted = manager()->postedChangeableDocumentGroupIds($access);
+        $shown = array_filter(
+            manager()->currentDocumentGroupIds(post_intvar('document_groups_parent')),
+            static function ($groupId) use ($access) {
+                return isset($access['ids'][$groupId]);
+            }
+        );
+        $isUnchanged = !array_diff($posted, $shown) && !array_diff($shown, $posted);
+        if (!$isNew || !$isUnchanged) {
+            return $posted;
+        }
+    }
+    return manager()->currentDocumentGroupIds($docid);
 }
 
 function getUDGroups($id)
 {
     global $permissions_yes, $permissions_no;
 
-    if (manager()->action == 27 && $id) {
-        $docid = $id;
-    } elseif (request_intvar('pid')) {
-        $docid = request_intvar('pid');
-    } else {
-        $docid = (int)doc('parent');
-    }
-    $docid = (int)$docid;
+    $isNew = manager()->action != 27 || !$id;
+    $docid = $isNew ? (int)doc('parent') : (int)$id;
 
     // Setup Basic attributes for each Input box
     $inputAttributes['type'] = 'checkbox';
@@ -234,22 +246,7 @@ function getUDGroups($id)
             'name'
         );
     }
-    // retain selected doc groups between post（配列でないときは空として扱う）
-    $restored = reloadFormValues();
-    $postedDocgroups = is_array(postv('document_groups')) ? postv('document_groups') : [];
-    if ($restored !== null && !postv()) {
-        // GET で差し戻されたときは、差し戻しの選択だけにする（外したグループも外れたまま）
-        $docgroups = array_get($restored, 'document_groups', []);
-        $restoredGroupIds = [];
-        foreach (is_array($docgroups) ? $docgroups : [] as $value) {
-            $restoredGroupIds[] = manager()->postedDocumentGroupId($value);
-        }
-        $groupsarray = [];
-    } elseif ($docid) {
-        $groupsarray = array_merge(getGroups($docid), $postedDocgroups);
-    } else {
-        $groupsarray = $postedDocgroups;
-    }
+    $selectedIds = selectedDocumentGroupIds($docid, $isNew, $access);
     // Loop through the permissions list
     while ($row = db()->getRow($rs)) {
         // 変えてよいグループだけを出す
@@ -264,11 +261,7 @@ function getUDGroups($id)
             $row['link_id'] ? $row['link_id'] : 'new'
         );
 
-        // 差し戻しは、リンクの id が表示と合わないことがあるので、グループの id で照合する
-        $checked = isset($restoredGroupIds)
-            ? in_array((int)$row['id'], $restoredGroupIds, true)
-            : in_array($inputValue, $groupsarray);
-        if ($checked) {
+        if (in_array((int)$row['id'], $selectedIds, true)) {
             $notPublic = true;
             $inputAttributes['checked'] = 'checked';
         } else {
