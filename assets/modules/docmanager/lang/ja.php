@@ -61,6 +61,7 @@ $_lang['DM_doc_radio_remove'] = 'リソースグループから削除';
 
 $_lang['DM_doc_skip_message1'] = 'リソースID';
 $_lang['DM_doc_skip_message2'] = 'は選択したリソースグループに既に含まれています。(スキップ)';
+$_lang['DM_doc_skip_not_member'] = 'は選択したリソースグループに含まれていません。(スキップ)';
 
 //-- sort menu tab
 $_lang['DM_sort_pick_item'] = 'メニューの並び順(menuindex)をマウス操作でまとめて変更できます。<br />サイトルートか、並べ替えたい範囲の親リソース(コンテナ)をクリックしてください。';

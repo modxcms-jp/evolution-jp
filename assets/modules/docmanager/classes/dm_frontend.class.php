@@ -120,20 +120,17 @@ class DocManagerFrontend
      */
     function renderTemplateVarFields(int $templateId): string
     {
-        $rs = db()->select(
-            'tv.*, tvtpl.rank AS template_rank',
-            ['[+prefix+]site_tmplvars tv', 'INNER JOIN [+prefix+]site_tmplvar_templates tvtpl ON tv.id = tvtpl.tmplvarid'],
-            'tvtpl.templateid=' . $templateId,
-            'tvtpl.rank, tv.rank, tv.id'
-        );
-        if (!db()->count($rs)) {
+        evo()->loadExtension('DocAPI');
+        // 編集画面と同じく、今の利用者が変えられる TV だけを出す
+        $tmplvars = evo()->doc->templateTmplvars($templateId);
+        if (!$tmplvars) {
             return $this->dm->lang['DM_tv_no_tv'];
         }
 
         require_once MODX_CORE_PATH . 'tmplvars.inc.php';
         require_once MODX_CORE_PATH . 'field_row.class.inc.php';
         $rows = [];
-        while ($row = db()->getRow($rs)) {
+        foreach ($tmplvars as $row) {
             $defaultText = $row['default_text'] ?? '';
             $row['form_name'] = 'templatevariables';
             $rows[] = EvoFieldRow::render([

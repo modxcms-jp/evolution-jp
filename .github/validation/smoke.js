@@ -20,6 +20,7 @@ const { checkSettings } = require('./smoke-settings');
 const { checkDbDown } = require('./smoke-db-down');
 const { checkMissingRow } = require('./smoke-missing-row');
 const { checkUnchecked } = require('./smoke-unchecked');
+const { checkDocManager } = require('./smoke-docmanager');
 const { checkDuplicate } = require('./smoke-duplicate');
 const { checkExport } = require('./smoke-export');
 
@@ -5129,6 +5130,7 @@ function updateRecord(tags) {
         await checkDbDown(check);
         await checkMissingRow(browser, check);
         await checkDuplicate(browser, check);
+        await checkDocManager(browser, check);
         await checkExport(browser, check);
         await checkUnchecked(browser, check);
 
