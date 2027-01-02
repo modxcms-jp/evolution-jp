@@ -9,7 +9,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 <h1>見出し 1（h1）: リソースを編集</h1>
 
 <h2 class="sg-title">ボタン</h2>
-<div class="sample-row">
+<div class="sg-row">
     <button type="button" class="d-btn d-btn-sm d-btn-primary">更新</button>
     <button type="button" class="d-btn d-btn-sm">複製</button>
     <button type="button" class="d-btn d-btn-sm d-btn-error d-btn-outline">削除</button>
@@ -18,7 +18,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 </div>
 
 <h2 class="sg-title">入力欄</h2>
-<div class="sample-row">
+<div class="sg-row">
     <input type="text" class="d-input d-input-sm" value="text">
     <select class="d-select d-select-sm"><option>select</option><option>2</option></select>
     <label><input type="checkbox" class="d-checkbox d-checkbox-sm" checked> checkbox</label>
@@ -32,7 +32,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 </div>
 
 <h2 class="sg-title">ラベルと入力欄の行</h2>
-<div class="d-card d-card-border d-card-sm editor-card">
+<div class="d-card d-card-border d-card-sm">
     <div class="d-card-body">
         <h3 class="d-card-title">サイト</h3>
         <?= EvoFieldRow::render([
@@ -51,7 +51,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
 </div>
 
 <h2 class="sg-title">タブ</h2>
-<div class="d-card d-card-border d-card-sm editor-card">
+<div class="d-card d-card-border d-card-sm">
     <div class="tab-pane d-card-body" id="sgTabs" data-tab-style="daisyui">
         <div class="tab-page" id="sgTab1"><h2 class="tab">一般</h2><p>タブの中の段落です。</p></div>
         <div class="tab-page" id="sgTab2"><h2 class="tab">ページ設定</h2><p>2 つ目のタブです。</p></div>

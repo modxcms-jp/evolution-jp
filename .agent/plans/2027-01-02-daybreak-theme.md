@@ -14,7 +14,9 @@
 - [x] (2027-01-02) TinyMCE 7 の枠を、暗い配色では `oxide-dark` にする（本文は明るいまま）
 - [x] (2027-01-02) 配色に Corporate（明るい）と Business（暗い）を足す
 - [x] (2027-01-02) チャンクの編集を元の HTML に戻す（組み直した形は、Daybreak 以外のテーマでタブや入力欄が崩れるため。組み直した版は e550684b4 にある）
-- [ ] 本人が採用のしかたを選ぶ（下の Outcomes の 3 つ）
+- [x] (2027-01-02) 本人が案 1（daisyUI を標準の部品にする）を選ぶ
+- [x] (2027-01-02) 部品の CSS を `common/daisyui.css` に移し、全 8 テーマで描けるようにする
+- [ ] 部品を順に移す（ボタン → 入力欄 → タブ → 表 → セクション。別の Issue・PR で行う）
 
 ## Surprises & Discoveries
 
@@ -29,6 +31,8 @@
 
 - 2027-01-02 / 本人: 配色は daisyUI の light・dark、置き場所はドラフト PR（評価が終わるまで main に入れない）、名前は Daybreak
 - 2027-01-02 / 本人: 配色は OS に合わせる・ライト・ダーク・Corporate・Business。Nord・Winter・Silk・Dim・Night・Dracula も試して外した。「OS に合わせる」は light と dark の組のまま
+- 2027-01-02 / 本人: 案 1。daisyUI を標準の部品にし、画面を順に移す
+- 2027-01-02 / AI: 既存テーマには daisyUI の値を書き足さず、`common/src/theme-tokens.css` が今の変数から作る。テーマごとに同じ値を 2 重に持たないため
 - 2027-01-02 / AI: 作った `style.css` をコミットし、CI で作り直して比べる。利用者と開発環境に Node を求めないため
 - 2027-01-02 / AI: 接頭辞 `d-` を付け、Preflight と配置用の Tailwind のクラスは使わない。`h2.tab`・`table.grid` と外部のモジュールを壊さないため
 - 2027-01-02 / AI: 行とタブの新しい形は、指定した画面だけで使う（`fieldset`・`data-tab-style="daisyui"`）。当初は共通の部品を一斉に変えて広がりを見る計画だったが、全画面が崩れて比べられなくなるので、対象の画面の数で見積もった
@@ -41,11 +45,11 @@
 2. 配色と明るさの仕組みだけ採り、部品は今の共通 CSS を育てる
 3. 採用しない（直書きの色の修正だけ残す）
 
-推奨は 2。欲しかった見た目と明暗は M1・M2 でほぼ得られ、既存テーマと外部のプラグインに影響しない。1 は、操作ボタンとセクションを PHP の部品にまとめたあとなら、小さな手間で選び直せる。
+**結果: 本人が 1 を選んだ。** AI の推奨は 2 だった。欲しかった見た目と明暗は M1・M2 でほぼ得られ、既存テーマと外部のプラグインに影響しない。1 は、操作ボタンとセクションを PHP の部品にまとめたあとなら、小さな手間で選び直せる。
 
 ## Context and Orientation
 
-- 素材は `manager/media/style/Daybreak/src/`、出力は `manager/media/style/Daybreak/style.css`。道具は `.github/scripts/build-manager-theme/`
+- 部品の素材は `manager/media/style/common/src/`、出力は `manager/media/style/common/daisyui.css`。テーマの素材は `manager/media/style/Daybreak/src/`、出力は `manager/media/style/Daybreak/style.css`。道具は `.github/scripts/build-manager-theme/`
 - 変数の契約と明るさの決まりは `assets/docs/theme-variables.md`
 
 ## Plan of Work
@@ -55,6 +59,7 @@
 ## Concrete Steps
 
     (cd .github/scripts/build-manager-theme && npm ci --ignore-scripts)
+    node .github/scripts/build-manager-theme/build.mjs common
     node .github/scripts/build-manager-theme/build.mjs Daybreak
     node .github/scripts/build-manager-theme/build.mjs Daybreak --check
 
@@ -70,7 +75,9 @@
 
 ## Artifacts and Notes
 
-- Issue: #2288
+- Issue: なし（部品を移す作業は段階ごとの Issue に分ける）
+- 親の Issue: #2288
+- PR: #2750
 - ブランチ: `feat/2288-daybreak`
 
 計測（2027-01-02、main の 6be145669 と比較）:
@@ -78,7 +85,7 @@
 | 測ったこと | 結果 |
 | --- | --- |
 | 手書きの CSS（`src/`） | 約 300 行（空行を除く）。うち橋渡しが大半。SoftSlate の `style.css` は 428 行・15KB |
-| `style.css` | 84KB。配布用に空白を除くと 67KB、zip の中では約 11KB |
+| `style.css`（部品を含む試作の時点） | 84KB。配布用に空白を除くと 67KB、zip の中では約 11KB。共通へ移したあとは、`daisyui.css` 70KB（gzip 9.9KB）とテーマ 18KB（3.1KB） |
 | 配布 zip | 2,206,765 → 2,223,061 バイト（+16KB） |
 | チャンクの編集の HTML（要素の数・深さ・クラスの種類・style 属性） | 111・9・23・9 → 101・7・36・4 |
 | チャンクの編集の PHP | 350 → 316 行 |

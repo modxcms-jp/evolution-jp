@@ -214,3 +214,15 @@
     background: none;
     cursor: pointer;
 }
+
+/* daisyUI の部品の見本。カードは、画面のセクションと同じ面に置く */
+.styleguide-sample .d-card {
+    border-color: var(--color-border-light, #ddd);
+    background: var(--color-surface, #fff);
+}
+
+/* 枠と余白はカードが持つ */
+.styleguide-sample .d-card .tab-page {
+    padding: 0;
+    border: 0;
+}

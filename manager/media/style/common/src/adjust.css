@@ -1,0 +1,13 @@
+/* daisyUI の部品を、管理画面に合わせる直し。ここは短く保つ */
+@layer utilities {
+    /* Preflight を読まないので、余白と枠を幅に含める指定をここで足す */
+    :is([class^="d-"], [class*=" d-"]) {
+        box-sizing: border-box;
+    }
+
+    /* 選んでいないタブと表の見出しの文字。daisyUI の薄さでは 4.5:1 に届かない */
+    .d-tab:not(.d-tab-active),
+    .d-table thead th {
+        color: var(--color-text-muted, #606060);
+    }
+}

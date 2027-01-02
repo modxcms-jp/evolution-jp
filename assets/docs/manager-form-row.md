@@ -32,7 +32,7 @@ echo EvoFieldRow::render([
 
 `stacked` を `true` にすると、`tr` でなく、「項目名（と `label_extra`）→ 説明（`help`）→ 値」の順に縦に並べる `div.field-row.field-row--stacked` を、tpl `manager/media/style/common/field_row_stacked.tpl` で出す。使うのはシステム設定（`EvoSettingsForm` の `system`）だけ。`data-field`・`data-field-part` は表の行と同じに付くが、`help` は値の中でなく、値の前に置く。見た目は `settings-screen.css` の `.field-row--stacked` が決め、表の行の見出しの列の決まり（下の節）は当たらない。
 
-`fieldset` を `true` にすると、daisyUI の `fieldset.d-fieldset`（tpl `manager/media/style/common/field_row_fieldset.tpl`）で出す。部品の CSS を持つテーマ（Daybreak）だけで描ける試作の形で、使うのはスタイルガイドの見本だけ。表（`table`）で囲まない。
+`fieldset` を `true` にすると、daisyUI の `fieldset.d-fieldset`（tpl `manager/media/style/common/field_row_fieldset.tpl`）で出す。daisyUI の部品へ移すための形で、今使うのはスタイルガイドの見本だけ（`theme-variables.md` の「daisyUI の部品」）。表（`table`）で囲まない。
 
 ## data-field の決まり
 

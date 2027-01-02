@@ -1705,6 +1705,7 @@ function manager_theme_stylesheets()
         'media/style/common/search.css',
         'media/style/common/revisions.css',
         'media/style/common/dashboard.css',
+        'media/style/common/daisyui.css',
         $theme,
         'media/style/common/spacing.css',
         'media/style/common/narrow.css',
