@@ -48,10 +48,10 @@ if (!in_array($target, ['all', 'allow', 'ignore'], true)) {
 }
 $ids = [];
 if ($target !== 'all') {
-    if ($idsArg === null || !preg_match('/^\s*\d+(\s*,\s*\d+)*\s*$/', $idsArg)) {
+    $ids = EvoSiteExportJob::parseIds((string)$idsArg);
+    if ($ids === null) {
         $fail("Error: --ids=1,2,3 is required when --target={$target}.\n" . $usage);
     }
-    $ids = array_map('intval', explode(',', $idsArg));
 }
 if ($siteUrl !== '' && !preg_match('#^https?://[^\s/]+#i', $siteUrl)) {
     $fail("Error: --site-url must start with http:// or https://\n" . $usage);
