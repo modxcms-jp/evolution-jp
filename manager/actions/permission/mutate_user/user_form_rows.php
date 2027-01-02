@@ -4,6 +4,7 @@
  * 画面ごとの違いは、引数の値と少しのオプションで表す（この中に画面ごとの分岐を足さない）。
  * 値のエスケープは行ごとに hsc() で行い、行は EvoFieldRow::render() で出す
  */
+require_once MODX_CORE_PATH . 'user_profile.class.inc.php';
 
 /**
  * プロフィールの 13 行（氏名・電話・携帯・FAX・住所・市区町村・都道府県・郵便番号・国・生年月日・性別・コメント・写真）
@@ -29,9 +30,10 @@ function userFormProfileRows(array $data, array $countries): string
         $html .= EvoFieldRow::render([
             'label' => lang($labelKey),
             'body' => sprintf(
-                '<input type="text" name="%s" value="%s" class="inputBox" autocomplete="%s"%s />',
+                '<input type="text" name="%s" value="%s" class="inputBox" maxlength="%d" autocomplete="%s"%s />',
                 $name,
                 hsc($data[$name] ?? ''),
+                EvoUserProfile::maxLength($name),
                 $autocomplete,
                 $dirty ? ' onchange="documentDirty=true;"' : ''
             ),
@@ -101,7 +103,7 @@ function userFormProfileRows(array $data, array $countries): string
     }
     ob_start();
     ?>
-    <input type="text" maxlength="255" style="width: 150px;" name="photo"
+    <input type="text" maxlength="<?= EvoUserProfile::maxLength('photo') ?>" style="width: 150px;" name="photo"
         value="<?= hsc($data['photo'] ?? '') ?>" />
     <input type="button" value="<?= lang('insert') ?>" onclick="BrowseServer();" />
     <div class="form-text"><?= lang('user_photo_message') ?></div>
@@ -273,9 +275,10 @@ function userFormEmailRow(array $data): string
     return EvoFieldRow::render([
         'label' => lang('user_email'),
         'body' => sprintf(
-            '<input type="text" name="email" value="%s" class="inputBox" autocomplete="email" />'
+            '<input type="text" name="email" value="%s" class="inputBox" maxlength="%d" autocomplete="email" />'
             . '<input type="hidden" name="oldemail" value="%s" />',
             hsc($data['email'] ?? ''),
+            EvoUserProfile::maxLength('email'),
             hsc($data['oldemail'] ?? ($data['email'] ?? ''))
         ),
     ]);

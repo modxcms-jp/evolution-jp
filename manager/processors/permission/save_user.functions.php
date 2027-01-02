@@ -3,6 +3,7 @@ if (!isset($modx) || !evo()->isLoggedin()) {
     exit;
 }
 require_once MODX_CORE_PATH . 'settings_form.class.inc.php';
+require_once MODX_CORE_PATH . 'user_profile.class.inc.php';
 
 // 保存の種類。new・edit・profile 以外は空文字にして、どれにも当てはめない
 function saveUserMode()
