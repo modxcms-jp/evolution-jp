@@ -75,14 +75,12 @@
     --access-private-color: var(--color-error);
     --disabled-plugin-color: var(--gray-500);
     --label-disabled-color: var(--gray-500);
-    --resource-description-color: var(--color-text-muted);
 
     /* 入力欄とボタン */
     --button-radius: var(--radius-field);
     --button-focus-ring-color: var(--color-link);
     --readonly-bg: var(--color-base-300);
     --mutate-field-title-color: var(--color-base-content);
-    --comment-color: var(--color-text-muted);
 
     /* ページの見出し */
     --page-title-draft-bg: var(--color-draft-start);

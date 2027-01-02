@@ -337,7 +337,7 @@ fieldset.tab-page {
 }
 
 .resource-description {
-    color: var(--resource-description-color, #777);
+    color: var(--color-text-muted, #606060);
 }
 
 .protectedNode {

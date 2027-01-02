@@ -123,7 +123,6 @@
 | 変数 | 意味 | 既定値 |
 | --- | --- | --- |
 | `--mutate-field-title-color` | 欄の名前の文字の色（太さは `bold`）。全画面の見出し（文書・設定・ユーザーなど）で同じ | `--color-warning` |
-| `--comment-color` / `--comment-p-color` | 説明の文字の色（`p.comment` は `.9em`） | `--gray-500` / `--comment-color` |
 | `--datepicker-icon` / `--datepicker-icon-focus` | 日付の欄のカレンダーのアイコン（`url()`）。ふだんと入力中 | `common/images/icons/calendar.svg` / `calendar_focus.svg` |
 | `--readonly-bg` | 読み取り専用の欄の地 | `#eee` |
 
@@ -265,7 +264,7 @@
 | `--split-display` | 編集画面の区切りの線（`.form-divider`）を見せるか（見せないテーマは `none`。変数の名前は外のテーマが使いうるので、class を変えても残す） | `block` |
 | `--okmsg-border-color` | 成功のメッセージ（`.okmsg`）の枠の色（地は `--color-success-bg`。notice.css の知らせも同じ） | `--color-success-light` |
 | `--color-error-bg` | 失敗のメッセージ（`.errmsg`）の地の色（枠は `--color-error`） | `#fff0f0` |
-| `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--resource-description-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#777` / `#40409c` / `#aaa` |
+| `--overhead-warning-color` / `--access-private-color` / `--label-disabled-color` / `--tree-protected-color` / `--disabled-plugin-color` | 状態を色で示す文字の色 | `#990033` / `#821517` / `#ccc` / `#40409c` / `#aaa` |
 | `--dashboard-link-color` / `--dashboard-link-hover-color` / `--dashboard-link-hover-bg` | ダッシュボードのボタンの名前の色・乗せたときの名前の色と地 | `--gray-900` / `--dashboard-link-color` / 名前の色の 8% |
 
 ## 新しいテーマを作るとき

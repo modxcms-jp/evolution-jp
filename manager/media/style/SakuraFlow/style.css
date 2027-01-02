@@ -228,7 +228,6 @@
     --access-private-color: var(--color-error);
     --overhead-warning-color: var(--color-error);
     --label-disabled-color: var(--gray-400);
-    --resource-description-color: var(--gray-600);
     --preloader-radius: var(--radius-xl);
     --searchbar-border-color: var(--pink-200);
     --searchbar-bg: linear-gradient(135deg, var(--pink-50) 0%, var(--lavender-50) 100%);

@@ -35,9 +35,9 @@
 
     /* Color - Text */
     --color-text-primary: #333;
-    --color-text-secondary: #888;
+    --color-text-secondary: #666;
     --color-text-tertiary: #777;
-    --color-text-muted: #aaa;
+    --color-text-muted: #666;
     --color-text-inverse: #fff;
     --light-text-primary: #2c3e50;
     --light-text-secondary: #6c757d;
@@ -207,7 +207,7 @@
     --context-menu-item-hover-bg: var(--color-gray-100);
     --context-menu-item-hover-color: var(--color-link);
     --context-menu-item-hover-border-color: transparent;
-    --context-menu-item-disabled-color: var(--color-text-muted);
+    --context-menu-item-disabled-color: #999;
     --context-menu-separator: var(--color-context-menu-separator);
 
     /* ツリー（common/tree.css） */
@@ -224,8 +224,6 @@
 
     /* 編集画面のフォーム（common/forms.css） */
     --readonly-bg: var(--color-gray-200);
-    --comment-color: var(--color-border-dark);
-    --comment-p-color: var(--color-text-secondary);
 
     /* セクション（common/sections.css） */
     --section-header-bg: var(--light-bg-tertiary);
@@ -242,9 +240,8 @@
     /* 表・状態表示・メッセージなど（common/theme-base.css・tables.css） */
     --statusbar-text-color: var(--color-text-inverse);
     --access-private-color: var(--color-error);
-    --label-disabled-color: var(--color-text-muted);
-    --resource-description-color: var(--color-text-secondary);
-    --disabled-plugin-color: var(--color-text-muted);
+    --label-disabled-color: #999;
+    --disabled-plugin-color: #999;
     --okmsg-border-color: var(--color-success-border);
     --preloader-radius: 10px;
     --preloader-border-color: var(--color-border-dark);

@@ -53,7 +53,7 @@
 
     /* Semantic Colors - Primary theme colors */
     --color-text-primary: #3A6A40;
-    --color-text-muted: #5A9A5E;
+    --color-text-muted: #43784A;
     --color-text-subtle: #8DC78A;
     --color-text-dark: #2E5535;
     --color-text-darker: #1E3A22;
@@ -211,8 +211,6 @@
 
     /* 編集画面のフォーム（common/forms.css） */
     --mutate-field-title-color: #3d7a5c;
-    --comment-color: var(--gray-800);
-    --comment-p-color: var(--gray-800);
 
     /* セクション（common/sections.css） */
     --section-header-bg: rgba(223, 245, 215, 0.65);
@@ -234,7 +232,6 @@
     --access-private-color: var(--color-error);
     --overhead-warning-color: var(--color-error);
     --label-disabled-color: var(--gray-600);
-    --resource-description-color: var(--gray-800);
     --preloader-radius: var(--radius-xl);
     --searchbar-border-color: rgba(255, 255, 255, 0.5);
     --searchbar-bg: linear-gradient(135deg, rgba(250, 255, 244, 0.9) 0%, rgba(247, 255, 222, 0.85) 100%);
