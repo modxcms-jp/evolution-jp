@@ -419,20 +419,15 @@ trait DocumentParserRequestResponseTrait
         }
 
         while ($child_content = array_shift($parents)) {
-            if (strpos($content, '[*content*]') !== false) {
-                $content = str_replace('[*content*]', $child_content, $content);
-            }
-            if (strpos($content, '[*#content*]') !== false) {
-                $content = str_replace('[*#content*]', $child_content, $content);
-            }
+            $slots = ['[*content*]' => $child_content, '[*#content*]' => $child_content];
             if (strpos($content, '[*content:') !== false) {
                 $matches = $this->getTagsFromContent($content, '[*content:', '*]');
-                if ($matches[0]) {
-                    $modifiers = $matches[1][0];
-                    $child_content = $this->applyFilter($child_content, $modifiers);
-                    $content = str_replace($matches[0][0], $child_content, $content);
+                if ($matches) {
+                    $slots[$matches[0][0]] = $this->applyFilter($child_content, $matches[1][0]);
                 }
             }
+            // 子に書かれた [*content*] は本文の場所なので、差し込んだあとの文字列は読み直さない
+            $content = strtr($content, $slots);
         }
 
         return $content;
