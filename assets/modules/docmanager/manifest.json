@@ -3,7 +3,7 @@
     "name": "modxcms-jp/docmanager",
     "type": "module",
     "elementName": "Doc Manager",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "description": "テンプレート・権限・公開／非公開などのドキュメント設定を一括変更",
     "category": "Manager and Admin",
     "file": "module.php",
