@@ -19,7 +19,7 @@ $database_password = post_textvar('pwd', '');
 
 // POSTデータが送信されていない場合はエラー
 if (!$database_server && !post_textvar('dbase')) {
-    exit(databaseTestResult(false, 'データベース接続情報を入力してください'));
+    exit(databaseTestResult(false, lang('status_enter_database')));
 }
 
 // 接続情報をセッションに保存

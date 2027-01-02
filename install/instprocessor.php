@@ -202,12 +202,12 @@ function render_setup_event(array $event)
                     ? "<p>'utf8mb4 is not available.'</p>"
                     : "<p>'Database default charset is not available.'</p>";
             }
-            $html = '<p>tableのcollationをutf8mb4_general_ciに変換します。</p>';
+            $html = '<p>' . lang('utf8mb4_converting') . '</p>';
             if ($data['database_default'] !== null) {
                 $html .= render_setup_event($data['database_default']);
             }
             foreach ($data['tables'] as $tableName) {
-                $html .= sprintf('%sを変換します<br>', hsc($tableName));
+                $html .= sprintf(lang('utf8mb4_converting_table'), hsc($tableName)) . '<br>';
             }
             $html .= $data['tables']
                 ? sprintf(
@@ -216,7 +216,7 @@ function render_setup_event(array $event)
                     $data['database_default'] !== null && $data['database_converted'] ? 'Database and tables' : 'Tables',
                     count($data['tables'])
                 )
-                : '<p>utf8mb4_general_ciに変換されたテーブルはありません。</p>';
+                : '<p>' . lang('utf8mb4_converted_none') . '</p>';
             return $html . '<p>config.inc.php has been updated.</p>';
 
         case 'write_config':

@@ -301,7 +301,7 @@ if (isset($content['which_editor'])) {
                 </table>
             </div>
             <div class="tab-page" id="tabHelp">
-                <h2 class="tab">ヘルプ</h2>
+                <h2 class="tab"><?= lang('help') ?></h2>
                 <?= lang('htmlsnippet_msg') ?>
             </div>
         </div>

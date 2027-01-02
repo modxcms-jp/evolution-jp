@@ -218,7 +218,7 @@ class synccache
         if (0 < $filesincache) {
             echo sprintf(lang('refresh_cache'), $filesincache, $deletedfilesincache);
         } else {
-            echo '<p>削除対象のページキャッシュはありません。</p>';
+            echo '<p>' . lang('refresh_cache_none') . '</p>';
         }
 
         if (!$deletedfiles) {

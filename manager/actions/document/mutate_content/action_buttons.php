@@ -79,9 +79,9 @@ function ab_save(?array $draftRow)
     $extra = [];
     if (evo()->doc->mode === 'draft' && hasPermission('publish_document')) {
         if ($draftRow && $draftRow['status'] === EvoDraftStore::SCHEDULED) {
-            $extra['save_scheduled'] = '下書採用日時を再指定';
+            $extra['save_scheduled'] = lang('draft_reschedule');
         } else {
-            $extra['save_draft'] = '下書きを採用';
+            $extra['save_draft'] = lang('publish_draft');
         }
     }
     $withNew = evo()->doc->mode !== 'draft' && manager()->can('document.create');

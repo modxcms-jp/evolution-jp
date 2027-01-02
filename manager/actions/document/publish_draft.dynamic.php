@@ -28,7 +28,11 @@ $ph['id'] = $docid;
 $ph['lang_cancel'] = lang('cancel');
 
 $tpl = getTplDraft();
-$ph['title'] = '下書きを採用'; // $_lang['draft_data_publishdate']
+$ph['title'] = lang('publish_draft');
+$ph['lang_saved'] = lang('draft_saved');
+$ph['lang_publish_now'] = lang('draft_publish_now');
+$ph['lang_publish_reserve'] = lang('draft_publish_reserve');
+$ph['lang_publish_submit'] = lang('draft_publish_submit');
 // 日付のエラーで差し戻されたときの入力（差し戻しの id が同じときだけ）
 $restored = [];
 if (manager()->hasFormValues()) {
@@ -90,11 +94,11 @@ function getTplDraft()
     <div class="section">
     <div class="sectionBody">
 	<p class="okmsg">
-	下書きを保存しました。
+	[+lang_saved+]
 	</p>
 		<div>
-			<label><input name="publishoption" type="radio" value="now"[+checked_now+] /> 今すぐ採用する</label><br />
-			<label><input name="publishoption" type="radio" value="reserve"[+checked_reserve+] /> 採用日時を指定する</label>
+			<label><input name="publishoption" type="radio" value="now"[+checked_now+] /> [+lang_publish_now+]</label><br />
+			<label><input name="publishoption" type="radio" value="reserve"[+checked_reserve+] /> [+lang_publish_reserve+]</label>
 		</div>
 		<div id="pubdate" style="display:[+pubdate_display+];">
 			<table>
@@ -104,7 +108,7 @@ function getTplDraft()
 		<ul class="actionButtons">
 			<li class="primary" id="save">
 			<a href="javascript:void(0)" onclick="documentDirty=false;document.mutate.submit();">
-			採用する
+			[+lang_publish_submit+]
 			</a>
 			</li>
 		</ul>

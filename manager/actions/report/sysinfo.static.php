@@ -47,7 +47,7 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                     $items = [
                         [lang('modx_version'), hsc(evo()->getVersionData('version'))],
                         [lang('release_date'), hsc($modx_release_date)],
-                        ['システム更新日時', hsc(evo()->toDateFormat(config('lastInstallTime')))],
+                        [lang('sysinfo_last_update'), hsc(evo()->toDateFormat(config('lastInstallTime')))],
                         [
                             'phpInfo()',
                             sprintf('<a href="#" onclick="viewPHPInfo();return false;">%s</a>', lang('view'))
@@ -87,33 +87,29 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
 
         <div class="tab-page" id="sysinfoDesc">
             <h2 class="tab"><?= lang('click_to_view_details') ?></h2>
-            <div class="sectionHeader">サポートに必要な情報</div>
+            <div class="sectionHeader"><?= lang('sysinfo_support_title') ?></div>
             <div class="sectionBody">
                 <p>
-                    <a href="http://forum.modx.jp/" target="_blank">公式フォーラム</a>でサポートを受けることができます。以下の情報を付記いただくと解決の助けとなります。<br />
-                    <a href="index.php?a=114"><?= hsc(lang('system_log', 'システムログ')) ?></a>に重要なヒントが記録されていることもあります。
+                    <?= lang('sysinfo_support_message') ?>
                 </p>
                 <?php
                 $info = [
                     'OS' => sprintf('%s %s %s %s', PHP_OS, php_uname('r'), php_uname('v'), php_uname('m')),
-                    'PHPのバージョン' => PHP_VERSION,
+                    lang('sysinfo_php_version') => PHP_VERSION,
                     'php_sapi_name' => php_sapi_name(),
-                    'MySQLのバージョン' => db()->server_info(),
-                    'MySQLホスト情報' => db()->host_info(),
-                    'MODXのバージョン' => evo()->getVersionData('version'),
-                    'サイトのURL' => config('site_url'),
-                    'ホスト名' => serverv('SERVER_ADDR') ? gethostbyaddr(serverv('SERVER_ADDR')) : '',
+                    lang('sysinfo_mysql_version') => db()->server_info(),
+                    lang('sysinfo_mysql_host') => db()->host_info(),
+                    lang('sysinfo_modx_version') => evo()->getVersionData('version'),
+                    lang('sysinfo_site_url') => config('site_url'),
+                    lang('sysinfo_host_name') => serverv('SERVER_ADDR') ? gethostbyaddr(serverv('SERVER_ADDR')) : '',
                     'MODX_BASE_URL' => MODX_BASE_URL,
-                    'upload_tmp_dir' => sprintf(
-                        '%s(ファイルアップロード処理のために一時的なファイル保存領域として用いるテンポラリディレクトリ。この値が空になっている時は、OSが認識するテンポラリディレクトリが用いられます)',
-                        ini_get('upload_tmp_dir')
-                    ),
-                    'memory_limit' => ini_get('memory_limit') . '(スクリプトが確保できる最大メモリ。通常はpost_max_sizeよりも大きい値にしますが、memory_limit・post_max_size・upload_max_filesizeの３つの値を同一に揃えても支障ありません。)',
-                    'post_max_size' => ini_get('post_max_size') . '(POSTデータに許可される最大サイズ。POSTには複数のデータが含まれるので、通常はupload_max_filesizeよりも大きい値にします)',
-                    'upload_max_filesize' => ini_get('upload_max_filesize') . '(アップロードを受け付けるファイルの最大サイズ)',
-                    'max_execution_time' => ini_get('max_execution_time') . '秒(PHP処理の制限時間。スクリプト暴走の継続を防止します)',
-                    'max_input_time' => ini_get('max_input_time') . '秒(POST・GET・ファイルアップロードなどの入力を処理する制限時間。回線の太さの影響を受けることもあります)',
-                    'session.save_path' => ini_get('session.save_path') . '(セッションデータを保存するディレクトリ。CGI版PHPの場合はユーザの違いが原因でここに書き込み権限がない場合があるため、注意が必要です)'
+                    'upload_tmp_dir' => ini_get('upload_tmp_dir') . lang('sysinfo_note_upload_tmp_dir'),
+                    'memory_limit' => ini_get('memory_limit') . lang('sysinfo_note_memory_limit'),
+                    'post_max_size' => ini_get('post_max_size') . lang('sysinfo_note_post_max_size'),
+                    'upload_max_filesize' => ini_get('upload_max_filesize') . lang('sysinfo_note_upload_max_filesize'),
+                    'max_execution_time' => ini_get('max_execution_time') . lang('sysinfo_note_max_execution_time'),
+                    'max_input_time' => ini_get('max_input_time') . lang('sysinfo_note_max_input_time'),
+                    'session.save_path' => ini_get('session.save_path') . lang('sysinfo_note_session_save_path')
                 ];
 
                 echo '<p>' . getenv('SERVER_SOFTWARE') . '</p>' . "\n" . "\n";
@@ -136,12 +132,12 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 echo '</table>' . "\n";
 
                 //Mysql char set
-                echo '<h4>MySQLの文字コード情報</h4>' . "\n" . "\n";
+                echo '<h4>' . lang('sysinfo_mysql_charset_title') . '</h4>' . "\n" . "\n";
                 echo '<table class="wrap-anywhere">';
                 $res = db()->query("SHOW VARIABLES LIKE 'collation_database';");
                 $collation = db()->getRow($res, 'num');
 
-                echo EvoFieldRow::render(['label' => '文字セット照合順序', 'body' => $collation[1]]);
+                echo EvoFieldRow::render(['label' => lang('sysinfo_mysql_collation'), 'body' => $collation[1]]);
                 $rs = db()->query("SHOW VARIABLES LIKE 'char%';");
                 while ($row = db()->getRow($rs)) {
                     echo EvoFieldRow::render(['label' => hsc($row['Variable_name']), 'body' => $row['Value']]);
@@ -149,10 +145,9 @@ require_once MODX_CORE_PATH . 'db_tables.class.inc.php';
                 echo '</table>' . "\n";
 
                 ?>
-                <h3>さらに詳細な情報</h3>
+                <h3><?= lang('sysinfo_more_title') ?></h3>
                 <p>
-                    <a href="index.php?a=200">phpinfo</a> をご覧ください。文字化け関係は<a href="index.php?a=200#module_mbstring">mbstring</a>、captcha関係は<a
-                        href="index.php?a=200#module_gd">GDやFreeType</a>などを確認する必要があります。
+                    <?= lang('sysinfo_more_message') ?>
                 </p>
             </div>
         </div>
