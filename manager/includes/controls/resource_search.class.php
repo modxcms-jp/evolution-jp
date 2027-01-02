@@ -42,7 +42,7 @@ final class ResourceSearch
             return trim(mb_scrub(get_strvar($name)));
         };
         $date = static function (string $name) use ($text): string {
-            return ResourceSearchQuery::isDate($text($name)) ? $text($name) : '';
+            return ResourceSearchQuery::normalizeDate($text($name));
         };
         return new self([
             'q' => $text('q'),

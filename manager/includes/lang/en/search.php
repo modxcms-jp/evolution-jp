@@ -11,6 +11,7 @@ return [
     "search_count" => '%1$d found',
     "search_count_limited" => '%1$d found (showing the first %2$d)',
     "search_none" => 'No results found.',
+    "search_date_invalid" => 'Enter a valid date.',
     "search_failed" => 'The search failed. Please try again.',
     "search_filter_status" => 'Status',
     "search_status_default" => 'All (except deleted)',
