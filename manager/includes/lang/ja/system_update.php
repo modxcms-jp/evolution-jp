@@ -46,5 +46,6 @@ return [
     "system_update_reason_unexpected_next" => 'システムログで理由を確認してください。サイトのファイルは変わっていません。',
     "system_update_reason_unsupported" => 'このサーバーでは、ファイルを自動で差し替えられません。',
     "system_update_reason_unsupported_next" => 'FTP の手順でアップデートしてください。',
+    "system_update_recovery_no_added" => 'なし',
     "system_update_site_root" => 'サイトのルート',
 ];

@@ -263,7 +263,7 @@ php evo.php make:migration add_example_column
   - 差し替えの最中: ファイルを自動で元に戻し、`Rolled back. ...` と表示して終了コード 1 で終わります（DB はまだ変えていません）。戻し終えると、作業用のディレクトリは消えます。戻しきれなかった項目はパスを表示し、作業用のディレクトリを残します。
   - `migrate` の失敗: ファイルは新しい版のまま止まり、公開側はアップデート待ち（503）です。原因を直して `php evo.php migrate` をやり直してください（`install/` のあるサイトは、サイトの URL の後ろに `install/?action=mode` を付けて開いて、アップデーターで進めることもできます）。元の版へ戻すときは、`backup/` のファイル（下の手順 1・2）と、バックアップ管理の「スナップショット」タブからの復元（手順 4）の両方を行います。
   - 成功したときと `migrate` に失敗したときは、`temp/upgrade/<名前>/backup/` を残します。問題が無ければ、その `temp/upgrade/<名前>/` と `pre-upgrade-` のスナップショットは消してかまいません。
-- 途中で強制終了したとき（`kill -9`、電源断など）の戻し方（FTP だけで戻すときは `manager/includes/setup/update_recovery.txt`）: `temp/upgrade/<名前>/backup/` を見ます。DB は、`migrate` が始まる前なら変わっていません。サイトのルートで、次のように戻します（`<名前>` は実際の名前）。
+- 途中で強制終了したとき（`kill -9`、電源断など）の戻し方（FTP だけで戻すときは `manager/includes/lang/ja/update_recovery.txt`）: `temp/upgrade/<名前>/backup/` を見ます。DB は、`migrate` が始まる前なら変わっていません。サイトのルートで、次のように戻します（`<名前>` は実際の名前）。
   1. `manager/` と `install/`。新しい版へ入れ替わっていたら、新しい方をどけて、控えを戻します。入れ替えの前で止まったときは、`backup/manager/` が無いので何もしません。
 
      ```

@@ -87,10 +87,14 @@ final class SystemUpdateMessageTest extends TestCase
         }
     }
 
-    /** 手で戻す手順の {…} は、窓口が値を入れる。片方だけを変えると、値の無い手順がサイトに残る */
-    public function testRecoveryPlaceholdersAreFilled(): void
+    /**
+     * 手で戻す手順の {…} は、窓口が値を入れる。片方だけを変えると、値の無い手順がサイトに残る
+     *
+     * @dataProvider languageProvider
+     */
+    public function testRecoveryPlaceholdersAreFilled(string $language): void
     {
-        preg_match_all('/\{[^}\s]+\}/u', self::source('includes/setup/update_recovery.txt'), $used);
+        preg_match_all('/\{[^}\s]+\}/u', self::source("includes/lang/{$language}/update_recovery.txt"), $used);
         preg_match_all("/'(\{[^}\s]+\})' =>/u", self::source('processors/system_update.processor.php'), $filled);
         $used = array_values(array_unique($used[0]));
         sort($used);
