@@ -377,8 +377,8 @@ function get_alias_path($id)
         return MODX_BASE_URL;
     }
 
-    // 新規で URL に pid が無いときは、差し戻しの親のパスを出す
-    $pid = request_intvar('pid') ?: (!$id ? (int)doc('parent') : 0);
+    // 新規は、今の画面の親のパスを出す（URL の pid は、親を選び直しても初めの親のまま残る）
+    $pid = $id ? request_intvar('pid') : (int)doc('parent');
 
     if (!$id && !$pid) {
         return MODX_BASE_URL;

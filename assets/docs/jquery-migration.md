@@ -177,6 +177,7 @@ ManagerManager（`assets/plugins/managermanager/`）が出力する JS は、#81
 - 管理画面の未保存の検知（`documentDirty`）は、画面を開いたとき（シェルで移ったときも）に `#mainPane` の input・textarea・select それぞれに付けた素の `change` のリスナーで動く（`header.inc.php` の `evoBindDirtyTracking`）。jQuery の `.trigger('change')` では届かない。後から足した要素には付かない
 - 利用者の操作の代わりに値を変える処理（タグのクリック、画像の選択など）は `MM.fire(el, 'change')` を起こす。
 - 値を入れるだけの処理（既定値・継承など、画面を開いたときに動くもの）は `change` を起こさない。起こすと、開いた直後に未保存の扱いになる。
+- `change` か `input` が起きた欄は、開き直した画面（テンプレートの切り替え・入力エラー）で `mm_default()` が初期値に、`mm_inherit()` が親の値に戻さない（`MM.trackChanges()`）。
 - ウィジェットの中だけで知らせ合う変更は、独自の名前のイベントにする（例: ddmultiplefields の `ddmultiple:change`）。
 
 ### 送信の前の処理

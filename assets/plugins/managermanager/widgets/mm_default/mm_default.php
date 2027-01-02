@@ -31,6 +31,12 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
         return;
     }
 
+    // 開き直した画面（テンプレートの切り替え・入力エラー）では、利用者が変えた欄を初期値に戻さない
+    $aliases = ['container' => 'is_folder', 'richtext' => 'is_richtext'];
+    if (mm_field_changed($aliases[$field] ?? $field)) {
+        return;
+    }
+
 // What's the new value, and does it include PHP?
     $new_value = ($eval) ? eval($value) : $value;
     if ($field === 'template' && doc('template') != $new_value) {
@@ -48,25 +54,11 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
 
     $output = "//  -------------- mm_default :: Begin ------------- \n";
 
-    // Work out the correct date time format based on the config setting
-    $date_format = evo()->toDateFormat(null, 'formatOnly');
-
-    // 隠しの値とチェックボックスの組を揃える（change は起こさない。画面を開いた直後に未保存の扱いにしないため）
-    $pair = function ($hidden, $hiddenValue, $check, $checked) {
-        return sprintf(
-            'MM.setValue("input[name=%s]", "%s"); MM.setChecked("input[name=%s]", %s); ' . "\n",
-            $hidden,
-            $hiddenValue,
-            $check,
-            $checked ? 'true' : 'false'
-        );
-    };
-
     switch ($field) {
         case 'pub_date':
         case 'unpub_date':
             if ($new_value == '') {
-                $new_value = evo()->mb_strftime($date_format . ' %H:%M:%S');
+                $new_value = evo()->toDateFormat(time());
             }
             $output .= sprintf(
                 'MM.setValue("input[name=%s]", %s); ' . "\n",
@@ -76,39 +68,39 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
             break;
 
         case 'published':
-            $output .= $pair('published', $value ? '1' : '0', 'publishedcheck', (bool)$value);
+            $output .= mm_check_script('published', (bool)$value);
             break;
 
         case 'hide_menu':
-            $output .= $pair('hidemenu', $value ? '1' : '0', 'hidemenucheck', !$value);
+            $output .= mm_check_script('hidemenu', (bool)$value);
             break;
 
         case 'show_in_menu':
             // Note these are reversed from what you'd think
-            $output .= $pair('hidemenu', $value ? '0' : '1', 'hidemenucheck', (bool)$value);
+            $output .= mm_check_script('hidemenu', !$value);
             break;
 
         case 'searchable':
-            $output .= $pair('searchable', $value ? '1' : '0', 'searchablecheck', (bool)$value);
+            $output .= mm_check_script('searchable', (bool)$value);
             break;
 
         case 'cacheable':
-            $output .= $pair('cacheable', $value ? '1' : '0', 'cacheablecheck', (bool)$value);
+            $output .= mm_check_script('cacheable', (bool)$value);
             break;
 
         case 'clear_cache':
-            $output .= $pair('syncsite', $value ? '1' : '0', 'syncsitecheck', (bool)$value);
+            $output .= mm_check_script('syncsite', (bool)$value);
             break;
 
         case 'container':
         case 'is_folder':
-            $output .= $pair('isfolder', $value ? '1' : '0', 'isfoldercheck', (bool)$value);
+            $output .= mm_check_script('isfolder', (bool)$value);
             break;
 
         case 'is_richtext':
         case 'richtext':
             $output .= 'var originalRichtextValue = (document.getElementById("which_editor") || {}).value; ' . "\n";
-            $output .= $pair('richtext', $value ? '1' : '0', 'richtextcheck', (bool)$value);
+            $output .= mm_check_script('richtext', (bool)$value);
 
             if (!$value) {
                 $output .= '
@@ -123,7 +115,7 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
 
         case 'log':
             // Note these are reversed from what you'd think
-            $output .= $pair('donthit', $value ? '0' : '1', 'donthitcheck', (bool)$value);
+            $output .= mm_check_script('donthit', !$value);
             break;
 
         case 'content_type':
@@ -134,23 +126,7 @@ function mm_default($field, $value = '', $roles = '', $templates = '', $eval = f
             if (!isset($mm_fields[$field])) {
                 break;
             }
-            $tv = $mm_fields[$field];
-            // fieldname の \\[\\] は CSS のエスケープなので外し、属性値を引用して組み立てる
-            $selector = js_literal(sprintf(
-                '%s[name="%s"]',
-                isset($tv['fieldtype']) ? $tv['fieldtype'] : '*',
-                str_replace('\\', '', $tv['fieldname'])
-            ));
-            if ($tv['tvtype'] === 'option') {
-                // ラジオは値が一致するものだけにチェックを付ける（以前の .val([v])）
-                $output .= sprintf(
-                    'MM.all(%1$s).forEach(function (el) { if (el.type === "radio" || el.type === "checkbox") { el.checked = el.value === %2$s; } else { el.value = %2$s; } });',
-                    $selector,
-                    js_literal($new_value)
-                ) . "\n";
-            } else {
-                $output .= sprintf('MM.setValue(%s, %s);', $selector, js_literal($new_value)) . "\n";
-            }
+            $output .= sprintf('MM.setField(%s, %s);', js_literal(mmFieldSelector($field)), js_literal($new_value)) . "\n";
             break;
     }
 

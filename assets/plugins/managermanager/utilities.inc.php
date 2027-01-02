@@ -50,6 +50,46 @@ function mmFieldSelector($field)
     return sprintf('%s[name="%s"]', $mm_fields[$field]['fieldtype'], $fieldname);
 }
 
+/**
+ * リソースの設定のチェックボックスに値を入れる JS。保存に使う隠しの値と、見た目のチェックをそろえる
+ * （change は起こさない。画面を開いた直後に未保存の扱いにしないため）
+ *
+ * @param string $column 隠しの値の name（hidemenu など。チェックボックスの name は、後ろに check が付く）
+ * @param bool $value 隠しの値。hidemenu・donthit は、見た目のチェックと逆になる
+ */
+function mm_check_script($column, $value)
+{
+    $checked = in_array($column, ['hidemenu', 'donthit'], true) ? !$value : $value;
+    return sprintf(
+        'MM.setValue("input[name=%1$s]", "%2$d"); MM.setChecked("input[name=%1$scheck]", %3$s); ' . "\n",
+        $column,
+        $value,
+        $checked ? 'true' : 'false'
+    );
+}
+
+/**
+ * 開き直す前の画面で利用者が変えた欄の name（MM.trackChanges() が送信に添えたもの）。開いた直後の画面では空
+ *
+ * @return string[]
+ */
+function mm_changed_fields()
+{
+    return array_values(array_filter(explode(',', (string)doc('mm_changed')), 'strlen'));
+}
+
+/**
+ * 開き直す前の画面で利用者がその欄（$mm_fields のキー）を変えたか
+ */
+function mm_field_changed($field)
+{
+    global $mm_fields;
+
+    // fieldname の \\[\\] は CSS のエスケープなので外す
+    $name = str_replace('\\', '', $mm_fields[$field]['fieldname'] ?? '');
+    return in_array($name, mm_changed_fields(), true);
+}
+
 // Makes a commas separated list into an array
 function makeArray($csv)
 {
