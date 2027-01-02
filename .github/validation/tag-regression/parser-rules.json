@@ -282,14 +282,78 @@
       }
     },
     {
-      "name": "if-unclosed-chunk",
-      "title": "チャンクの中の閉じていない <@IF> は、本文の <@ENDIF> と組にならない",
+      "name": "if-no-condition-end",
+      "title": "条件の閉じの > を書き忘れた <@IF>",
       "doc": {
-        "content": "{{tagreg_pr_ifopen}}"
+        "content": "a<@IF:1 b<@ENDIF> c"
       },
       "expect": {
         "status": 200,
-        "body": "[<@IF:1>c]",
+        "body": "a<@IF:1 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-elseif",
+      "title": "条件の閉じの > を書き忘れた <@ELSEIF>",
+      "doc": {
+        "content": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> <@IF:1>c<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<@IF:1>a<@ELSEIF:2 b<@ENDIF> c",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1&gt; &lt;@ELSEIF:2 b&lt;@ENDIF&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-no-condition-end-nested",
+      "title": "条件の閉じの > が無いまま、次の <@IF> が始まる",
+      "doc": {
+        "content": "a<@IF:1 <@IF:1>b<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "a<@IF:1 b",
+        "log": [
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 "
+          },
+          {
+            "level": "warning",
+            "message": "条件分岐タグの組が合わないため、次のタグを文字のまま出しました。文書ID: %id:self% / タグ: &lt;@IF:1 b&lt;!--tagreg:end--&gt;"
+          }
+        ],
+        "cached": {
+          "log": []
+        }
+      }
+    },
+    {
+      "name": "if-unclosed-chunk",
+      "title": "チャンクの中で組にならない <@IF> は、差し込んだあとの周回で、本文の <@ENDIF> と組になる",
+      "doc": {
+        "content": "{{tagreg_pr_ifopen}}<@ENDIF>"
+      },
+      "expect": {
+        "status": 200,
+        "body": "[c]",
         "log": [
           {
             "level": "warning",

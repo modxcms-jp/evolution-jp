@@ -913,13 +913,22 @@ trait DocumentParserTagParseTrait
      */
     private function markUnpairedCTags(string $content, string $sp): string
     {
-        // 奇数番めがタグ。条件のあるタグは、条件の終わりの「>」の前までは見ず、始まりだけで分ける
-        $pieces = preg_split('/(<@IF:|<@ELSEIF:|<@ELSE>|<@ENDIF>)/', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+        // 奇数番めがタグ。条件は、置き換える側と同じく最初の「>」まで。次の <@IF: までに「>」が無ければ、閉じの無いタグになる
+        $pieces = preg_split(
+            '/(<@(?:IF|ELSEIF):(?:(?!<@IF:)[^>])*+>?|<@ELSE>|<@ENDIF>)/',
+            $content,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
         $open = [];
         $unpaired = [];
         for ($i = 1, $count = count($pieces); $i < $count; $i += 2) {
             $tag = $pieces[$i];
-            if ($tag === '<@IF:') {
+            if (substr($tag, -1) !== '>') {
+                $unpaired[] = $i;
+                continue;
+            }
+            if (strpos($tag, '<@IF:') === 0) {
                 $open[] = ['tags' => [$i], 'else' => false];
                 continue;
             }
@@ -945,10 +954,8 @@ trait DocumentParserTagParseTrait
         sort($unpaired);
         $labels = [];
         foreach ($unpaired as $i) {
-            $labels[] = substr($pieces[$i], -1) === ':'
-                ? $pieces[$i] . explode('>', $pieces[$i + 1], 2)[0] . '>'
-                : $pieces[$i];
-            $pieces[$i] = $sp . 't' . substr($pieces[$i], 2);
+            $labels[] = $pieces[$i];
+            $pieces[$i] = str_replace('<@', "{$sp}t", $pieces[$i]); // 条件が飲み込んだ <@ENDIF> なども、一緒に文字にする
         }
         $this->reportUnpairedCTags(implode(' ', $labels));
         return implode('', $pieces);
