@@ -329,6 +329,7 @@ async function checkParity(check, reset, call, screenSave) {
     const update = (screen, body, options = {}) => [EDIT(screen), ['PATCH', '/9003', body], options];
     const cases = [
         ['作成: フォルダーの下', ...create(NEW({}), {})],
+        ['作成: 公開（auto_pub_date）', ...create(NEW({}), {}, { settings: { auto_pub_date: 1 } })],
         ['作成: 最上位', ...create(NEW({ parent: '0' }), { parent: 0 })],
         ['作成: 文書グループのある親の下', ...create(NEW({ 'document_groups[]': ['9001,0', '9003,0'] }), {}, ud)],
         ['作成: ウェブリンク', ...create(NEW({ type: 'reference', ta: undefined, content: 'https://example.com/' }),
@@ -622,6 +623,17 @@ async function checkOthers(check, reset, call) {
         created.status === 201 && created.body.published === false && changed.status === 200
         && same(first.map(row => row.source), ['create']) && same(all.map(row => row.source), ['create', 'edit']),
         JSON.stringify([created.body, all]));
+
+    // 公開開始日時の自動入力（auto_pub_date）は、新しく作ったときも、公開したものだけに働く
+    await reset({ settings: { auto_pub_date: 1 } });
+    const dates = {};
+    for (const published of [true, false]) {
+        const { body } = await call('admin', 'POST', '', { pagetitle: 'dsr new', parent: 9001, published });
+        const [row] = q(`SELECT pub_date, publishedon FROM ${t('site_content')} WHERE id=${Number(body.id)}`).flat();
+        dates[published] = [Number(row.pub_date), Number(row.publishedon)];
+    }
+    check('書き込み API: auto_pub_date が有効なら、公開した作成の公開開始日時に公開日時が入り、非公開の作成では空のまま',
+        dates.true[0] > 0 && dates.true[0] === dates.true[1] && same(dates.false, [0, 0]), JSON.stringify(dates));
 }
 
 (async () => {

@@ -877,7 +877,7 @@ return [
     "tree_show_more" => '残り [+count+] 件を表示',
     'setting_server_timezone_sysinfo' => 'サーバーのタイムゾーン',
     'auto_pub_date_title' => '公開開始日時の自動入力',
-    'auto_pub_date_message' => '有効にすると、公開するリソースを編集して保存したとき、公開開始日時（pub_date）が空白なら公開日時（publishedon）の値を入力します。保存のたびに入力するため、空白に戻して保存することはできません。新規作成の保存では入力しません。',
+    'auto_pub_date_message' => '有効にすると、公開するリソースを保存したとき、公開開始日時（pub_date）が空白なら公開日時（publishedon）の値を入力します。保存のたびに入力するため、空白に戻して保存することはできません。',
     'duplicate_title_string' => 'コピー - [+title+]',
     "confirm_delete_category" => 'このカテゴリーを削除しますか？',
     "manager_url_name_title" => '管理画面の URL',

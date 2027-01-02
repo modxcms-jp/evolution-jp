@@ -554,7 +554,7 @@ class DocAPI
      * 入力は initValue() を通したフォームの値。エイリアスの整形・自動の付与と重複の確かめ、richtext、
      * 拡張子から contentType、ウェブリンクの本文と空の題名、末尾が / のエイリアスでフォルダにする、
      * 列の長さの確かめ（tooLongReason()）、日付の解釈と published（setPubStatus()）を行う。$mode が 'new' なら、続けて公開の権限・
-     * publishedon・publishedby・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
+     * publishedon・publishedby・pub_date（auto_pub_date）・createdby・createdon も決める。'edit' は決めない（今の文書の値を使う項目は publishFieldsForUpdate()）。
      * 公開の権限（$canPublish）と利用者の ID（$userId）は引数で渡す。null なら、ログイン中の利用者の値で補う
      * （公開側から呼ぶときは、閲覧者でなく操作する利用者の値を渡す）。
      * 止めずに [値, 理由] を返す（EvoDraftAdoption::normalize() と同じく、理由を値と分けて返す配列の形）。
@@ -629,6 +629,7 @@ class DocAPI
         }
         $form_v['publishedon'] = $this->publishedonForSave($form_v, 0, $canPublish);
         $form_v['publishedby'] = $form_v['published'] ? $userId : 0;
+        $form_v['pub_date'] = $this->pubDateForSave($form_v, ['pub_date' => 0], $canPublish);
 
         $form_v['createdby'] = $userId;
         $form_v['createdon'] = request_time();
