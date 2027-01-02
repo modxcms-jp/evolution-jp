@@ -64,10 +64,10 @@
 
 `Daybreak/style.css` は `Daybreak/src/` から作ったファイルで、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭。
 
-- `src/schemes/`: 配色の値だけ（daisyUI のテーマの書式）。配色を足すときはここにファイルを足す
-- `src/bridge.css`: 配色を、この文書の変数へ渡す。明るさで分けない
-- `src/components.css`: 使う daisyUI の部品の一覧。クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。一覧に無いクラスは CSS に入らない
-- `src/layout.css`: 部品の並べ方（手で書く CSS）
+- `manager/media/style/Daybreak/src/schemes/`: 配色の値だけ（daisyUI のテーマの書式）。配色を足すときはここにファイルを足す
+- `manager/media/style/Daybreak/src/bridge.css`: 配色を、この文書の変数へ渡す。明るさで分けない
+- `manager/media/style/Daybreak/src/components.css`: 使う daisyUI の部品の一覧。クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。一覧に無いクラスは CSS に入らない
+- `manager/media/style/Daybreak/src/layout.css`: 部品の並べ方（手で書く CSS）
 
 ## 書き方
 

@@ -7,5 +7,45 @@
 }
 
 .editor-actions > * {
+    width: auto;
     margin: 0;
+}
+
+.editor-card {
+    border-color: var(--color-border-light);
+    background: var(--color-surface);
+}
+
+/* Preflight を読まないので、余白を幅に含める指定はここで足す */
+.editor-card > .d-card-body {
+    box-sizing: border-box;
+}
+
+/* 枠と余白はカードが持つ */
+.editor-card .tab-page {
+    padding: 0;
+    border: 0;
+}
+
+/* コードの欄は幅いっぱいにする（daisyUI の入力欄は 20rem まで） */
+.editor-code {
+    width: 100%;
+    max-width: none;
+    height: 350px;
+}
+
+.sample-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.sample-row > * {
+    margin: 0;
+}
+
+/* 選んでいないタブの文字。daisyUI の 50% では 4.5:1 に届かない */
+.d-tab:not(.d-tab-active) {
+    color: var(--color-text-muted);
 }

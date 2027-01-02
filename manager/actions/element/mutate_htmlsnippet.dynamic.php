@@ -120,70 +120,42 @@ if (isset($content['which_editor'])) {
 
     <h1><?= lang('htmlsnippet_title') ?></h1>
 
-    <div id="actions">
-        <ul class="actionButtons">
-            <?php if (!manager()->isElementFormReadOnly('chunk')) : ?>
-                <li id="save" class="primary">
-                    <a href="#">
-                        <?= lang('update') ?>
-                    </a>
-                    <span class="and"> + </span>
-                    <select id="after_save" name="after_save">
-                        <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_chunk')) ?>
-                    </select>
-                </li>
-            <?php endif; ?>
-            <?php
-            if ((int) manager()->action === 78) {
-                if (evo()->hasPermission('new_chunk')) {
-                    echo manager()->ab(
-                        [
-                            'onclick' => 'duplicaterecord();',
-                            'label' => lang('duplicate')
-                        ]
-                    );
-                }
-                if (evo()->hasPermission('delete_chunk')) {
-                    echo manager()->ab(
-                        [
-                            'onclick' => 'deletedocument();',
-                            'label' => lang('delete')
-                        ]
-                    );
-                }
-            }
-            echo manager()->ab(
-                [
-                    'onclick' => hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('chunk')) . ');'),
-                    'label' => lang('cancel')
-                ]
-            );
-            ?>
-        </ul>
+    <div id="actions" class="editor-actions">
+        <?php if (!manager()->isElementFormReadOnly('chunk')) : ?>
+            <button type="submit" id="save" class="d-btn d-btn-sm d-btn-primary"><?= lang('update') ?></button>
+            <span>+</span>
+            <select id="after_save" name="after_save" class="d-select d-select-sm">
+                <?= EvoFormFlow::afterSaveOptions(EvoFormFlow::requestedAfterSave(), evo()->hasPermission('new_chunk')) ?>
+            </select>
+        <?php endif; ?>
+        <?php if ((int) manager()->action === 78 && evo()->hasPermission('new_chunk')) : ?>
+            <button type="button" class="d-btn d-btn-sm" onclick="duplicaterecord();"><?= lang('duplicate') ?></button>
+        <?php endif; ?>
+        <?php if ((int) manager()->action === 78 && evo()->hasPermission('delete_chunk')) : ?>
+            <button type="button" class="d-btn d-btn-sm d-btn-error d-btn-outline" onclick="deletedocument();"><?= lang('delete') ?></button>
+        <?php endif; ?>
+        <button type="button" class="d-btn d-btn-sm" onclick="<?= hsc('EvoShell.go(' . js_literal(EvoFormFlow::closeUrl('chunk')) . ');') ?>"><?= lang('cancel') ?></button>
     </div>
 
-    <div class="sectionBody">
-        <div class="tab-pane" id="chunkPane">
+    <div class="d-card d-card-border d-card-sm editor-card">
+        <div class="tab-pane d-card-body" id="chunkPane" data-tab-style="daisyui">
             <div class="tab-page" id="tabGeneral">
                 <h2 class="tab"><?= lang('settings_general') ?></h2>
-                <table>
                     <?= EvoFieldRow::render([
+                        'fieldset' => true,
                         'label' => lang('htmlsnippet_name'),
-                        'body' => '{{<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="field-fixed-width" style="width:300px;">}}',
+                        'body' => '{{<input name="name" type="text" maxlength="100" value="' . hsc(entity('name')) . '" class="d-input d-input-sm">}}',
                     ]) ?>
-                </table>
 
-                <div class="code-editor">
-                    <div class="code-editor-header">
-                        <span class="code-editor-title"><?= lang('chunk_code') ?></span>
-                    </div>
+                <fieldset class="d-fieldset">
+                    <legend class="d-fieldset-legend"><?= lang('chunk_code') ?></legend>
                     <textarea
-                        dir="ltr" class="phptextarea" name="post" id="post"
-                        style="height:350px;width:100%"><?= hsc(entity('post') ?? entity('snippet')) ?></textarea>
-                </div>
+                        dir="ltr" class="phptextarea d-textarea d-textarea-sm editor-code" name="post" id="post"
+                        rows="20"><?= hsc(entity('post') ?? entity('snippet')) ?></textarea>
+                </fieldset>
 
-                <span class="warning"><?= lang('which_editor_title') ?></span>
-                <select id="which_editor" name="which_editor"
+                <label for="which_editor"><?= lang('which_editor_title') ?></label>
+                <select id="which_editor" name="which_editor" class="d-select d-select-sm"
                     onchange="gotosave=true;documentDirty=false;changeRTE();">
                     <option value="none" <?= $which_editor === 'none' ? ' selected="selected"' : '' ?>>
                         <?= lang('none') ?>
@@ -212,17 +184,17 @@ if (isset($content['which_editor'])) {
 
             <div class="tab-page" id="tabInfo">
                 <h2 class="tab"><?= lang('settings_properties') ?></h2>
-                <table>
                     <?php
                     ob_start();
                     ?>
                     <input
                         name="published" onclick="resetpubdate();"
-                        type="checkbox"
+                        type="checkbox" class="d-checkbox d-checkbox-sm"
                         <?= (entity('published') == 1) ? ' checked="checked"' : '' ?>
                         value="1" />
                     <?php
                     echo EvoFieldRow::render([
+                        'fieldset' => true,
                         'label' => lang('chunk_opt_published'),
                         'body' => ob_get_clean(),
                     ]);
@@ -232,13 +204,14 @@ if (isset($content['which_editor'])) {
                         ob_start();
                         ?>
                         <input id="<?= $name ?>" name="<?= $name ?>" type="text"
-                            value="<?= entity($name) ?>" class="DatePicker" />
+                            value="<?= entity($name) ?>" class="DatePicker d-input d-input-sm" />
                         <a class="clickable-label"
                             onclick="document.mutate.<?= $name ?>.value=''; documentDirty=true; return true;">
                             <img src="<?= style("icons_cal_nodate") ?>"
                                 alt="<?= lang('remove_date') ?>" /></a>
                         <?php
                         echo EvoFieldRow::render([
+                            'fieldset' => true,
                             'label' => lang($labelKey),
                             'body' => ob_get_clean(),
                         ]);
@@ -247,11 +220,12 @@ if (isset($content['which_editor'])) {
 
                     ob_start();
                     ?>
-                    <select name="categoryid" style="width:300px;">
+                    <select name="categoryid" class="d-select d-select-sm">
                         <?= manager()->elementCategoryOptions(entity('categoryid', entity('category'))) ?>
                     </select>
                     <?php
                     echo EvoFieldRow::render([
+                        'fieldset' => true,
                         'label' => lang('existing_category'),
                         'body' => ob_get_clean(),
                     ]);
@@ -263,9 +237,10 @@ if (isset($content['which_editor'])) {
                         name="newcategory"
                         type="text" maxlength="45"
                         value="<?= hsc(entity('newcategory')) ?>"
-                        class="field-fixed-width" style="width:300px;">
+                        class="d-input d-input-sm">
                     <?php
                     echo EvoFieldRow::render([
+                        'fieldset' => true,
                         'field' => 'newcategory',
                         'label' => lang('new_category'),
                         'body' => ob_get_clean(),
@@ -276,9 +251,10 @@ if (isset($content['which_editor'])) {
                     ?>
                     <textarea
                         name="description"
-                        style="height:4em;width:300px;"><?= hsc(entity('description')) ?></textarea>
+                        class="d-textarea d-textarea-sm" rows="3"><?= hsc(entity('description')) ?></textarea>
                     <?php
                     echo EvoFieldRow::render([
+                        'fieldset' => true,
                         'label' => lang('htmlsnippet_desc'),
                         'body' => ob_get_clean(),
                     ]);
@@ -287,18 +263,18 @@ if (isset($content['which_editor'])) {
                     ?>
                     <input
                         name="editor_type"
-                        type="checkbox"
+                        type="checkbox" class="d-checkbox d-checkbox-sm"
                         <?= entity('editor_type') == 1 ? ' checked="checked"' : '' ?>
                         value="1" />
                     <?php
                     echo EvoFieldRow::render([
+                        'fieldset' => true,
                         'label' => lang('resource_opt_richtext'),
                         'body' => ob_get_clean(),
                     ]);
 
-                    echo EvoElementPropertiesForm::render('chunk', $storedRow);
+                    echo EvoElementPropertiesForm::render('chunk', $storedRow, ['fieldset' => true]);
                     ?>
-                </table>
             </div>
             <div class="tab-page" id="tabHelp">
                 <h2 class="tab"><?= lang('help') ?></h2>
@@ -322,19 +298,9 @@ if (isset($content['which_editor'])) {
         EvoElementCategory.init(document.forms['mutate']);
         EvoElementManifestView.init(document.forms['mutate']);
     })();
-    // EvoShellは画面の再表示時にこのscriptを同じwindowで再実行するため、
-    // 最上位でconst/letを宣言すると再宣言エラーで保存ハンドラが登録されなくなる
-    (function() {
-        const saveButton = document.querySelector('#save a');
-        if (!saveButton) {
-            return;
-        }
-        saveButton.addEventListener('click', function(event) {
-            event.preventDefault();
-            documentDirty = false;
-            document.getElementById('mutate').requestSubmit();
-        });
-    })();
+    document.getElementById('mutate').addEventListener('submit', function() {
+        documentDirty = false;
+    });
 </script>
 <?php
 // invoke OnRichTextEditorInit event

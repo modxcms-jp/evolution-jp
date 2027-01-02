@@ -49,7 +49,7 @@
     margin: var(--space-6, 24px) 0 var(--space-3, 12px);
     padding-top: var(--space-2, 8px);
     border-top: 1px dashed #999;
-    color: #666;
+    color: var(--color-text-muted, #666);
     font-size: 11px;
     font-weight: normal;
     letter-spacing: .1em;
@@ -116,7 +116,7 @@
 
 .styleguide-sample .sg-size-caption {
     margin: var(--space-3, 12px) 0 var(--space-1, 4px);
-    color: #666;
+    color: var(--color-text-muted, #666);
     font-size: 11px;
 }
 

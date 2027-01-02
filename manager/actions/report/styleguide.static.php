@@ -54,6 +54,7 @@ $current = (string)evo()->config('manager_theme');
                     <option value="current"><?= lang('styleguide_view_current') ?></option>
                     <option value="proposal"><?= lang('styleguide_view_proposal') ?></option>
                     <option value="compare"><?= lang('styleguide_view_compare') ?></option>
+                    <option value="daisyui"><?= lang('styleguide_view_daisyui') ?></option>
                 </select>
             </label>
         </p>
@@ -72,7 +73,8 @@ $current = (string)evo()->config('manager_theme');
         const frames = document.getElementById('styleguideFrames');
         const labels = {
             current: <?= js_literal(lang('styleguide_view_current')) ?>,
-            proposal: <?= js_literal(lang('styleguide_view_proposal')) ?>
+            proposal: <?= js_literal(lang('styleguide_view_proposal')) ?>,
+            daisyui: 'daisyUI'
         };
 
         // 見本の高さに iframe を合わせる（同じ生成元なので中の文書を読める）
@@ -84,7 +86,8 @@ $current = (string)evo()->config('manager_theme');
         }
 
         function render() {
-            const kinds = view.value === 'compare' ? ['current', 'proposal'] : [view.value];
+            const pairs = {compare: ['current', 'proposal'], daisyui: ['current', 'daisyui']};
+            const kinds = pairs[view.value] || [view.value];
             frames.replaceChildren();
             kinds.forEach(function (kind) {
                 const figure = document.createElement('figure');
@@ -92,7 +95,7 @@ $current = (string)evo()->config('manager_theme');
                 caption.textContent = labels[kind];
                 const iframe = document.createElement('iframe');
                 iframe.src = 'index.php?a=202&theme=' + encodeURIComponent(theme.value)
-                    + '&scheme=' + encodeURIComponent(scheme.value) + (kind === 'proposal' ? '&proposal=1' : '')
+                    + '&scheme=' + encodeURIComponent(scheme.value) + (kind === 'proposal' ? '&proposal=1' : '') + (kind === 'daisyui' ? '&daisyui=1' : '')
                     + (font.value ? '&font=' + encodeURIComponent(font.value) : '');
                 iframe.addEventListener('load', function () {
                     fit(iframe);

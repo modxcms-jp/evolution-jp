@@ -1,9 +1,11 @@
-/* 暗い配色。daisyUI の dark をもとに、エラーの色を文字としても読める明るさにしたもの */
+/* 暗い配色。daisyUI の dark をもとに、主ボタンの文字とエラーの文字が読める濃さにしたもの */
 @plugin "daisyui/theme" {
     name: "dark";
     prefersdark: true;
     color-scheme: dark;
     themecontroller: false;
+    --color-primary: oklch(53% 0.233 277.117);
+    --color-primary-content: oklch(98% 0.01 277);
     --color-error: oklch(74% 0.16 20);
     --color-error-content: oklch(20% 0.05 20);
     /* 共通のアイコンの線は明るい地に合わせた濃い灰色なので、明るくする */

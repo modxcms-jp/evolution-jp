@@ -44,8 +44,8 @@
     --color-text-inverse: var(--color-primary-content);
     --color-border-default: color-mix(in oklab, var(--color-base-content) 20%, var(--color-base-100));
     --color-border-light: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
-    --color-link: color-mix(in oklab, var(--color-primary) 62%, var(--color-base-content));
-    --color-link-hover: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-content));
+    --color-link: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-content));
+    --color-link-hover: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
 
     /* 主な操作 */
     --color-primary-start: var(--color-primary);
@@ -198,14 +198,9 @@
     background: var(--color-base-100);
 }
 
-/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
-#welcomePane {
-    --section-header-border: 0;
-    --section-header-border-bottom: var(--border) solid var(--color-border-light);
-    --section-header-radius: 0;
-    --section-header-padding: 0 0 12px;
-    --section-body-border: 0;
-    --section-body-padding: 12px 0 0;
+/* 見出しの色。共通の CSS は暗い色を混ぜるので、暗い配色では沈む */
+.dashboard-card[data-dashboard-card="welcome"] {
+    --welcome-deep: var(--color-link);
 }
 
 /* 削除など、取り消せない操作 */

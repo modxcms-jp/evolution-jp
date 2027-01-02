@@ -1954,11 +1954,11 @@
   }
   --color-link: var(--color-primary);
   @supports (color: color-mix(in lab, red, red)) {
-    --color-link: color-mix(in oklab, var(--color-primary) 62%, var(--color-base-content));
+    --color-link: color-mix(in oklab, var(--color-primary) 50%, var(--color-base-content));
   }
   --color-link-hover: var(--color-primary);
   @supports (color: color-mix(in lab, red, red)) {
-    --color-link-hover: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-content));
+    --color-link-hover: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
   }
   --color-primary-start: var(--color-primary);
   --color-primary-end: var(--color-primary);
@@ -2123,13 +2123,8 @@
   border-bottom: var(--border) solid var(--color-border-light);
   background: var(--color-base-100);
 }
-#welcomePane {
-  --section-header-border: 0;
-  --section-header-border-bottom: var(--border) solid var(--color-border-light);
-  --section-header-radius: 0;
-  --section-header-padding: 0 0 12px;
-  --section-body-border: 0;
-  --section-body-padding: 12px 0 0;
+.dashboard-card[data-dashboard-card="welcome"] {
+  --welcome-deep: var(--color-link);
 }
 .actionButtons :is(#delete a, #deletedraft a, a[onclick^="delete"], a[data-doc-action="delete"]) {
   color: var(--color-error);
@@ -2144,7 +2139,36 @@ img[src*="/style/common/images/"] {
   gap: 8px;
 }
 .editor-actions > * {
+  width: auto;
   margin: 0;
+}
+.editor-card {
+  border-color: var(--color-border-light);
+  background: var(--color-surface);
+}
+.editor-card > .d-card-body {
+  box-sizing: border-box;
+}
+.editor-card .tab-page {
+  padding: 0;
+  border: 0;
+}
+.editor-code {
+  width: 100%;
+  max-width: none;
+  height: 350px;
+}
+.sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sample-row > * {
+  margin: 0;
+}
+.d-tab:not(.d-tab-active) {
+  color: var(--color-text-muted);
 }
 @layer base {
   @property --d-radialprogress {
@@ -2290,8 +2314,8 @@ img[src*="/style/common/images/"] {
       --color-base-200: oklch(23.26% 0.014 253.1);
       --color-base-300: oklch(21.15% 0.012 254.09);
       --color-base-content: oklch(97.807% 0.029 256.847);
-      --color-primary: oklch(58% 0.233 277.117);
-      --color-primary-content: oklch(96% 0.018 272.314);
+      --color-primary: oklch(53% 0.233 277.117);
+      --color-primary-content: oklch(98% 0.01 277);
       --color-secondary: oklch(65% 0.241 354.308);
       --color-secondary-content: oklch(94% 0.028 342.258);
       --color-accent: oklch(77% 0.152 181.912);
@@ -2323,8 +2347,8 @@ img[src*="/style/common/images/"] {
     --color-base-200: oklch(23.26% 0.014 253.1);
     --color-base-300: oklch(21.15% 0.012 254.09);
     --color-base-content: oklch(97.807% 0.029 256.847);
-    --color-primary: oklch(58% 0.233 277.117);
-    --color-primary-content: oklch(96% 0.018 272.314);
+    --color-primary: oklch(53% 0.233 277.117);
+    --color-primary-content: oklch(98% 0.01 277);
     --color-secondary: oklch(65% 0.241 354.308);
     --color-secondary-content: oklch(94% 0.028 342.258);
     --color-accent: oklch(77% 0.152 181.912);

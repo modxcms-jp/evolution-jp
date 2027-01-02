@@ -33,19 +33,20 @@ final class EvoElementPropertiesForm
      *
      * @param string $type EvoElementTypes の種類
      * @param array $row DB から読んだ要素の行（properties・manifest_path・version）
+     * @param array $layout 行の形（EvoFieldRow::render() の stacked・fieldset）
      */
-    public static function render(string $type, array $row): string
+    public static function render(string $type, array $row, array $layout = []): string
     {
         $info = EvoElementProperties::inspect($row);
-        return self::metaRows($info, self::versionOf($info, $row))
-            . self::timestampRows($type, $row);
+        return self::metaRows($info, self::versionOf($info, $row), $layout)
+            . self::timestampRows($type, $row, $layout);
     }
 
     /**
      * 作成日時・更新日時の行（記録する種類で、保存済みの行だけ。新規の画面には出さない）。
      * 作成日時が 0（記録が無い）なら行ごと出さない。更新日時は 0 なら「-」。読み取り専用で開いた画面にも出す
      */
-    private static function timestampRows(string $type, array $row): string
+    private static function timestampRows(string $type, array $row, array $layout): string
     {
         if (!EvoElementTypes::hasTimestamps($type) || (int) ($row['id'] ?? 0) < 1) {
             return '';
@@ -56,7 +57,7 @@ final class EvoElementPropertiesForm
             if ($time === 0 && $field === 'createdon') {
                 continue;
             }
-            $html .= EvoFieldRow::render([
+            $html .= EvoFieldRow::render($layout + [
                 'field' => $field,
                 'label' => hsc(lang($field)),
                 'body' => hsc($time ? evo()->toDateFormat($time) : '-'),
@@ -322,25 +323,25 @@ final class EvoElementPropertiesForm
     }
 
     /** 識別子・バージョン・パスを、読むだけの行で出す。manifest.json と結びついていなくても、バージョンかパスがあれば出す */
-    private static function metaRows(array $info, string $version): string
+    private static function metaRows(array $info, string $version, array $layout): string
     {
         $html = '';
         if ($info['manifest']) {
-            $html .= EvoFieldRow::render([
+            $html .= EvoFieldRow::render($layout + [
                 'field' => 'manifest-identifier',
                 'label' => hsc(lang('element_manifest_identifier')),
                 'body' => hsc($info['manifest']->identifier()),
             ]);
         }
         if ($version !== '') {
-            $html .= EvoFieldRow::render([
+            $html .= EvoFieldRow::render($layout + [
                 'field' => 'manifest-version',
                 'label' => hsc(lang('element_manifest_version')),
                 'body' => hsc($version),
             ]);
         }
         if ($info['unmet']) {
-            $html .= EvoFieldRow::render([
+            $html .= EvoFieldRow::render($layout + [
                 'field' => 'manifest-requires',
                 'label' => hsc(lang('element_requires')),
                 'body' => '<span class="warning">' . hsc(self::unmetMessage($info['unmet'])) . '</span>',
@@ -354,7 +355,7 @@ final class EvoElementPropertiesForm
                 ? '<button type="button" class="evo-link-button" data-manifest-view title="' . hsc(lang('element_manifest_view')) . '">' . $code . '</button>'
                     . '<template data-manifest-source>' . hsc($info['manifest']->source()) . '</template>'
                 : $code;
-            $html .= EvoFieldRow::render([
+            $html .= EvoFieldRow::render($layout + [
                 'field' => 'manifest-path',
                 'label' => hsc(lang('element_manifest_path')),
                 'body' => $body,
