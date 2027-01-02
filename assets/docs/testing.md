@@ -67,12 +67,12 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/w -w /w php:7.4-cli vendor/bin
 ### 置き場所
 
 - `.github/validation/tag-regression.js`: 流すスクリプト
-- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値、`order.json`: スニペットの実行の順序と回数、`placeholder-timing.json`: プレースホルダーの値が決まる時点、`uncached.json`: `[[ ]]` と `[! !]`、`params.json`: 引数の書き方、`undefined-literal.json`: 無いタグ・リテラル・コメント、`condition-value.json`: 条件分岐の条件の読み方、`parse-event.json`: `OnParseDocument` の回数。書き方と出力の決まりのまとめは `tag-syntax.md`）
+- `.github/validation/tag-regression/*.json`: フィクスチャ。題材ごとに 1 ファイル（`pairing.json`: 記号の組み方、`cycle-modifier.json`・`cycle-plain.json`: 循環、`conditional.json`: 条件分岐の中のタグ、`placeholder-swap.json`: プレースホルダーの入れ替え、`modifier.json`: 修飾子、`modifier-builtin.json`: 組み込みと独自の修飾子の出力、`modifier-notice.json`: 独自の修飾子の中で PHP の通知が出たときの出力、`filter-api.json`: 修飾子を PHP から使う `evo()->filter()`、`eform.json`: eForm のスニペット、`language-param.json`: Ditto・eForm の &language、`datagrid.json`: 修飾子 :datagrid の件数、`server-value.json`: 起動時に整える `$_SERVER` の値、`order.json`: スニペットの実行の順序と回数、`placeholder-timing.json`: プレースホルダーの値が決まる時点、`uncached.json`: `[[ ]]` と `[! !]`、`params.json`: 引数の書き方、`undefined-literal.json`: 無いタグ・リテラル・コメント、`condition-value.json`: 条件分岐の条件の読み方、`parse-event.json`: `OnParseDocument` の回数、`parser-rules.json`: 見落としやすい規則と、直す候補の動き、`trace.json`: 動きの記録とキャッシュの方式、`bundled-elements.json`: 同梱の要素と管理画面がパーサーに頼っているところ。書き方と出力の決まりのまとめは `tag-syntax.md`）
 
 ### いつ流すか
 
 - CI では、`nightly-validation.yml` の `install-smoke` の 4 本（標準の組み合わせ、下限の PHP 7.4・MySQL 5.7、上限の PHP 8.6、MySQL 9.7 LTS）で、夜間に流れる。期待値は 1 つで、どの版でも同じ出力になることも確かめている
-- PR ごとには流れない。パーサー（`manager/includes/document.parser.class.inc.php`・`manager/includes/extenders/ex_modifiers.php`・`manager/includes/traits/` など、タグの展開に関わるコード）を変える PR は、手元で流してから出す
+- パーサーの主なファイルを変えた PR でも流れる（ワークフローの `paths`。必須のチェックではない）。ほかの PR では流れない。パーサー（`manager/includes/document.parser.class.inc.php`・`manager/includes/extenders/ex_modifiers.php`・`manager/includes/traits/` など、タグの展開に関わるコード）を変える PR は、手元で流してから出す
 - フィクスチャを `--update` で変えた PR は、ワークフローの `paths`（`.github/validation/**`）に当たるので、CI でも流れる
 
 ### 流し方
@@ -86,9 +86,10 @@ node .github/validation/tag-regression.js --keep
 node .github/validation/tag-regression.js --clean
 ```
 
-- フィクスチャの要素と文書を DB に入れ、`php evo.php cache:clear` のあと、ケースの文書を `index.php?id=<id>` で 2 回ずつ取る。1 回めはページキャッシュを作る取得、2 回めはキャッシュから読む取得
-- `cache:clear` のあと、入れた設定を出す確認用の文書（id 929999、流したあとに消える）が公開側に見えるまで、最大 5 秒待つ（CLI のキャッシュの作り直しは、公開側の OPcache に効かず、`opcache.revalidate_freq` の間は古いファイルが返るため）。見えなければ失敗にする
+- フィクスチャの要素と文書を DB に入れ、`php evo.php cache:clear` のあと、ケースの文書を `index.php?id=<id>`（`url` を書いたケースは別名の URL）で 2 回ずつ取る。1 回めはページキャッシュを作る取得、2 回めはキャッシュから読む取得
+- `cache:clear` のあと、入れた設定とプラグインの登録を確かめる文書（id 929999、流したあとに消える）で、両方が公開側に見えるまで、最大 5 秒待つ（CLI のキャッシュの作り直しは、公開側の OPcache に効かず、`opcache.revalidate_freq` の間は古いファイルが返るため）。見えなければ失敗にする
 - 流したあと、入れたデータは残らない（成功でも失敗でも消して、キャッシュを作り直す）。入れるのは、名前が `tagreg_` で始まるテンプレート・チャンク・スニペット・プラグイン・テンプレート変数・設定と、id が 920000〜929999 で alias が `tagreg-` で始まる文書。消すのもこれだけ。文書を消したあと、`site_content` の AUTO_INCREMENT を、残っている最大の id の次に戻す（戻さないと、あとで管理画面から作る文書の id が 920000 番台になる）
+- キャッシュの方式（設定 `cache_type`）は、流すあいだだけ 1 にし、`cacheType` を書いたケースのときは 2 にする。終わったら元の値に戻す（途中で強制終了したときは戻らない）
 - `--keep` は、入れたデータを残す（出力をブラウザや curl で調べるとき）。調べ終わったら `--clean` で消す。残しているあいだに管理画面で文書を作ると、id が 920000 番台になり、次の実行が「このスクリプトが入れたものでない文書がある」で止まる（その文書は消さない）
 - `--filter=<文字列>` は、名前（`<ファイル名>/<name>`）にその文字列を含むケースだけを流す
 - 失敗したケースは、入力と、期待と実際の違う項目と、そのケースのシステムログのメッセージを出す。1 件でも失敗すれば終了コード 1
@@ -127,19 +128,32 @@ node .github/validation/tag-regression.js --clean
 }
 ```
 
-- `templates`・`chunks`・`snippets`・`plugins`（`events` に登録するイベント名の配列、`code` に `<?php` を付けない PHP のコード。流しているあいだはサイトのすべての要求で動くので、ほかのケースの出力を変えないように書く）・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
+- `templates`・`chunks`・`snippets`・`plugins`（`events` に登録するイベント名の配列、`code` に `<?php` を付けない PHP のコード。流しているあいだはサイトのすべての要求で動くので、ほかのケースの出力を変えないように書く）・`tvs`（値は型 text の既定値の文字列。型や出力ウィジェットを指定するときは `type`・`default_text`・`display`・`display_params` を持つオブジェクト。例は `tv-select.json`）・`settings` は、すべてのファイルのものを 1 つのサイトに入れる。`templates` の値は中身の文字列で、親のテンプレートを持つものは `content` と `parent`（同じファイルのテンプレートの名前）を持つオブジェクト。名前は `tagreg_` で始め、ファイルをまたいで重ならないようにする（ファイルごとに `tagreg_p_` のような接頭辞を決めている）。スニペットは `<?php` を付けない PHP のコード。テンプレート変数は、フィクスチャのすべてのテンプレートに割り当てる
 - ケースの `name` は、英小文字・数字・ハイフンで書く（リクエストの User-Agent に入れて、システムログの行と突き合わせる）
-- 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）。型が違う・ほかの項目があるときは、流す前に止まる
+- 1 ケースは 1 つの文書（`doc`）。書ける項目は `content`・`pagetitle`・`longtitle`・`description`・`introtext`（文字列）、`menuindex`（整数）、`template`（フィクスチャのテンプレートの名前）、`tv`（テンプレート変数の名前と値）、`cacheable`（`0` でキャッシュしない文書。書かなければキャッシュする）、`parent`（同じケースの親の文書のキー。書かなければ最上位）。型が違う・ほかの項目があるときは、流す前に止まる
 - ケースに `referer` を書くと、その値をリクエストの Referer にして取る（`doc` の外に書く。ASCII の文字だけ）
+- ケースに `"url": "alias"` を書くと、別名の URL（`/tagreg-<id>.html`）で取る。`"cacheType": 2` を書くと、キャッシュの方式 2（フルページキャッシュ）で取る。方式 2 はクエリの付いた URL に効かないので、ふつうは `url` と一緒に書く
+- ケースに `"trace": true` を書くと、出力に加えて動きを記録する（下の「動きの記録」）
 - `pagetitle` を書かないと、`<ファイル名>/<name> <文書のキー>`（例: `cycle-plain/content-self self`）が入る。`[*pagetitle*]` の出力を比べるケースでは、`pagetitle` を書く
 - ほかの文書が要るときは、`docs` にキーを付けて書く（`"docs": { "b": { "content": "…" } }`）。文書の値の中の `%id:self%`・`%id:b%` は、その文書の id に置き換わる
 - 比べるのは、テンプレートに書いた目印 `<!--tagreg:begin-->` と `<!--tagreg:end-->` の間の断片。`template` を書かないケースは、本文だけを目印で囲んだテンプレート（`tagreg_default`）を使う。テンプレートを足すときは、目印を自分で書く
 - `expect` の項目
   - `status`: HTTP のステータス。500 番台のときは、断片を比べない（エラーの画面にはパスや行番号が入る）
-  - `body`: 目印の間の断片。出力の中の文書の id は `%id:self%` などに戻して比べる
+  - `body`: 目印の間の断片。出力の中の文書の id は `%id:self%` などに、サイトの URL は `%base%` に戻して比べる
   - `unmarked`: 目印が出力に無いときの、本文の全体（`body` の代わり）
   - `log`: 1 回めの取得でシステムログ（`temp/logs/system/`）に足された行。無ければ書かない。1 行は `level`・`message`（文書の id は `%id:self%` などに戻す）と、循環を止めたときの展開の順 `chain`（context の `chain`）。`message` に含まれるその要求の User-Agent は `%ua%` に置き換える。PHP の例外の記録は、`message` の代わりに例外のクラス `exception`（例: `ParseError`）を持つ（メッセージの言い回しが PHP の版で違うため）。本体が古いログを自動で消したときの記録（`Automatically cleared old system logs`）は数えない
-  - `cached`: 2 回めの取得が 1 回めと違う項目だけ。断片が違えば 2 回めの `status` と `body`、ログが違えば 2 回めの `log`。キャッシュする文書で循環を止めたケースは、2 回めはキャッシュから読むので警告が出ず、`"cached": { "log": [] }` になる
+  - `trace`: `"trace": true` のケースの動き（下の「動きの記録」）
+  - `cached`: 2 回めの取得が 1 回めと違う項目だけ。断片が違えば 2 回めの `status` と `body`、ログが違えば 2 回めの `log`、動きが違えば 2 回めの `trace`。キャッシュする文書で循環を止めたケースは、2 回めはキャッシュから読むので警告が出ず、`"cached": { "log": [] }` になる
+
+### 動きの記録
+
+出力が同じでも、スニペットの動く順や回数、キャッシュに入る中身が変わることがある。`"trace": true` のケースは、それも期待値と比べる。
+
+- `run`: スニペットが動いた順。スニペットのコードが自分で残す（`evo()->logEvent(0, 1, '<記録する文字>', 'tagreg_trace')`。例は `trace.json`）。書いていないスニペット（同梱のものを含む）は出ない
+- `events`: イベントの順と回数（`OnLoadWebPageCache`・`OnLoadWebDocument`・`OnParseDocument`・`OnCallChunk`・`OnWebPagePrerender`・`OnBeforeSaveWebPageCache`・`OnWebPageComplete`）。続けて起きた同じイベントは `OnParseDocument x3` とまとめる。スクリプトが入れるプラグイン `tagreg_trace` が残す
+- `saved`: 1 回めのあとに保存されていたページキャッシュ。`to` は `row`（表 `page_cache` の行）・`id`（文書の ID だけの行）・`file`（方式 2 のファイル）・`none`（無し）、`body` は保存された文字列の目印の間
+
+記録はシステムログを通す（`source` が `tagreg_trace` の行）。`log` には数えない。
 
 ### ケースを足す・期待値を直す
 

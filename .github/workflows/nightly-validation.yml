@@ -1,8 +1,9 @@
 name: Nightly validation
 
 # 動かす検証（インストール・スモーク・タグの展開と db() の戻り値の回帰テスト・アップグレード・配布 zip）を、夜間の定期実行と手動実行で流す。
-# 定期実行が本来。PR では、このワークフローと検証のスクリプト（.github/validation/）を変えたときだけ、
+# 定期実行が本来。PR では、このワークフローと検証のスクリプト（.github/validation/）を変えたときに、
 # マージ前に変更そのものを確かめるために流す（重いので、普段の PR には流さない）。
+# タグパーサーを変えた PR でも流す（タグの展開の回帰テストを、PHP と DB の版ごとに確かめるため）。
 # 検証の道具は .github/validation/、判断の手順は .claude/skills/adaptive-validation-runner/ を見る。
 on:
   schedule:
@@ -15,6 +16,15 @@ on:
       - '.github/scripts/build-release-zip.sh'
       - '.github/scripts/strip-release-assets/**'
       - '.github/workflows/nightly-validation.yml'
+      - 'manager/includes/document.parser.class.inc.php'
+      - 'manager/includes/modifier_syntax.class.inc.php'
+      - 'manager/includes/extenders/ex_modifiers.php'
+      - 'manager/includes/traits/document.parser.tag-parse.trait.php'
+      - 'manager/includes/traits/document.parser.element-exec.trait.php'
+      - 'manager/includes/traits/document.parser.request-response.trait.php'
+      - 'manager/includes/traits/document.parser.url-alias.trait.php'
+      - 'manager/includes/traits/document.parser.cache-config.trait.php'
+      - 'manager/includes/traits/modifiers.*.trait.php'
 
 permissions:
   contents: read

@@ -9,7 +9,7 @@
 ## Progress
 
 - [x] (2027-01-02) M0 調査: 今の仕様・依存・記録の空白の確認、未記録の挙動の実測
-- [ ] M1 記録の穴埋めと、検証の仕組みの拡張。旧パーサーで直す不具合は別の Issue で先に終える
+- [x] (2027-01-02) M1 記録の穴埋めと、検証の仕組みの拡張（#2724）。旧パーサーで直す不具合は別の Issue で先に終える
 - [ ] M2 構文解析と AST（副作用なし）。サイトのタグの書き方を調べる診断の CLI として先に出す
 - [ ] M3 関門: 診断の数字を見て、作る範囲と優先順を本人が決める（問題の書き方がまれなら、縮める・やめるも含む）
 - [ ] M4 捨てる前提の試作で、難所の成否を確かめる
@@ -31,7 +31,7 @@
 
 | ID | 入力 | 今の動き | 根拠 | 分類の案 |
 | --- | --- | --- | --- | --- |
-| R01 | `<@LITERAL>[[s]]<@ENDLITERAL>` | スニペットが動き、目印も出る。中に `{{x}}` などがあれば正しく守られる | tag-parse の `escapeLiteralTagsContent()` を、`[* *]` などの処理だけが呼ぶ | 変える |
+| R01 | `<@LITERAL>[[s]]<@ENDLITERAL>` | スニペットが動き、目印も出る。同じ文字列のどこかに `[( )]` か `{{ }}` があれば守られ、チャンクに書けばいつも守られる | tag-parse の `escapeLiteralTagsContent()` を、`[* *]` などの処理だけが呼ぶ | 変える |
 | R02 | `<@LITERAL><@IF:0>x<@ENDIF>{{y}}<@ENDLITERAL>` | `{{y}}`（条件は守られない） | 前処理がリテラルより先 | 判断 |
 | R03 | `` {{c?&a=`1`}} `` で c が `<@IF:[+a+]>T<@ELSE>F<@ENDIF>` | `F`。渡した引数でなく、ページ全体のプレースホルダーで判定する | tag-parse の `mergePlaceholderContent()` が、引数を入れる前に条件を評価する | 判断 |
 | R04 | `` [[emit]] [[n?&v=`x`]] ``（emit は同じ `` [[n?&v=`x`]] `` を返す） | n は 1 回。並びを逆にすると 2 回 | element-exec の `evalSnippets()` がページ全体を `str_replace` する | 変える |
@@ -40,18 +40,20 @@
 | R07 | `<![CDATA[` で始まるチャンク | PHP 8 で 500 | 同上（未定義のキー） | 変える |
 | R08 | 閉じていない `<@IF:1>` | ページ全体が 500 | `mergeConditionalTagsContent()` の `eval` | 変える |
 | R09 | 小文字だけの `<@if:0>x<@endif>` | 文字のまま（同じページに大文字があれば条件になる） | `PASS_PREPROCESSES` の目印 | 判断 |
-| R10 | 引数の値の `<@IF>` | 文字のまま渡る。値に `[+` があるときだけ評価する | `getParamsFromString()` | 変える |
+| R10 | 引数の値の `<@IF>` | 本文の呼び出しでは文字のまま渡る。値に `[+` があるときだけ評価する。テンプレートとチャンクでは先に評価する | `getParamsFromString()` | 変える |
 | R13 | `[*tv\|pagetitle*]` で TV が空 | 空。TV でない項目なら次へ進む | `mergeDocumentContent()` | 変える |
-| R14 | 値が `[+x+]` の項目に修飾子 | 空。修飾子が無ければ値が出る | `MODIFIERS::expandTags()` | 判断 |
+| R14 | 値が `[+x+]` の項目に修飾子 | `[+x+]` という文字列に修飾子がかかる。`:ucase` は名前が変わって消え、`:trim` なら値が出る | `MODIFIERS::expandTags()` | 判断 |
 | R15 | `[~別名~]` | URL でなく文書の ID の数字 | `rewriteUrls()` | 判断 |
 | R18 | スニペットが `documentObject` を書き換える | ページキャッシュに入り、次の表示に持ち越す（`[! !]` でも。`x+` が次は `x++`） | `postProcess()` | 判断 |
 | R19 | `[[ ]]` と `[! !]` が同じ JS を登録 | キャッシュから返すときだけ 2 つ出る | `mergeScripts()` | 変える |
-| R20 | 登録した HTML の中の `[(site_start)]` | 展開されずに消える | `outputContent()` の順 | 判断 |
+| R20 | 登録した HTML の中の `[(site_start)]` | 展開されずに消える（`[~id~]` は URL になる） | `outputContent()` の順 | 判断 |
 | R21 | スニペットの中の `exit` | `[[ ]]` なら終了処理なし、`[! !]` ならあり | 終了処理の登録の位置 | 保つ |
 | R22 | `[! !]` の中の `sendForward()` | 転送先の終了処理が 2 回動く | 同上 | 変える |
 | R25 | テンプレートの継承で、子に `[*content:ucase*]` | 子のテンプレートにまで修飾子がかかる（`Pc(C(BODY))`） | `_getTemplateCode()` | 変える |
 
 このほか、コードを読んだだけのものは、引数の `@CODE:`（プレースホルダーだけ展開しない。保つ）、`_PHX_INTERNAL_`（書く側がもう無い残骸。引き継がない）、`getTagsFromContent()` の控えが 32 ビットのハッシュだけで引かれること（衝突するとほかの文字列のタグを返す。新しい側では控え自体が要らない）。`tag-syntax.md` の記述とコードの食い違いは R01・R03・R04・R10・R13・R14・R15 の 7 件で、M1 で文書を直す。
+
+M1 で分かったこと: CLI の `cache:clear` は、今の `basicConfig.php` にセッション名が無いと（CLI で入れたばかりのサイトなど）、方式 2 の早い返しの設定を書かない（`publishBasicConfig()` の意図した動き）。方式 2 を確かめるときは、公開側から `clearCache()` を呼ぶ（`tag-regression.js` の `setCacheType()`）。
 
 ### Issue の方針と今の動きがぶつかる所
 
@@ -184,10 +186,17 @@ M6 以降は、段階ごとに B のケースを先に書いてから実装す�
 
 ## Concrete Steps
 
-M1 の着手のときに、ファイル単位の手順をここに書く。基準値の取り方は次のとおり。
+M1 で変えたファイルは次のとおり。本体のコードは変えていない。
+
+- `.github/validation/tag-regression.js`: `trace`・`url`・`cacheType`、テンプレートと文書の親
+- `.github/validation/tag-regression/`: `parser-rules.json`（31 件）・`trace.json`（12 件）・`bundled-elements.json`（11 件）
+- `assets/docs/tag-syntax.md`（食い違い 7 件と、実測で確かめた未確認 2 件）・`assets/docs/testing.md`
+- `.github/workflows/nightly-validation.yml`: `paths` にパーサーと修飾子のファイル
+
+M2 の着手のときに、続きをここに書く。基準値の取り方は次のとおり。
 
     EVO_VALIDATE_NAME=<名前> EVO_BIND_IP=<アドレス> node .github/validation/tag-regression.js
-    期待: 522/522 PASS
+    期待: 576/576 PASS
 
 ## Validation and Acceptance
 
@@ -208,8 +217,9 @@ Issue の完了条件を、次のように機械で確かめる。
 
 - Issue: #2074
 - M1 の Issue: #2724
-- この計画のブランチ: `docs/2074-meml-parser-plan`
-- 実測に使ったケースと結果: `.agent/plans/2027-01-02-meml-parser/parser-rules.json`（回帰テストのフィクスチャの形。M1 で `.github/validation/tag-regression/` へ移す）
+- この計画のブランチと PR: `docs/2074-meml-parser-plan`（#2726）
+- M1 のブランチと PR: `test/2724-parser-records`（#2727）
+- 実測に使ったケースと結果: `.github/validation/tag-regression/parser-rules.json`（R07 だけは、PHP の版で結果が違う見込みなので入れていない）
 
 関連: #2699（棚卸し）、#2059（トレイトの分割）、#2189（品質保証の土台）、#1446〜 の画面の作業とは独立。
 

@@ -1,0 +1,226 @@
+{
+  "description": "同梱の要素と管理画面が、タグパーサーの動きに頼っているところ",
+  "source": "#2724（#2074 の置き換えで、同梱の要素が壊れたことに気づくため）",
+  "chunks": {
+    "tagreg_be_chunk": "ck",
+    "tagreg_be_hidden": "<form action=\"\" method=\"post\"><input type=\"hidden\" name=\"h\" value=\"[*pagetitle*]/[(tagreg_be_set)]/{{tagreg_be_chunk}}/[+none+]\"><input type=\"submit\" name=\"s\" value=\"s\"></form>",
+    "tagreg_be_loop": "<{{tagreg_be_chunk}}>"
+  },
+  "snippets": {
+    "tagreg_be_parse": "$out = evo()->parseDocumentSource('[*pagetitle*]/{{tagreg_be_chunk}}/[+tagreg_be_none+]/[*tagreg_be_none*]');\nreturn str_replace(['[+', '+]', '[*', '*]'], ['(p:', ')', '(f:', ')'], $out);",
+    "tagreg_be_merge": "$in = '[*pagetitle*]/[(tagreg_be_set)]/{{tagreg_be_loop}}/[+tagreg_be_none+]';\n$out = [];\nforeach (['mergeDocumentContent', 'mergeSettingsContent', 'mergeChunkContent', 'mergePlaceholderContent'] as $method) {\n    $out[] = str_replace(['[', ']', '{', '}', '*', '+'], ['&#91;', '&#93;', '&#123;', '&#125;', '&#42;', '&#43;'], evo()->$method($in));\n}\nreturn implode(\"\\n\", $out);",
+    "tagreg_be_id": "return $id;",
+    "tagreg_be_customtv": "return evo()->renderFormElement('custom_tv', 1, '', '<i>[+value+]</i>[*pagetitle*]/[(tagreg_be_set)]/{{tagreg_be_chunk}}/[[tagreg_be_id?&id=`7`]]', '{{tagreg_be_chunk}}');",
+    "tagreg_be_bindings": "evo()->config['enable_bindings'] = 1;\nreturn '[*tagreg_be_parse_tv*]';"
+  },
+  "plugins": {
+    "tagreg_be_editbutton": {
+      "events": [
+        "OnParseDocument"
+      ],
+      "code": "if (strpos(serverv('HTTP_USER_AGENT', ''), 'bundled-elements/edit-button') === false) {\n    return;\n}\n$output = &evo()->documentOutput;\n$tags = evo()->getTagsFromContent($output, '[*#', '*]');\nif ($tags) {\n    foreach ($tags[1] as $i => $name) {\n        $output = str_replace($tags[0][$i], \"<!-- edit {$name} --><b>{$name}</b>\", $output);\n    }\n}"
+    }
+  },
+  "tvs": {
+    "tagreg_be_parse_tv": "@PARSE [*pagetitle*]/[(tagreg_be_set)]/{{tagreg_be_chunk}}/[[tagreg_be_id?&id=`5`]]/[!tagreg_be_id?&id=`6`!]"
+  },
+  "settings": {
+    "tagreg_be_set": "st"
+  },
+  "cases": [
+    {
+      "name": "ditto-paginate",
+      "title": "Ditto のページ送り: 後ろに書いた [+next+]・[+pages+] に値が入る",
+      "doc": {
+        "content": "[[Ditto?&documents=`%id:a%,%id:b%,%id:c%`&paginate=`1`&display=`2`&orderBy=`id ASC`&tpl=`@CODE:<i>[+pagetitle+]</i>`&language=`en`]]|[+previous+]|[+pages+]|[+next+]|[+totalPages+]"
+      },
+      "docs": {
+        "a": {
+          "pagetitle": "Pa",
+          "parent": "self"
+        },
+        "b": {
+          "pagetitle": "Pb",
+          "parent": "self"
+        },
+        "c": {
+          "pagetitle": "Pc",
+          "parent": "self"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<i>Pa</i><i>Pb</i>||<span class=\"ditto_currentpage\">1</span>\n|\n<a class=\"ditto_page\" href=\"%base%/tagreg-%id:self%/?start=2\">2</a>|<a href=\"%base%/tagreg-%id:self%/?start=2\" class=\"ditto_next_link\">Next &gt;</a>|2"
+      }
+    },
+    {
+      "name": "ditto-paginate-before",
+      "title": "Ditto のページ送り: [[Ditto]] より前に書いた [+next+] にも値が入る",
+      "doc": {
+        "content": "[+next+]|[+totalPages+]|[[Ditto?&documents=`%id:a%,%id:b%,%id:c%`&paginate=`1`&display=`2`&orderBy=`id ASC`&tpl=`@CODE:<i>[+pagetitle+]</i>`&language=`en`]]"
+      },
+      "docs": {
+        "a": {
+          "pagetitle": "Pa",
+          "parent": "self"
+        },
+        "b": {
+          "pagetitle": "Pb",
+          "parent": "self"
+        },
+        "c": {
+          "pagetitle": "Pc",
+          "parent": "self"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<a href=\"%base%/tagreg-%id:self%/?start=2\" class=\"ditto_next_link\">Next &gt;</a>|2|<i>Pa</i><i>Pb</i>"
+      }
+    },
+    {
+      "name": "ditto-paginate-uncached",
+      "title": "Ditto のページ送り: [!Ditto!] でも前後の [+ +] に値が入る",
+      "doc": {
+        "content": "[+totalPages+]|[!Ditto?&documents=`%id:a%,%id:b%,%id:c%`&paginate=`1`&display=`2`&orderBy=`id ASC`&tpl=`@CODE:<i>[+pagetitle+]</i>`&language=`en`!]|[+totalPages+]"
+      },
+      "docs": {
+        "a": {
+          "pagetitle": "Pa",
+          "parent": "self"
+        },
+        "b": {
+          "pagetitle": "Pb",
+          "parent": "self"
+        },
+        "c": {
+          "pagetitle": "Pc",
+          "parent": "self"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "2|<i>Pa</i><i>Pb</i>|2"
+      }
+    },
+    {
+      "name": "wayfinder-nested",
+      "title": "Wayfinder の入れ子のメニュー（下の階層を、上の階層の出力の中の [+wf.wrapper.ID+] に差し込む）",
+      "doc": {
+        "content": "[[Wayfinder?&startId=`%id:self%`&ignoreHidden=`1`]]"
+      },
+      "docs": {
+        "a": {
+          "pagetitle": "Pa",
+          "parent": "self",
+          "menuindex": 1
+        },
+        "a1": {
+          "pagetitle": "Pa1",
+          "parent": "a",
+          "menuindex": 1
+        },
+        "a11": {
+          "pagetitle": "Pa11",
+          "parent": "a1",
+          "menuindex": 1
+        },
+        "b": {
+          "pagetitle": "Pb",
+          "parent": "self",
+          "menuindex": 2
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": "<ul><li><a href=\"/tagreg-%id:self%/tagreg-%id:a%/\" title=\"Pa\" >Pa</a><ul><li class=\"last\"><a href=\"/tagreg-%id:self%/tagreg-%id:a%/tagreg-%id:a1%/\" title=\"Pa1\" >Pa1</a><ul><li class=\"last\"><a href=\"/tagreg-%id:self%/tagreg-%id:a%/tagreg-%id:a1%/tagreg-%id:a11%.html\" title=\"Pa11\" >Pa11</a></li>\n</ul></li>\n</ul></li>\n<li class=\"last\"><a href=\"/tagreg-%id:self%/tagreg-%id:b%.html\" title=\"Pb\" >Pb</a></li>\n</ul>"
+      }
+    },
+    {
+      "name": "eform-hidden",
+      "title": "eForm の hidden 欄の中のタグは、eForm が先に置き換える",
+      "doc": {
+        "pagetitle": "T",
+        "content": "[!eForm?&formid=`tagreg_be`&to=`one@example.com`&tpl=`tagreg_be_hidden`!]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<form action=\"\" method=\"post\"><input type=\"hidden\" name=\"h\"  value=\"T/st/ck/\" /><input type=\"submit\" name=\"s\"  value=\"s\" /><input type=\"hidden\" name=\"formid\"  value=\"tagreg_be\" /></form>"
+      }
+    },
+    {
+      "name": "edit-button",
+      "title": "OnParseDocument で [*#項目*] を書き換えるプラグイン（QuickManager+ の形）。本文・チャンクの後の周回で出るものも書き換わる",
+      "doc": {
+        "pagetitle": "T",
+        "longtitle": "[*#introtext*]",
+        "introtext": "I",
+        "content": "[*#pagetitle*] [*longtitle*]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<!-- edit pagetitle --><b>pagetitle</b> <!-- edit introtext --><b>introtext</b>"
+      }
+    },
+    {
+      "name": "parse-keeps-undefined",
+      "title": "parseDocumentSource() を直接呼ぶと、無い [+ +] と [* *] が残る（ダッシュボードのテンプレートが、残ったかどうかを見る）",
+      "doc": {
+        "pagetitle": "T",
+        "content": "[[tagreg_be_parse]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T/ck/(p:tagreg_be_none)/(f:tagreg_be_none)"
+      }
+    },
+    {
+      "name": "merge-methods",
+      "title": "merge*Content() は、それぞれの種類のタグだけを展開する",
+      "doc": {
+        "pagetitle": "T",
+        "content": "[[tagreg_be_merge]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T/&#91;(tagreg_be_set)&#93;/&#123;&#123;tagreg_be_loop&#125;&#125;/&#91;&#43;tagreg_be_none&#43;&#93;\n&#91;&#42;pagetitle&#42;&#93;/st/&#123;&#123;tagreg_be_loop&#125;&#125;/&#91;&#43;tagreg_be_none&#43;&#93;\n&#91;&#42;pagetitle&#42;&#93;/&#91;(tagreg_be_set)&#93;/<ck>/&#91;&#43;tagreg_be_none&#43;&#93;\nT/st/&#123;&#123;tagreg_be_loop&#125;&#125;/&#91;&#43;tagreg_be_none&#43;&#93;"
+      }
+    },
+    {
+      "name": "tv-parse",
+      "title": "テンプレート変数の @PARSE の中のタグ（enable_bindings が有効なとき）",
+      "doc": {
+        "pagetitle": "T",
+        "content": "[[tagreg_be_bindings]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "T/st/ck/5/6"
+      }
+    },
+    {
+      "name": "custom-tv",
+      "title": "custom_tv の入力欄の定義の中のタグは展開し、値の中のタグは展開しない",
+      "doc": {
+        "pagetitle": "T",
+        "content": "[[tagreg_be_customtv]]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "<i>&#123;&#123;tagreg_be_chunk&#125;&#125;</i>T/st/ck/7"
+      }
+    },
+    {
+      "name": "link-tag-inside",
+      "title": "リンクタグの中のほかのタグ",
+      "doc": {
+        "longtitle": "%id:self%",
+        "content": "[~[*id*]~] [~[*longtitle*]~] [~[[tagreg_be_id?&id=`%id:self%`]]~]"
+      },
+      "expect": {
+        "status": 200,
+        "body": "/tagreg-%id:self%.html /tagreg-%id:self%.html /tagreg-%id:self%.html"
+      }
+    }
+  ]
+}

@@ -11,7 +11,8 @@
 // playwright は使わない（NODE_PATH は要らない）。失敗が 1 件でもあれば終了コード 1 を返す
 const fs = require('fs');
 const path = require('path');
-const { config, sleep, sql, appExec, mountedRoot } = require('./lib');
+const zlib = require('zlib');
+const { config, sleep, sql, appExec, mountedRoot, waitForCodeReload } = require('./lib');
 
 const FIXTURE_DIR = path.join(__dirname, 'tag-regression');
 const PREFIX = config.tablePrefix;
@@ -36,15 +37,38 @@ const DOC_TIME = 1767225600;
 const PROBE_ID = ID_END;
 const PROBE_TEMPLATE = `${NAME_PREFIX}probe`;
 const PROBE_SETTING = `${NAME_PREFIX}probe_token`;
+// 確認用の文書で動くスニペット。プラグインのイベントの登録が新しくなったかを出す（登録は設定と別のファイル
+// temp/cache/siteCache.idx.php にあり、OPcache が古い内容を返す間がずれる）。
+// User-Agent が PROBE_CLEAR_AGENT の要求では、公開側（Web）からキャッシュを作り直す。CLI の cache:clear は、今の basicConfig.php に
+// セッション名が無いと（CLI で入れたばかりのサイトなど）、方式 2 の早い返しの設定を書かない（manager/includes/cache_sync.class.php の publishBasicConfig()）
+const PROBE_SNIPPET = `${NAME_PREFIX}probe`;
+const PROBE_EVENT = 'OnWebPageComplete';
+const PROBE_CLEAR_AGENT = 'evo-tag-regression/clear';
 const PROBE_WAIT_MS = 5000;
 const PROBE_INTERVAL_MS = 250;
 // ケースの文書に書ける項目（ほかの列は seed() が決める）。menuindex は整数、ほかは文字列
 const DOC_FIELDS = ['pagetitle', 'longtitle', 'description', 'introtext', 'content', 'menuindex'];
-const DOC_KEYS = [...DOC_FIELDS, 'template', 'tv', 'cacheable'];
+const DOC_KEYS = [...DOC_FIELDS, 'template', 'tv', 'cacheable', 'parent'];
 // テンプレート変数をオブジェクトで書くときの項目（文字列で書くと、型 text の既定値）
 const TV_KEYS = ['type', 'default_text', 'display', 'display_params'];
 // 本体が古いログを自動で消したときの記録（1 日 1 回、たまたま当たった要求に付く）。ケースの出力ではないので数えない
 const LOG_IGNORED_MESSAGE = 'Automatically cleared old system logs';
+// 動きの記録（trace を書いたケース）。User-Agent の末尾に TRACE_AGENT が付いた要求だけで、プラグインがイベントを、
+// フィクスチャのスニペットが自分の実行を、source が TRACE_SOURCE のシステムログに残す（本体には手を入れない）
+const TRACE_SOURCE = `${NAME_PREFIX}trace`;
+const TRACE_AGENT = ' trace';
+const TRACE_EVENT = 'event ';
+const TRACE_EVENTS = [
+    'OnLoadWebPageCache', 'OnLoadWebDocument', 'OnParseDocument', 'OnCallChunk', 'OnWebPagePrerender',
+    'OnBeforeSaveWebPageCache', 'OnWebPageComplete',
+];
+const TRACE_PLUGIN = `if (substr(serverv('HTTP_USER_AGENT', ''), -${TRACE_AGENT.length}) !== '${TRACE_AGENT}') {
+    return;
+}
+$event = evo()->event;
+$chunk = $event->name === 'OnCallChunk' ? ' ' . $event->params['name'] : '';
+evo()->logEvent(0, 1, '${TRACE_EVENT}' . $event->name . $chunk, '${TRACE_SOURCE}');`;
+const CACHE_TYPES = [1, 2];
 
 const args = process.argv.slice(2);
 const update = args.includes('--update');
@@ -109,6 +133,7 @@ function loadFixtures() {
 function collectElements(fixtures) {
     const elements = { templates: {}, chunks: {}, snippets: {}, plugins: {}, tvs: {}, settings: {} };
     elements.templates[DEFAULT_TEMPLATE] = `${MARK_BEGIN}[*content*]${MARK_END}`;
+    elements.plugins[TRACE_SOURCE] = { events: TRACE_EVENTS, code: TRACE_PLUGIN };
     for (const { file, data } of fixtures) {
         for (const kind of Object.keys(elements)) {
             for (const [name, value] of Object.entries(data[kind] || {})) {
@@ -120,6 +145,8 @@ function collectElements(fixtures) {
                 }
                 if (kind === 'tvs' && typeof value === 'object') {
                     checkTv(`${file}: tvs の ${name}`, value);
+                } else if (kind === 'templates' && typeof value === 'object') {
+                    checkTemplate(`${file}: templates の ${name}`, value, data.templates);
                 } else if (kind === 'plugins') {
                     checkPlugin(`${file}: plugins の ${name}`, value);
                 } else if (typeof value !== 'string') {
@@ -138,6 +165,15 @@ function checkTv(label, tv) {
         && Object.entries(tv).every(([key, value]) => TV_KEYS.includes(key) && typeof value === 'string');
     if (!ok) {
         throw new FixtureError(`${label} に書けるのは ${TV_KEYS.join('・')}（値は文字列）`);
+    }
+}
+
+// 親のテンプレートを持つテンプレートは、中身（content）と、同じファイルの親の名前（parent）を書く
+function checkTemplate(label, template, templates) {
+    const ok = template !== null && typeof template.content === 'string' && typeof template.parent === 'string'
+        && template.parent in templates && Object.keys(template).length === 2;
+    if (!ok) {
+        throw new FixtureError(`${label} は content と parent（同じファイルのテンプレートの名前）で書く`);
     }
 }
 
@@ -170,7 +206,7 @@ function checkDoc(name, doc) {
                 && Object.values(value).every(v => typeof v === 'string');
         }
         if (!ok) {
-            throw new FixtureError(`${name}: 文書（${doc.key}）の ${field} の型が違う（menuindex は整数、cacheable は 0 か 1、tv は名前と文字列の組、ほかは文字列）`);
+            throw new FixtureError(`${name}: 文書（${doc.key}）の ${field} の型が違う（menuindex は整数、cacheable は 0 か 1、parent は同じケースの文書のキー、tv は名前と文字列の組、ほかは文字列）`);
         }
     }
 }
@@ -208,9 +244,21 @@ function collectCases(fixtures, elements) {
             if (nextId > ID_END) {
                 throw new FixtureError(`文書の id が範囲（${ID_BASE}〜${ID_END}）を超えた`);
             }
+            if ('url' in spec && spec.url !== 'alias') {
+                throw new FixtureError(`${name}: url に書けるのは alias だけ（書かなければ index.php?id= で取る）`);
+            }
+            if ('cacheType' in spec && !CACHE_TYPES.includes(spec.cacheType)) {
+                throw new FixtureError(`${name}: cacheType に書けるのは ${CACHE_TYPES.join('・')}`);
+            }
+            if ('trace' in spec && spec.trace !== true) {
+                throw new FixtureError(`${name}: trace に書けるのは true だけ`);
+            }
             const docs = [{ key: 'self', ...spec.doc }, ...Object.entries(spec.docs || {}).map(([key, doc]) => ({ key, ...doc }))];
             for (const doc of docs) {
                 checkDoc(name, doc);
+                if ('parent' in doc && !(doc.parent in ids)) {
+                    throw new FixtureError(`${name}: 文書（${doc.key}）の親 ${doc.parent} がケースに無い`);
+                }
                 const template = doc.template || DEFAULT_TEMPLATE;
                 if (!(template in elements.templates)) {
                     throw new FixtureError(`${name}: テンプレート ${template} がフィクスチャに無い`);
@@ -285,8 +333,8 @@ function seed(elements, cases) {
         throw new FixtureError(`id が ${ID_BASE}〜${ID_END} の範囲に、このスクリプトが入れたものでない文書が ${foreign} 件ある`);
     }
     const statements = deleteStatements();
-    for (const [name, content] of Object.entries(elements.templates)) {
-        statements.push(insert('site_templates', { templatename: name, content }));
+    for (const [name, value] of Object.entries(elements.templates)) {
+        statements.push(insert('site_templates', { templatename: name, content: value.content ?? value }));
     }
     for (const [name, snippet] of Object.entries(elements.chunks)) {
         statements.push(insert('site_htmlsnippets', { name, snippet, published: 1 }));
@@ -305,7 +353,17 @@ function seed(elements, cases) {
         statements.push(insert('system_settings', { setting_name: name, setting_value: value }));
     }
     const probeToken = `probe${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    statements.push(insert('site_templates', { templatename: PROBE_TEMPLATE, content: `<!--tagreg:probe:[(${PROBE_SETTING})]-->` }));
+    // 登録が新しいかは、実行ごとに名前の違うプラグインが登録されているかで見る
+    const probePlugin = `${NAME_PREFIX}${probeToken}`;
+    statements.push(insert('site_templates', { templatename: PROBE_TEMPLATE, content: `<!--tagreg:probe:[(${PROBE_SETTING})]:[!${PROBE_SNIPPET}!]-->` }));
+    statements.push(insert('site_plugins', { name: probePlugin, plugincode: 'return;', moduleguid: '', version: '' }));
+    statements.push(insert('site_snippets', {
+        name: PROBE_SNIPPET,
+        snippet: `if (serverv('HTTP_USER_AGENT', '') === '${PROBE_CLEAR_AGENT}') {
+    evo()->clearCache();
+}
+return in_array('${probePlugin}', evo()->pluginEvent['${PROBE_EVENT}'] ?? [], true) ? 'ready' : 'old';`,
+    }));
     statements.push(insert('system_settings', { setting_name: PROBE_SETTING, setting_value: probeToken }));
     runStatements(statements);
 
@@ -317,13 +375,18 @@ function seed(elements, cases) {
         const [id, name] = line.split('\t');
         eventIds[name] = Number(id);
     }
-    const rows = [];
+    const rows = [insert('site_plugin_events', { pluginid: pluginIds[probePlugin], evtid: eventIds[PROBE_EVENT] })];
     for (const [name, plugin] of Object.entries(elements.plugins)) {
         for (const event of plugin.events) {
             if (!(event in eventIds)) {
                 throw new FixtureError(`プラグイン ${name} のイベント ${event} が無い`);
             }
             rows.push(insert('site_plugin_events', { pluginid: pluginIds[name], evtid: eventIds[event] }));
+        }
+    }
+    for (const [name, value] of Object.entries(elements.templates)) {
+        if (value.parent) {
+            rows.push(`UPDATE ${PREFIX}site_templates SET parent=${templateIds[value.parent]} WHERE id=${templateIds[name]}`);
         }
     }
     // テンプレート変数は、入れたすべてのテンプレートに割り当てる
@@ -342,7 +405,8 @@ function seed(elements, cases) {
                 pagetitle: `${testCase.name} ${doc.key}`,
                 alias: `${ALIAS_PREFIX}${id}`,
                 published: 1,
-                parent: 0,
+                parent: doc.parent ? testCase.ids[doc.parent] : 0,
+                isfolder: testCase.docs.some(child => child.parent === doc.key) ? 1 : 0,
                 template: templateIds[doc.template || DEFAULT_TEMPLATE],
                 cacheable: doc.cacheable === 0 ? 0 : 1,
                 searchable: 0,
@@ -383,9 +447,9 @@ function seed(elements, cases) {
 }
 
 // CLI の cache:clear のあと、公開側（Apache の OPcache）が古い temp/cache のファイルを返すことがある
-// （opcache.revalidate_freq の間）。seed() が入れた設定が公開側に出るまで待つ
+// （opcache.revalidate_freq の間）。seed() が入れた設定とプラグインの登録が、両方とも公開側に出るまで待つ
 async function waitForFreshCache(probeToken) {
-    const expected = `<!--tagreg:probe:${probeToken}-->`;
+    const expected = `<!--tagreg:probe:${probeToken}:ready-->`;
     const deadline = Date.now() + PROBE_WAIT_MS;
     let last = '';
     do {
@@ -466,6 +530,9 @@ function logEntry(entry) {
     if (Array.isArray(context.chain)) {
         shaped.chain = context.chain;
     }
+    if (context.source === TRACE_SOURCE) {
+        shaped.trace = true;
+    }
     return shaped;
 }
 
@@ -520,11 +587,61 @@ async function logEntriesByAgent(root, before, expectsLog) {
 // --- 取得と比較 ---
 
 function agentOf(runId, testCase, pass) {
-    return `evo-tag-regression/${runId} ${testCase.name} pass${pass}`;
+    return `evo-tag-regression/${runId} ${testCase.name} pass${pass}${testCase.spec.trace ? TRACE_AGENT : ''}`;
+}
+
+// ケースの文書を取る URL（ドメインより後ろ）。既定は id、url が alias のケースは別名の URL
+function pathOf(testCase) {
+    return testCase.spec.url === 'alias' ? `/${ALIAS_PREFIX}${testCase.ids.self}.html` : `/index.php?id=${testCase.ids.self}`;
+}
+
+// 公開側のキャッシュの方式を、DB の設定に書いて反映する。null は行が無い状態
+function readCacheType() {
+    const value = sql(`SELECT setting_value FROM ${PREFIX}system_settings WHERE setting_name='cache_type'`);
+    return value === '' ? null : value;
+}
+
+async function setCacheType(value) {
+    if (readCacheType() === value) {
+        return;
+    }
+    runStatements([
+        `DELETE FROM ${PREFIX}system_settings WHERE setting_name='cache_type'`,
+        ...(value === null ? [] : [insert('system_settings', { setting_name: 'cache_type', setting_value: value })]),
+    ]);
+    appExec(['php', 'evo.php', 'cache:clear']);
+    await waitForCodeReload(); // temp/cache のファイルに、OPcache の古い内容が残る
+    if (value === '2') {
+        const res = await fetch(`${config.base}/index.php?id=${PROBE_ID}`, { headers: { 'User-Agent': PROBE_CLEAR_AGENT } });
+        await res.text();
+        await waitForCodeReload();
+        const basicConfig = fs.readFileSync(path.join(mountedRoot(), 'temp/cache/basicConfig.php'), 'utf8');
+        if (!basicConfig.includes('$cache_type = 2;')) {
+            throw new FixtureError(`公開側からキャッシュを作り直しても、方式 2 の設定が書かれない（HTTP ${res.status}）`);
+        }
+    }
+}
+
+// 1 回めの取得のあとに保存されていたページキャッシュ。
+//   to    row: 表 page_cache の行（方式 1 の中身）/ id: 文書の ID だけの行 / file: 方式 2 のファイル / none: 無し
+//   body  保存された文字列の、目印の間の断片（unmarked: 目印が無いときの全体）
+function savedCache(root, testCase) {
+    const url = pathOf(testCase);
+    const file = path.join(root, 'temp/cache/pages', `${zlib.crc32(url).toString(16).padStart(8, '0')}.pageCache.php`);
+    if (fs.existsSync(file)) {
+        const text = fs.readFileSync(file, 'utf8');
+        const separator = '<!--__MODxCacheSpliter__-->';
+        return { to: 'file', ...fragment(normalized(text.slice(text.indexOf(separator) + separator.length), testCase)) };
+    }
+    const row = sql(`SELECT IF(content IS NULL, 'id', CONCAT('row', HEX(content))) FROM ${PREFIX}page_cache WHERE url=${lit(url)}`);
+    if (row === '' || row === 'id') {
+        return { to: row || 'none' };
+    }
+    return { to: 'row', ...fragment(normalized(Buffer.from(row.slice(3), 'hex').toString('utf8'), testCase)) };
 }
 
 async function fetchCase(runId, testCase, pass) {
-    const res = await fetch(`${config.base}/index.php?id=${testCase.ids.self}`, {
+    const res = await fetch(`${config.base}${pathOf(testCase)}`, {
         headers: {
             'Accept-Language': 'ja',
             'User-Agent': agentOf(runId, testCase, pass),
@@ -536,33 +653,60 @@ async function fetchCase(runId, testCase, pass) {
     return { status: res.status, text: await res.text() };
 }
 
-// 文字列の中の文書の id を %id:self% などに戻す（ケースを足して id がずれても、期待値が変わらない）
-function withoutIds(value, testCase) {
+// 文字列の中の文書の id を %id:self% などに、サイトの URL を %base% に戻す（ケースを足して id がずれても、別の環境で流しても、期待値が変わらない）
+function normalized(value, testCase) {
     const idKeys = Object.fromEntries(Object.entries(testCase.ids).map(([key, id]) => [String(id), key]));
-    return String(value).replace(/\d+/g, digits => (digits in idKeys ? `%id:${idKeys[digits]}%` : digits));
+    return String(value).split(config.base).join('%base%').replace(/\d+/g, digits => (digits in idKeys ? `%id:${idKeys[digits]}%` : digits));
 }
 
-// 1 回の取得から、比べる値を作る。目印が両方あれば、その間（body）。どちらかが無ければ本文の全体（unmarked）。
+// 目印が両方あれば、その間（body）。どちらかが無ければ全体（unmarked）
+function fragment(text) {
+    const begin = text.indexOf(MARK_BEGIN);
+    const end = text.lastIndexOf(MARK_END);
+    if (begin !== -1 && end !== -1 && begin + MARK_BEGIN.length <= end) {
+        return { body: text.slice(begin + MARK_BEGIN.length, end) };
+    }
+    return { unmarked: text };
+}
+
+// 動きの記録を、スニペットの実行（run）とイベント（events）に分ける。続けて起きた同じイベントは「名前 x回数」にまとめる。
+// 新しいパーサーではイベントの回数だけが変わりうるので、スニペットの順と回数とは別の項目にする
+function traceOf(messages) {
+    const run = [];
+    const events = [];
+    for (const message of messages) {
+        if (!message.startsWith(TRACE_EVENT)) {
+            run.push(message);
+            continue;
+        }
+        const name = message.slice(TRACE_EVENT.length);
+        const last = events[events.length - 1];
+        if (last && last.name === name) {
+            last.count++;
+        } else {
+            events.push({ name, count: 1 });
+        }
+    }
+    return { run, events: events.map(({ name, count }) => (count > 1 ? `${name} x${count}` : name)) };
+}
+
+// 1 回の取得から、比べる値を作る。
 // 500 番台は、本文を比べない（エラー画面にはパスや行番号が入る）
 function observe(response, entries, testCase) {
     const observed = { status: response.status };
     if (response.status < 500) {
-        const text = withoutIds(response.text, testCase);
-        const begin = text.indexOf(MARK_BEGIN);
-        const end = text.lastIndexOf(MARK_END);
-        if (begin !== -1 && end !== -1 && begin + MARK_BEGIN.length <= end) {
-            observed.body = text.slice(begin + MARK_BEGIN.length, end);
-        } else {
-            observed.unmarked = text;
-        }
+        Object.assign(observed, fragment(normalized(response.text, testCase)));
     }
-    observed.log = (entries || []).map(entry => {
+    if (testCase.spec.trace) {
+        observed.trace = traceOf((entries || []).filter(entry => entry.trace).map(entry => normalized(entry.message, testCase)));
+    }
+    observed.log = (entries || []).filter(entry => !entry.trace).map(entry => {
         const shaped = { ...entry };
         if ('message' in shaped) {
-            shaped.message = withoutIds(shaped.message, testCase);
+            shaped.message = normalized(shaped.message, testCase);
         }
         if ('chain' in shaped) {
-            shaped.chain = shaped.chain.map(step => withoutIds(step, testCase));
+            shaped.chain = shaped.chain.map(step => normalized(step, testCase));
         }
         return shaped;
     });
@@ -573,9 +717,13 @@ function observe(response, entries, testCase) {
 //   status   HTTP のステータス
 //   body     目印の間の断片（unmarked: 目印が出力に無いときの本文の全体）
 //   log      1 回めの取得でシステムログに足された行（logEntry() の形。無ければ書かない）
+//   trace    trace を書いたケースの動き（run・events は traceOf()、saved は savedCache()）
 //   cached   2 回めの取得（ページキャッシュから読む）が 1 回めと違う項目だけ。log が違うときは、2 回めの行（無ければ空の配列）
-function actualOf(testCase, first, second) {
+function actualOf(testCase, first, second, saved) {
     const actual = { ...first };
+    if (testCase.spec.trace) {
+        actual.trace = { ...first.trace, saved };
+    }
     if (!actual.log.length) {
         delete actual.log;
     }
@@ -589,6 +737,9 @@ function actualOf(testCase, first, second) {
     }
     if (!sameExpect(second.log, first.log)) {
         cached.log = second.log;
+    }
+    if (!sameExpect(second.trace, first.trace)) {
+        cached.trace = second.trace;
     }
     if (Object.keys(cached).length) {
         actual.cached = cached;
@@ -635,11 +786,31 @@ async function run(cases, fixtures, root) {
     const runId = Date.now().toString(36);
     const sizesBefore = logSizes(root);
     const responses = new Map();
-    // 1 回めはページキャッシュを作る取得、2 回めは（キャッシュする文書では）キャッシュから読む取得
-    for (const pass of [1, 2]) {
-        for (const testCase of cases) {
-            responses.set(agentOf(runId, testCase, pass), await fetchCase(runId, testCase, pass));
+    const saved = new Map();
+    const siteCacheType = readCacheType();
+    try {
+        // キャッシュの方式ごとにまとめて取る（切り替えのたびに、キャッシュの作り直しを待つため）
+        for (const cacheType of CACHE_TYPES) {
+            const group = cases.filter(c => (c.spec.cacheType || CACHE_TYPES[0]) === cacheType);
+            if (!group.length) {
+                continue;
+            }
+            await setCacheType(String(cacheType));
+            // 1 回めはページキャッシュを作る取得、2 回めは（キャッシュする文書では）キャッシュから読む取得
+            for (const pass of [1, 2]) {
+                for (const testCase of group) {
+                    responses.set(agentOf(runId, testCase, pass), await fetchCase(runId, testCase, pass));
+                }
+                await sleep(300); // 応答を返したあとに動く postProcess() が、キャッシュを書き終えるのを待つ
+                if (pass === 1) {
+                    for (const testCase of group.filter(c => c.spec.trace)) {
+                        saved.set(testCase, savedCache(root, testCase));
+                    }
+                }
+            }
         }
+    } finally {
+        await setCacheType(siteCacheType);
     }
     const expectsLog = cases.some(c => c.spec.expect && ((c.spec.expect.log || []).length || ((c.spec.expect.cached || {}).log || []).length));
     const logs = await logEntriesByAgent(root, sizesBefore, expectsLog);
@@ -651,7 +822,7 @@ async function run(cases, fixtures, root) {
             const agent = agentOf(runId, testCase, pass);
             return observe(responses.get(agent), logs[agent], testCase);
         });
-        const actual = actualOf(testCase, observed[0], observed[1]);
+        const actual = actualOf(testCase, observed[0], observed[1], saved.get(testCase));
         const expected = testCase.spec.expect;
         if (expected !== undefined && sameExpect(expected, actual)) {
             continue;
