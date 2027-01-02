@@ -24,6 +24,7 @@ const { checkUnchecked } = require('./smoke-unchecked');
 const { checkDocManager } = require('./smoke-docmanager');
 const { checkDuplicate } = require('./smoke-duplicate');
 const { checkExport } = require('./smoke-export');
+const { checkLogClear } = require('./smoke-log-clear');
 
 const results = [];
 function check(name, ok, detail = '') {
@@ -5135,6 +5136,7 @@ function updateRecord(tags) {
         await checkDuplicate(browser, check);
         await checkDocManager(browser, check);
         await checkExport(browser, check);
+        await checkLogClear(browser, check);
         await checkUnchecked(browser, check);
 
         // 3. パスワード変更リクエストのメール（mailpit で受け取る）
