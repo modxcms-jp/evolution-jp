@@ -526,6 +526,11 @@ class DocManagerBackend
         if ($dateval || $authorval) {
             $operations[] = 'document.save';
         }
+        // 公開日・公開終了日は公開の状態も変える（編集画面と同じ）
+        $changesPubDates = isset($dateval['pub_date']) || isset($dateval['unpub_date']);
+        if ($changesPubDates) {
+            $operations[] = 'document.publish';
+        }
         foreach ($operations as $operation) {
             if (!manager()->can($operation)) {
                 return $this->deniedMessage();
@@ -534,8 +539,9 @@ class DocManagerBackend
 
         // 先に全件を確かめ、1 件でも操作できなければ何も変えずに止める。状態を変えるのは、今の値と違う文書だけ。
         // 設定で使っているページ（トップページ・エラーページなど）に公開日・公開終了日を指定する範囲も止める（判定は DocAPI）
-        $changesPubDates = isset($dateval['pub_date']) || isset($dateval['unpub_date']);
         $targets = [];
+        $publishTargets = [1 => [], 0 => []];
+        $pubDates = [];
         $plans = [];
         $problems = [];
         if ($ids && ($state !== '' || $changesPubDates)) {
@@ -543,22 +549,36 @@ class DocManagerBackend
             $rs = db()->select('id,pagetitle,published,deleted,pub_date,unpub_date', $tbl_site_content, $values);
             while ($row = db()->getRow($rs)) {
                 $id = (int)$row['id'];
-                $changesState = $state !== '' && (int)$row[$state] !== $newvalue;
-                $reason = $changesState ? $this->stateChangeCheck($state, $newvalue, $id, $plans) : '';
+                $trashes = $state === 'deleted' && (int)$row['deleted'] !== $newvalue;
+                $reason = $trashes ? $this->stateChangeCheck('deleted', $newvalue, $id, $plans) : '';
+
+                $fields = [
+                    'published' => $state === 'published' ? $newvalue : (int)$row['published'],
+                    'pub_date' => $dateval['pub_date'] ?? (int)$row['pub_date'],
+                    'unpub_date' => $dateval['unpub_date'] ?? (int)$row['unpub_date'],
+                ];
+                if ($changesPubDates) {
+                    $fields = evo()->doc->setPubStatus($fields);
+                }
+                $changesPublished = $fields['published'] !== (int)$row['published'];
+                if ($reason === '' && $changesPublished) {
+                    $reason = $this->stateChangeCheck('published', $fields['published'], $id, $plans);
+                }
                 if ($reason === '' && $changesPubDates) {
-                    $reason = evo()->doc->protectedPubError(
-                        $id,
-                        $state === 'published' ? $newvalue : (int)$row['published'],
-                        $dateval['pub_date'] ?? (int)$row['pub_date'],
-                        $dateval['unpub_date'] ?? (int)$row['unpub_date']
-                    );
+                    $reason = evo()->doc->protectedPubError($id, $fields['published'], $fields['pub_date'], $fields['unpub_date']);
                 }
                 if ($reason !== '') {
                     $problems[] = sprintf('ID:%d (%s) %s', $id, hsc_for_tpl($row['pagetitle']), hsc_for_tpl($reason));
                     continue;
                 }
-                if ($changesState) {
+                if ($trashes) {
                     $targets[] = $id;
+                }
+                if ($changesPubDates) {
+                    $pubDates[$id] = ['pub_date' => $fields['pub_date'], 'unpub_date' => $fields['unpub_date']];
+                }
+                if ($changesPublished) {
+                    $publishTargets[$fields['published']][] = $id;
                 }
             }
         }
@@ -569,7 +589,7 @@ class DocManagerBackend
         }
 
         if ($targets) {
-            $interrupted = $this->applyStateChange($state, $newvalue, $targets, $plans);
+            $interrupted = $this->applyTrashChange($newvalue, $targets, $plans);
             if ($interrupted !== '') {
                 $this->dm->ph['update.message'] = '<br />' . $this->dm->lang['DM_process_update_error']
                     . '<br />' . hsc_for_tpl($interrupted);
@@ -583,8 +603,28 @@ class DocManagerBackend
             $this->logDocumentChange($logAction);
         }
 
+        if ($publishTargets[1]) {
+            evo()->doc->publish($publishTargets[1]);
+        }
+        if ($publishTargets[0]) {
+            evo()->doc->unpublish($publishTargets[0]);
+        }
+        // 公開の操作は予約の日付を外すことがあるので、公開日・公開終了日はそのあとに書く
+        foreach ($pubDates as $id => $dates) {
+            db()->update($dates, $tbl_site_content, 'id=' . (int)$id);
+        }
+        $changedPublished = $publishTargets[1] || $publishTargets[0];
+        if ($changedPublished) {
+            $new = true;
+            $this->logDocumentChange('publish');
+        }
+
         if ($ids && count($dateval) > 0) {
             db()->update(db()->escape($dateval), $tbl_site_content, $values);
+            // 過ぎた公開日で公開している文書は、公開した日時も公開日にする（DocAPI::publishedonForSave() と同じ）
+            if (isset($dateval['pub_date']) && $dateval['pub_date'] && $dateval['pub_date'] <= request_time()) {
+                db()->update(['publishedon' => (int)$dateval['pub_date']], $tbl_site_content, "{$values} AND published=1");
+            }
             $new = true;
             $this->logDocumentChange('dates');
         }
@@ -596,7 +636,7 @@ class DocManagerBackend
         }
 
         // 公開・ゴミ箱の操作で、選んだ文書がすでにその状態なら、変える文書が無いだけなのでエラーにしない
-        $alreadyInState = $state !== '' && $ids && !$targets;
+        $alreadyInState = $state !== '' && $ids && !$targets && !$changedPublished;
         if (!$new && !$alreadyInState) {
             $error .= '<br />' . $this->dm->lang['DM_process_noselection'] . '<br />';
         }
@@ -637,22 +677,13 @@ class DocManagerBackend
     }
 
     /**
-     * 確かめたあとの文書の状態を、DocAPI で変える（イベントも DocAPI が出す）。
-     * ゴミ箱の操作で、選んだ文書が別の選んだ文書の子孫なら、その文書と一緒に動くので 2 回は操作しない
+     * 確かめたあとの文書を、DocAPI でゴミ箱へ移す・戻す（イベントも DocAPI が出す）。
+     * 選んだ文書が別の選んだ文書の子孫なら、その文書と一緒に動くので 2 回は操作しない
      *
      * @return string プラグインに止められたときの理由（止めた文書と、そこまでの件数つき）。空なら全件を変えた
      */
-    private function applyStateChange($state, $newvalue, array $targets, array $plans)
+    private function applyTrashChange($newvalue, array $targets, array $plans)
     {
-        if ($state === 'published') {
-            if ($newvalue === 1) {
-                evo()->doc->publish($targets);
-            } else {
-                evo()->doc->unpublish($targets);
-            }
-            return '';
-        }
-
         $moved = [];
         foreach ($targets as $id) {
             $moved = array_merge($moved, $plans[$id]['children']);
