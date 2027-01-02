@@ -81,7 +81,7 @@ Evo.ready(() => {
             if (count) {
                 const label = document.createElement('span');
                 label.className = 'settings-nav__count';
-                label.textContent = ` (${count})`;
+                label.textContent = count;
                 button.append(label);
             }
         });

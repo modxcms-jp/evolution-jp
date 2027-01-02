@@ -92,9 +92,9 @@ async function checkScreen(page, check) {
         && none.length === 0 && cleared[0] === '' && cleared[1].join() === 'settingsTabMail',
         JSON.stringify({ byKey, status, hidden, revealed, none, cleared }));
     check('システム設定: 検索中は、左の一覧を当たった大分類と小見出しだけにして件数を添え、狭い幅の select を隠し、検索を消すと戻る',
-        searchingNav.startsWith('/') && narrowed.nav.length > 0 && narrowed.nav.every(text => /\(\d+\)$/.test(text))
+        searchingNav.startsWith('/') && narrowed.nav.length > 0 && narrowed.nav.every(text => /\d$/.test(text))
         && narrowed.selectHidden && !clearedResults.selectHidden && narrowed.total === narrowed.shown && many.total === many.shown
-        && clearedNav === 'settingsTabMail/1' && clearedResults.nav.every(text => !/\(\d+\)$/.test(text)) && afterSearch === beforeSearch,
+        && clearedNav === 'settingsTabMail/1' && clearedResults.nav.every(text => !/\d$/.test(text)) && afterSearch === beforeSearch,
         JSON.stringify({ searchingNav, narrowed, many, clearedNav, clearedResults }));
     check('システム設定: 検索中に左の一覧を押すと、検索を残して結果の中のその場所へ移り、検索を消すとその大分類を出す',
         clicked[0] === 'url' && clicked[1] >= 0 && afterClick.join() === 'settingsTabFiles', JSON.stringify({ clicked, afterClick }));

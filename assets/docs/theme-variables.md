@@ -225,7 +225,7 @@
 
 狭い幅（`manager/media/style/common/narrow.css`）は、このほかに `--tab-row-border`・`--tab-height`・`--tab-page-padding`・`--tab-page-border-top`・`--tab-page-radius` を上書きする。
 
-状態と件数のバッジ（`.publishedDoc`・`.unpublishedDoc`・`.revision-count`）は `manager/media/style/common/src/badges.css` が描く。色は `--color-success`・`--color-error` から作るので、テーマには書かない。
+状態のバッジ（`.publishedDoc`・`.unpublishedDoc`）と、件数のバッジ（`.revision-count`・`.tree-node-count`・`.settings-nav__count`）、検索の条件（`.search-conds`）は `manager/media/style/common/src/badges.css` が描く。色は `--color-success`・`--color-error` から作るので、テーマには書かない。
 
 ## 表・一覧
 

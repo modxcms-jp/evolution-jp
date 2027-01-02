@@ -1914,7 +1914,7 @@
       color: color-mix(in srgb, var(--color-error) 60%, var(--color-text-primary, #333));
     }
   }
-  .revision-count {
+  :is(.revision-count, .tree-node-count, .settings-nav__count, .search-conds > li) {
     @layer daisyui.l1.l2.l3 {
       display: inline-flex;
       flex-shrink: 0;
@@ -1941,7 +1941,6 @@
       font-size: 0.75rem;
     }
     box-sizing: border-box;
-    margin-inline-start: 4px;
     border: 0;
     background: currentColor;
     @supports (color: color-mix(in lab, red, red)) {
@@ -1949,6 +1948,17 @@
     }
     color: var(--color-text-primary, #333);
     font-size: 1em;
+    font-weight: normal;
+    white-space: nowrap;
+  }
+  :is(.revision-count, .tree-node-count, .settings-nav__count) {
+    margin-inline-start: 4px;
+  }
+  :is(.tree-node-count, .settings-nav__count) {
+    height: 16px;
+    padding-inline: 6px;
+    color: inherit;
+    font-size: .9em;
   }
   .evo-notice {
     border-width: var(--border);
