@@ -22,7 +22,6 @@ if (is_post() && post_strvar('dmAction') === 'templatevars') {
 $dm->ph['theme'] = $dm->getTheme();
 $dm->ph['style_tree_path'] = manager_style_image_path('tree');
 $dm->ph['ajax.endpoint'] = MODX_MANAGER_URL . EvoFormFlow::url(['a' => 112, 'id' => (int)evo()->moduleObject['id']]);
-$dm->ph['datepicker.offset'] = config('datepicker_offset', '-10');
 $dm->ph['datetime.format'] = config('datetime_format', 'YYYY/mm/dd');
 $dm->ph['csrf_token'] = csrfTokenField();
 $dm->ph['csrf_meta'] = csrfTokenMeta();

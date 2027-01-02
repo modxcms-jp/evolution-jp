@@ -73,7 +73,7 @@ return [
     'setting_convert_datauri_to_file' => 'Data URI の自動ファイル化',
     'setting_convert_datauri_to_file_desc' => '「はい」にすると、リソースを保存するときに、本文に貼り付けた画像（data:image/png;base64,... の形式）をファイルとして保存し、そのファイルを参照する形に置き換えます。保存先はファイルピッカーの images/年/月/（pasted-doc-{リソースID}-{連番}）です。ファイルのアップロードの権限がないロールの保存と、ファイルピッカーが受けない画像（拡張子・大きさ）は、data: のまま残ります。',
     'setting_legacy_cache' => '旧式のキャッシュ機構',
-    'setting_legacy_cache_desc' => '古いスニペット・プラグインは、<a href="https://www.google.co.jp/search?q=modx+aliasListing+ddocumentMap+ocumentListing" target="_blank">旧式のキャッシュ機構</a>がないと動かないことがあります。その場合は有効にしてください。サイトの規模が大きいと、負荷が高くなります。',
+    'setting_legacy_cache_desc' => '古いスニペット・プラグインには、<a href="https://modx.jp/docs/dev/api/parser/vars/aliaslisting.html" target="_blank">$modx->aliasListing</a> や <a href="https://modx.jp/docs/dev/api/parser/vars/documentmap.html" target="_blank">$modx->documentMap</a> に全リソースの情報が入っていないと動かないものがあります。その場合は有効にしてください。サイトの規模が大きいと、負荷が高くなります。',
     "settings_friendlyurls_alert" => ".htaccessを置けませんでした。配布物の\nsample.htaccessを.htaccessという名前で置いてください。\nサブディレクトリに設置しているときは、\nRewriteBaseの値も変えてください。",
     "settings_friendlyurls_alert2" => '.htaccessの内容を確かめてください（書き換えの規則（RewriteEngine）がない、または書き込めません）。配布物のsample.htaccessを参考に、書き換えの規則を追加してください。',
     "setting_cache_type_standard" => '標準モード',

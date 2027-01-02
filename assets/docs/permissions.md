@@ -126,7 +126,7 @@
 | 所属の文書グループ（セッション） | `mgrDocgroups`（管理画面のリクエストごとに読み直す） | `webDocgroups`（Web ログインのときに作る） |
 | ロール（権限） | ある（`hasPermission()`） | 使わない |
 
-設定 `allow_mgr2web`（画面の「認証状態を上書き」。既定は無効）を有効にすると、公開側でも、管理画面にログイン中の利用者の管理側の所属が使われる。`DocumentParser::getUserDocGroups()` が、Web 側の所属に `mgrDocgroups` を足す（管理画面側では、この設定に関係なく管理側の所属を返す）。変わるのは所属だけで、Web ユーザーとしてのログイン（`webValidated`・Web ユーザーの id）は作らない。この所属を使うのは、本体の取得の関数、ページキャッシュの読み込みの確認（`getCache()`）、同梱の Ditto。
+設定 `allow_mgr2web`（画面の「管理画面の閲覧権限をサイトにも適用」。既定は無効）を有効にすると、公開側でも、管理画面にログイン中の利用者の管理側の所属が使われる。`DocumentParser::getUserDocGroups()` が、Web 側の所属に `mgrDocgroups` を足す（管理画面側では、この設定に関係なく管理側の所属を返す）。変わるのは所属だけで、Web ユーザーとしてのログイン（`webValidated`・Web ユーザーの id）は作らない。この所属を使うのは、本体の取得の関数、ページキャッシュの読み込みの確認（`getCache()`）、同梱の Ditto。
 
 Web 側の表は、同梱の WebLogin（`assets/snippets/weblogin/`）が直接読む。ログインで `web_users`・`web_user_attributes`・`web_user_settings` を確かめ、`web_groups` と `webgroup_access` から `webDocgroups` を、`webgroup_names` から所属の名前（`webUserGroupNames`）を作り、ログアウトで消す。所属を変えた内容は、次の Web ログインから効く。本体では、修飾子 `:memberof` と Web ユーザーのパスワードの変更（`changeWebUserPassword()`）も Web 側の表を読む。表の形を変えるときは、これらと、サイト独自のスニペットに影響する。
 

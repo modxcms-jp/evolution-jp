@@ -679,14 +679,6 @@ return [
                         ],
                         'desc' => lang('datetime_format_message'),
                     ],
-                    [
-                        'key' => 'datepicker_offset',
-                        'type' => 'text',
-                        'rule' => ['type' => 'int', 'min' => -200, 'max' => 200],
-                        'size' => 5,
-                        'label' => lang('datepicker_offset'),
-                        'desc' => lang('datepicker_offset_message'),
-                    ],
                 ],
             ],
             [
