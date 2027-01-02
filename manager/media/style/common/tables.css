@@ -88,7 +88,7 @@
     }
 
     .grid a span.withmenu:hover {
-        border: 1px solid #ccc;
+        border: 1px solid var(--color-border-default, #ccc);
         background-color: var(--color-surface, #fff);
     }
 
@@ -153,7 +153,7 @@
         flex-wrap: wrap;
         padding: 4px 8px;
         background-color: color-mix(in srgb, var(--color-text-primary, #333) 6%, var(--color-surface, #fff));
-        border: 1px solid #ccc;
+        border: 1px solid var(--color-border-default, #ccc);
         border-bottom: none;
     }
 
