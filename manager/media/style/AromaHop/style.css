@@ -108,8 +108,6 @@
 
     /* Component Colors - Neutral Buttons (氷の透明感) */
     --color-neutral-button-start: rgba(253, 253, 251, 0.97);
-    --color-neutral-button-hover-end: rgba(250, 255, 244, 0.97);
-    --color-neutral-button-active-start: rgba(234, 252, 207, 0.97);
     --color-neutral-button-border: rgba(255, 255, 255, 0.5);
 
     /* Component Colors - Draft Mode (レモンイエロー系) */
@@ -126,34 +124,9 @@
     --control-focus-border-color: rgba(120, 170, 145, 0.6);
     --control-focus-bg: #fff;
     --control-focus-shadow: 0 0 0 4px rgba(120, 170, 145, 0.1);
-    --button-padding-x: var(--space-4);
     --button-radius: var(--radius-md);
-    --button-font-size: 0.95em;
-    --button-font-weight: 600;
-    --button-color: #3a5845;
-    --button-bg: rgba(255, 255, 255, 0.92);
-    --button-border-width: 1px;
-    --button-border-color: rgba(170, 200, 185, 0.45);
-    --button-shadow: 0 2px 8px rgba(60, 90, 75, 0.06);
     --button-backdrop-filter: blur(12px);
-    --button-transition: all var(--transition-fast);
-    --button-hover-color: #2d4838;
-    --button-hover-bg: rgba(252, 255, 253, 0.96);
-    --button-hover-border-color: rgba(160, 195, 175, 0.55);
-    --button-hover-shadow: 0 4px 12px rgba(60, 90, 75, 0.1);
-    --button-hover-transform: translateY(-1px);
-    --button-active-bg: rgba(248, 253, 250, 0.96);
-    --button-active-shadow: 0 1px 4px rgba(60, 90, 75, 0.08);
-    --button-active-transform: translateY(0);
     --button-focus-ring-color: var(--color-text-primary);
-    --button-primary-color: var(--color-text-inverse);
-    --button-primary-bg: linear-gradient(135deg, var(--color-primary-start) 0%, var(--color-primary-end) 100%);
-    --button-primary-border-color: transparent;
-    --button-primary-shadow: 0 4px 15px rgba(90, 154, 112, 0.25);
-    --button-primary-hover-bg: linear-gradient(135deg, var(--color-primary-hover-start) 0%, var(--color-primary-hover-end) 100%);
-    --button-primary-hover-shadow: 0 6px 20px rgba(90, 154, 112, 0.3);
-    --button-primary-active-bg: linear-gradient(135deg, var(--color-primary-active-start) 0%, var(--color-primary-active-end) 100%);
-    --button-primary-active-shadow: 0 2px 10px rgba(90, 154, 112, 0.25);
 
     /* Spacing Scale - 8px base */
     --space-1: 4px;
@@ -477,141 +450,7 @@ body#mainpane {
 
 /* -------------------------[ Miscellaneous conveniences ]--- */
 
-input.button,
-input[type="submit"],
-input[type="button"] {
-    height: auto;
-    width: auto;
-    cursor: pointer;
-}
-
-/* チェックボックス - モヒートパレット準拠
-   通常のチェックボックス（トグルスイッチではない） */
-input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    width: 18px;
-    height: 18px;
-    box-sizing: border-box;
-    background: linear-gradient(180deg, #FDFDFB 0%, #FAFFF4 100%);
-    border: 2px solid #CBEEC5;
-    border-radius: var(--radius-sm);
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.9), 0 2px 4px rgba(90, 154, 94, 0.08);
-    transition: all var(--transition-fast);
-    cursor: pointer;
-    vertical-align: middle;
-}
-
-input[type="checkbox"]::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 6px;
-    width: 5px;
-    height: 9px;
-    border: solid #5A9A5E;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg) scale(0);
-    opacity: 0;
-    transition: transform var(--transition-fast), opacity var(--transition-fast);
-}
-
-input[type="checkbox"]:checked {
-    background: linear-gradient(135deg, #CBEEC5 0%, #B6E7B3 100%);
-    border-color: #B6E7B3;
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.7), 0 2px 6px rgba(90, 154, 94, 0.15);
-}
-
-input[type="checkbox"]:checked::after {
-    transform: rotate(45deg) scale(1);
-    opacity: 1;
-}
-
-input[type="checkbox"]:hover {
-    border-color: #B6E7B3;
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.9), 0 3px 8px rgba(90, 154, 94, 0.12);
-}
-
-input[type="checkbox"]:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
-}
-
-input[type="checkbox"]:disabled {
-    background: var(--gray-200);
-    border-color: var(--gray-300);
-    cursor: not-allowed;
-}
-
-input[type="checkbox"]:disabled::after {
-    border-color: var(--gray-400);
-}
-
 /* -------------------------[ Radio Buttons - ラジオボタン ]--- */
-/* ラジオボタン - モヒートパレット準拠 */
-input[type="radio"] {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    width: 18px;
-    height: 18px;
-    box-sizing: border-box;
-    background: linear-gradient(180deg, #FDFDFB 0%, #FAFFF4 100%);
-    border: 2px solid #CBEEC5;
-    border-radius: var(--radius-full);
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.9), 0 2px 4px rgba(90, 154, 94, 0.08);
-    transition: all var(--transition-fast);
-    cursor: pointer;
-    vertical-align: middle;
-    margin: 0 6px 0 0;
-}
-
-input[type="radio"]::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 8px;
-    height: 8px;
-    background: transparent;
-    border-radius: var(--radius-full);
-    transform: translate(-50%, -50%) scale(0);
-    transition: transform var(--transition-fast), background var(--transition-fast);
-}
-
-input[type="radio"]:checked {
-    background: linear-gradient(180deg, #FDFDFB 0%, #F7FFDE 100%);
-    border-color: #B6E7B3;
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.8), 0 3px 6px rgba(90, 154, 94, 0.12);
-}
-
-input[type="radio"]:checked::after {
-    background: linear-gradient(135deg, #8DC78A 0%, #5A9A5E 100%);
-    transform: translate(-50%, -50%) scale(1);
-    box-shadow: 0 1px 3px rgba(90, 154, 94, 0.3);
-}
-
-input[type="radio"]:hover {
-    border-color: #B6E7B3;
-    box-shadow: inset 0 1px 0 rgba(253, 253, 251, 0.9), 0 3px 8px rgba(90, 154, 94, 0.1);
-}
-
-input[type="radio"]:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
-}
-
-input[type="radio"]:disabled {
-    background: var(--gray-200);
-    border-color: var(--gray-300);
-    cursor: not-allowed;
-}
-
-input[type="radio"]:disabled::after {
-    background: var(--gray-400);
-}
-
 /* ============================================================================
    7. Layout Components - Sections, Headers, Bodies
    Used in: Content areas, settings pages, form sections
@@ -683,15 +522,6 @@ html body.evo-shell .tree-toolbar {
 
 .grid a:hover {
     color: var(--color-primary);
-}
-
-/* Grid checkbox styling */
-.grid input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: var(--color-primary);
-    cursor: pointer;
-    border-radius: var(--radius-sm);
 }
 
 /* Status badges for resource list */

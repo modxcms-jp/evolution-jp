@@ -1,0 +1,42 @@
+/*
+ * チェックボックス・トグル・ラジオ。画面の HTML は素の input のまま、daisyUI の部品として描く。
+ * 単独でオン・オフする欄はトグル、まとめて並べる欄（表の中・name が [] で終わるもの・「すべて選択」・.check-list の中）はチェックボックス。
+ */
+@layer evo-components {
+    input[type="checkbox"]:not([class*="d-"], [name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
+        @apply d-toggle d-toggle-sm;
+    }
+
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *) {
+        @apply d-checkbox d-checkbox-xs;
+    }
+
+    input[type="radio"]:not([class*="d-"]) {
+        @apply d-radio d-radio-xs;
+    }
+
+    /* Preflight を読まないので、枠を大きさに含める指定をつまみとチェックの印にも足す */
+    input:is([type="checkbox"], [type="radio"]):not([class*="d-"])::before {
+        box-sizing: border-box;
+    }
+
+    /* 文字の横に置いたとき、縦の真ん中でそろえる */
+    input:is([type="checkbox"], [type="radio"]):not([class*="d-"]) {
+        box-sizing: border-box;
+        margin: 0 4px 0 0;
+        vertical-align: middle;
+        /* 選んでいないときの枠。daisyUI の 20% では、白い地で見分けにくい */
+        --d-input-color: color-mix(in srgb, var(--color-text-primary, #333) 55%, transparent);
+    }
+
+    input[type="checkbox"]:not([class*="d-"]):is(:checked, :indeterminate),
+    input[type="radio"]:not([class*="d-"]):checked {
+        --d-input-color: var(--color-primary);
+        color: var(--color-primary);
+    }
+
+    /* チェックボックスは地を塗るので、印は地の上の文字の色にする */
+    input[type="checkbox"]:not([class*="d-"]):is([name$="[]"], [data-select-all], :is(.grid, .data-table, .check-list) *):is(:checked, :indeterminate) {
+        color: var(--color-primary-content);
+    }
+}

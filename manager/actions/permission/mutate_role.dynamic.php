@@ -166,7 +166,7 @@ if ($posted && to_intvar($posted['id'] ?? 0) === $role) {
         );
     }
 </script>
-<form action="index.php?a=36" method="post" name="userform" class="role-form" enctype="multipart/form-data">
+<form action="index.php?a=36" method="post" name="userform" class="check-list role-form" enctype="multipart/form-data">
     <input type="hidden" name="mode" value="<?= hsc(EvoFormFlow::mode('role')) ?>">
     <input type="hidden" name="id" value="<?= $role ?>">
 

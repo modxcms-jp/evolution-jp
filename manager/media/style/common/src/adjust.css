@@ -1,7 +1,8 @@
 /* daisyUI の部品を、管理画面に合わせる直し。ここは短く保つ */
 @layer utilities {
     /* Preflight を読まないので、余白と枠を幅に含める指定をここで足す */
-    :is([class^="d-"], [class*=" d-"]) {
+    :is([class^="d-"], [class*=" d-"]),
+    :is([class^="d-"], [class*=" d-"])::before {
         box-sizing: border-box;
     }
 

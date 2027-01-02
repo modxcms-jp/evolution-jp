@@ -84,13 +84,6 @@
     --control-focus-border-color: var(--color-link);
     --control-focus-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 25%, transparent);
     --button-radius: var(--radius-field);
-    --button-font-weight: 600;
-    --button-color: var(--color-base-content);
-    --button-bg: var(--color-base-200);
-    --button-border-width: var(--border);
-    --button-border-color: var(--color-border-default);
-    --button-hover-bg: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-200));
-    --button-active-bg: color-mix(in oklab, var(--color-base-content) 14%, var(--color-base-200));
     --button-focus-ring-color: var(--color-link);
     --readonly-bg: var(--color-base-300);
     --mutate-field-title-color: var(--color-base-content);
@@ -171,7 +164,6 @@
     --actions-shadow: 0 1px 3px rgb(0 0 0 / .1);
     --actions-radius: var(--radius-box);
     --actions-and-color: var(--color-text-muted);
-    --actions-disabled-color: var(--gray-500);
 
     /* 表 */
     --color-thead-bg: var(--color-base-200);
@@ -202,11 +194,6 @@
 /* 見出しの色。共通の CSS は暗い色を混ぜるので、暗い配色では沈む */
 .dashboard-card[data-dashboard-card="welcome"] {
     --welcome-deep: var(--color-link);
-}
-
-/* 削除など、取り消せない操作 */
-.actionButtons :is(#delete a, #deletedraft a, a[onclick^="delete"], a[data-doc-action="delete"]) {
-    color: var(--color-error);
 }
 
 /* アイコンの画像には印の class が無いので、共通の画像の置き場所で見分ける */

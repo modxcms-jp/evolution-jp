@@ -232,7 +232,7 @@ function userFormPasswordRow(string $state, array $o = []): string
                         <span><?= $lengthText(EvoPasswordPolicy::GENERATE_MIN) ?></span>
                         <span><?= $lengthText(EvoPasswordPolicy::GENERATE_MAX) ?></span>
                     </div>
-                    <div class="password-setting-classes">
+                    <div class="password-setting-classes check-list">
                         <label><input type="checkbox" data-password-class="symbols" /><?= lang('password_class_symbols') ?></label>
                         <label><input type="checkbox" data-password-class="upper" checked /><?= lang('password_class_upper') ?></label>
                         <label><input type="checkbox" data-password-class="digits" checked /><?= lang('password_class_digits') ?></label>

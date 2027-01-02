@@ -1,5 +1,5 @@
 /*
- * ボタン列（ul.actionButtons）の並びと、右上の操作ボタンの帯（#actions）の共通の決まり。ボタンそのものの見た目は forms.css、帯の地・枠・影・角は selection-dock.css（テーマの --actions-*）が決める。
+ * ボタン列（ul.actionButtons）の並びと、右上の操作ボタンの帯（#actions）の共通の決まり。ボタンそのものの見た目は src/buttons.css、帯の地・枠・影・角は selection-dock.css（テーマの --actions-*）が決める。
  * 項目は flex で横に並べ、間は gap で作る（項目の間の幅はテーマが --action-buttons-gap で決める）。
  * 値の違うテーマは、同じセレクタの規則をテーマに書いて上書きする（層の外なので必ず勝つ）。
  */
@@ -50,15 +50,6 @@
         margin: 0 2px 0 5px;
         color: var(--actions-and-color, #3b454f);
         font-weight: bold;
-    }
-
-    .actionButtons a.disabled {
-        padding: 2px 4px;
-        border: 1px solid var(--color-border-default, #ccc);
-        background-color: var(--color-surface, #fff);
-        color: var(--actions-disabled-color, var(--gray-700, #777));
-        cursor: default;
-        pointer-events: none;
     }
 
     /* 下書きを開くボタン */

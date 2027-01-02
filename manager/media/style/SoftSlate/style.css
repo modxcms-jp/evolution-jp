@@ -115,9 +115,6 @@
     --color-border-focus: #5689b8;
 
     /* Danger - 削除など取り消せない操作 */
-    --color-danger: #b42318;
-    --color-danger-border: #e0b4ae;
-    --color-danger-bg-hover: #fdf1f0;
 
     /* Component Colors - Navigation */
 
@@ -142,8 +139,6 @@
 
     /* Component Colors - Neutral Buttons */
     --color-neutral-button-start: #f1f4f6;
-    --color-neutral-button-hover-end: #e6ecef;
-    --color-neutral-button-active-start: #dbe3e7;
     --color-neutral-button-border: #b9c4c9;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
@@ -155,27 +150,9 @@
     --control-focus-border-color: var(--color-border-focus);
     --control-focus-bg: var(--color-surface);
     --control-focus-shadow: 0 0 0 2px rgba(74, 123, 167, 0.2);
-    --button-padding-x: var(--space-3);
     --button-radius: var(--radius-md);
-    --button-font-size: 1em;
-    --button-font-weight: 700;
-    --button-color: var(--color-heading);
-    --button-bg: var(--color-surface);
-    --button-border-width: var(--border-thin);
-    --button-border-color: #c3ccd4;
-    --button-transition: background-color var(--transition-fast), border-color var(--transition-fast);
-    --button-hover-border-color: var(--color-neutral-button-border);
-    --button-hover-bg: #f0f3f6;
-    --button-active-bg: var(--color-neutral-button-active-start);
     --button-focus-ring-color: var(--color-focus);
     /* 主ボタンのホバーは明るい青に変えず、同じスレートを一段濃くする */
-    --button-primary-color: var(--color-text-inverse);
-    --button-primary-bg: var(--color-primary);
-    --button-primary-border-color: var(--color-primary-end);
-    --button-primary-hover-bg: var(--color-primary-hover-start);
-    --button-primary-active-bg: var(--color-primary-active-start);
-    --button-primary-hover-border-color: var(--color-primary-hover-end);
-    --button-primary-active-border-color: var(--color-primary-active-end);
 
     /* Component Colors - Draft/Unpublished */
     --color-draft-start: #faf1d4;
@@ -287,18 +264,6 @@ body#mainpane {
    Used in: All pages for common utilities
    ============================================================================ */
 
-input.checkbox,
-input.radio,
-input.button,
-input[type="checkbox"],
-input[type="radio"],
-input[type="submit"],
-input[type="button"] {
-    height: auto !important;
-    width: auto !important;
-    cursor: pointer;
-}
-
 /* -------------------------[ Misc stuff ]--- */
 
 .rtl .sectionHeader {
@@ -400,25 +365,6 @@ body.evo-shell #evoShellModalFooter #actions {
 .rtl #actions {
     left: 10px;
     text-align: left;
-}
-
-/* 削除系。取り消せない操作なので赤い文字と枠で示す。
-   リソースは li#delete / li#deletedraft、エレメントやユーザーは onclick="delete…();"、一覧と詳細の文書は data-doc-action="delete" のボタン */
-.actionButtons #delete a,
-.actionButtons #deletedraft a,
-.actionButtons a[onclick^="delete"],
-.actionButtons a[data-doc-action="delete"] {
-    color: var(--color-danger);
-    border-color: var(--color-danger-border);
-}
-
-.actionButtons #delete a:hover,
-.actionButtons #deletedraft a:hover,
-.actionButtons a[onclick^="delete"]:hover,
-.actionButtons a[data-doc-action="delete"]:hover {
-    color: var(--color-danger);
-    border-color: var(--color-danger);
-    background-color: var(--color-danger-bg-hover);
 }
 
 /* ============================================================================

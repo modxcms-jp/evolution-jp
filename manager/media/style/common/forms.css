@@ -1,5 +1,5 @@
 /*
- * 管理画面のフォーム部品（入力欄・セレクト・ボタン）の共通の決まり。値はテーマが :root の変数で決める。
+ * 管理画面のフォーム部品（入力欄・セレクト）の共通の決まり。値はテーマが :root の変数で決める。
  * 層（@layer）に入れた規則は、層の外の規則（テーマ・shell.css・画面の <style>）に必ず負ける。
  * 層の順番をここで宣言するので、テーマより先に読む（manager_theme_stylesheets()）。
  * 決まりと変数の一覧は assets/docs/theme-variables.md の「フォーム部品」。
@@ -66,80 +66,6 @@
 }
 
 @layer evo-components {
-    /* ボタンは class="button"、主ボタンは .primary。.actionButtons の中の a・button と、input[type=submit|button|reset] も同じ。
-       .actionButtons の中では li.primary a、a.primary、a.default も主ボタン */
-    :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])) {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        box-sizing: border-box;
-        min-height: var(--control-height, 32px);
-        margin: 0;
-        padding: 0 var(--button-padding-x, 12px);
-        border: var(--button-border-width, 0) solid var(--button-border-color, transparent);
-        border-radius: var(--button-radius, 4px);
-        background: var(--button-bg, var(--color-neutral-button-start, #f1f4f6));
-        box-shadow: var(--button-shadow, none);
-        -webkit-backdrop-filter: var(--button-backdrop-filter, none);
-        backdrop-filter: var(--button-backdrop-filter, none);
-        color: var(--button-color, #444);
-        font-family: inherit;
-        font-size: var(--button-font-size, 1em);
-        font-weight: var(--button-font-weight, 700);
-        line-height: 1.2;
-        text-decoration: none;
-        text-shadow: none;
-        white-space: nowrap;
-        vertical-align: middle;
-        cursor: pointer;
-        transition: var(--button-transition, none);
-    }
-
-    :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])):hover {
-        border-color: var(--button-hover-border-color, var(--button-border-color, transparent));
-        background: var(--button-hover-bg, var(--color-neutral-button-hover-end, #e6ecef));
-        box-shadow: var(--button-hover-shadow, var(--button-shadow, none));
-        color: var(--button-hover-color, var(--button-color, #444));
-        transform: var(--button-hover-transform, none);
-    }
-
-    :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])):active {
-        background: var(--button-active-bg, var(--color-neutral-button-active-start, #dbe3e7));
-        box-shadow: var(--button-active-shadow, var(--button-shadow, none));
-        transform: var(--button-active-transform, none);
-    }
-
-    :is(.button, .actionButtons :is(a, button), input:is([type="submit"], [type="button"], [type="reset"])):focus-visible {
-        outline: 2px solid var(--button-focus-ring-color, var(--color-text-primary, #333));
-        outline-offset: 2px;
-    }
-
-    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) {
-        border-color: var(--button-primary-border-color, transparent);
-        font-weight: var(--button-primary-font-weight, var(--button-font-weight, 700));
-        background: var(--button-primary-bg, var(--color-primary, #375665));
-        box-shadow: var(--button-primary-shadow, none);
-        color: var(--button-primary-color, var(--color-text-inverse, #fff));
-    }
-
-    /* 灰色の線のアイコンは濃い地に沈むので、白くする */
-    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)) img {
-        filter: brightness(0) invert(1);
-    }
-
-    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):hover {
-        border-color: var(--button-primary-hover-border-color, var(--button-primary-border-color, transparent));
-        background: var(--button-primary-hover-bg, var(--color-primary-hover-start, var(--color-primary, #375665)));
-        box-shadow: var(--button-primary-hover-shadow, var(--button-primary-shadow, none));
-        color: var(--button-primary-color, var(--color-text-inverse, #fff));
-    }
-
-    :is(.button.primary, .actionButtons :is(li.primary a, a.primary, a.default)):active {
-        border-color: var(--button-primary-active-border-color, var(--button-primary-border-color, transparent));
-        background: var(--button-primary-active-bg, var(--color-primary-active-start, var(--color-primary, #375665)));
-        box-shadow: var(--button-primary-active-shadow, var(--button-primary-shadow, none));
-    }
-
     /* 編集画面（form#mutate）の欄の既定の幅。層の中なので、層の外の幅の規則（設定の表の .settings-table td input[type=text]、
        日付の欄の input.DatePicker など）が、詳細度に関係なく先に効く。テーマは幅を決めない */
     form#mutate :is(

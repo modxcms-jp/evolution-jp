@@ -74,9 +74,6 @@
     --color-heading: #1f3445;
 
     /* Danger - 削除など取り消せない操作 */
-    --color-danger: #b42318;
-    --color-danger-border: #e4b4ae;
-    --color-danger-bg-hover: #fdf1f0;
 
     /* Component Colors - Sections (白いカード + ごく薄い枠と影) */
     --color-section-header-text: var(--color-heading);
@@ -110,8 +107,6 @@
 
     /* Component Colors - Neutral Buttons */
     --color-neutral-button-start: #f1f4f6;
-    --color-neutral-button-hover-end: #e6ecef;
-    --color-neutral-button-active-start: #dbe3e7;
     --color-neutral-button-border: #b9c4c9;
 
     /* フォーム部品の寸法（common/forms.css が読む） */
@@ -121,31 +116,9 @@
     --control-bg: var(--color-surface);
     --control-focus-border-color: var(--color-primary-start);
     --control-focus-shadow: 0 0 0 2px rgba(14, 47, 71, 0.18);
-    --button-padding-x: var(--space-3);
     --button-radius: var(--radius-md);
-    --button-font-weight: 700;
-    --button-color: var(--color-secondary-hover-text);
-    --button-bg: var(--color-surface);
-    --button-border-width: 1px;
-    --button-border-color: var(--color-input-border);
-    --button-shadow: var(--shadow-sm);
-    --button-transition: background var(--transition-fast), color var(--transition-fast),
-        box-shadow var(--transition-fast), border-color var(--transition-fast);
-    --button-hover-color: var(--color-heading);
-    --button-hover-bg: #f3f6f8;
-    --button-hover-border-color: var(--color-neutral-button-border);
-    --button-active-bg: var(--color-neutral-button-active-start);
-    --button-active-shadow: none;
     --button-focus-ring-color: var(--color-accent);
     /* 主ボタンは、上部ナビのネイビーに合わせた濃い青 */
-    --button-primary-color: var(--color-text-inverse);
-    --button-primary-bg: var(--color-primary);
-    --button-primary-border-color: var(--color-primary);
-    --button-primary-shadow: none;
-    --button-primary-hover-bg: var(--color-primary-hover-start);
-    --button-primary-active-bg: var(--color-primary-active-start);
-    --button-primary-hover-border-color: var(--color-primary-hover-end);
-    --button-primary-active-border-color: var(--color-primary-active-end);
 
     /* Component Colors - Draft Mode */
     --color-draft-start: #faf1d4;
@@ -290,69 +263,6 @@ body#mainpane {
 
 /* -------------------------[ Miscellaneous conveniences ]--- */
 
-input.button,
-input[type="submit"],
-input[type="button"] {
-    height: auto;
-    width: auto;
-    cursor: pointer;
-}
-
-input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    width: 30px;
-    height: 14px;
-    box-sizing: border-box;
-    background: var(--gray-400);
-    border-radius: var(--radius-full);
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
-    transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
-    vertical-align: middle;
-    cursor: pointer;
-}
-
-input[type="checkbox"]::after {
-    content: "";
-    position: absolute;
-    top: 1px;
-    left: 1px;
-    width: 12px;
-    height: 12px;
-    background: #fff;
-    border-radius: var(--radius-full);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-    transform: none;
-    transition: transform var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-input[type="checkbox"]:checked {
-    background: linear-gradient(90deg, var(--color-primary-start), var(--color-primary-end));
-    border-color: var(--color-primary-start);
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
-}
-
-input[type="checkbox"]:checked::after {
-    transform: translateX(14px);
-}
-
-input[type="checkbox"]:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px rgba(14, 47, 71, 0.18);
-}
-
-input[type="checkbox"]:disabled {
-    background: var(--gray-200);
-    border-color: var(--gray-300);
-    cursor: not-allowed;
-}
-
-input[type="checkbox"]:disabled::after {
-    background: var(--gray-100);
-    box-shadow: none;
-}
-
 /* ============================================================================
    7. Layout Components - Sections, Headers, Bodies
    Used in: Content areas, settings pages, form sections
@@ -478,25 +388,6 @@ li::marker {
 body.evo-shell #evoShellModalFooter #actions {
     border: none;
     box-shadow: none;
-}
-
-/* 削除系。取り消せない操作なので赤い文字と枠で示す。
-   リソースは li#delete / li#deletedraft、エレメントやユーザーは onclick="delete…();"、一覧と詳細の文書は data-doc-action="delete" のボタン */
-.actionButtons #delete a,
-.actionButtons #deletedraft a,
-.actionButtons a[onclick^="delete"],
-.actionButtons a[data-doc-action="delete"] {
-    color: var(--color-danger);
-    border-color: var(--color-danger-border);
-}
-
-.actionButtons #delete a:hover,
-.actionButtons #deletedraft a:hover,
-.actionButtons a[onclick^="delete"]:hover,
-.actionButtons a[data-doc-action="delete"]:hover {
-    color: var(--color-danger);
-    border-color: var(--color-danger);
-    background-color: var(--color-danger-bg-hover);
 }
 
 /* ============================================================================
