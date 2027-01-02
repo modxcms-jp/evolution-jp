@@ -1,0 +1,20 @@
+/* Daybreak。明るい配色と暗い配色を持つ、daisyUI のテーマ */
+@layer evo-base, evo-components, theme, base, components, utilities;
+
+/* Preflight は読まない（外部のモジュールの余白やリストまで消えるため）。
+   クラスは PHP から探さず、下の一覧だけを作る */
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* ページの地とスクロールは、シェルと橋渡し（bridge.css）が持つ */
+@plugin "daisyui" {
+    themes: false;
+    prefix: "d-";
+    exclude: rootcolor, rootscrolllock, rootscrollgutter, scrollbar;
+    logs: false;
+}
+
+@import "./schemes/light.css";
+@import "./schemes/dark.css";
+@import "./components.css";
+@import "./bridge.css";
+@import "./layout.css";

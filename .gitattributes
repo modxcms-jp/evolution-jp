@@ -17,6 +17,8 @@ CLAUDE.md export-ignore
 SECURITY.md export-ignore
 compose.yml export-ignore
 manager/docker/ export-ignore
+# テーマの style.css を作るもと（.github/scripts/build-manager-theme/）
+manager/media/style/*/src/ export-ignore
 # 開発用のテストと依存（PHPUnit）。配布 zip に入れない
 /tests/ export-ignore
 /vendor/ export-ignore

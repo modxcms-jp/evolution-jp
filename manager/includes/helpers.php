@@ -1658,7 +1658,17 @@ function manager_theme_css(string $theme): string
 }
 
 /**
+ * 管理画面の明るさ（設定 manager_color_scheme）。auto は OS の設定に従う
+ */
+function manager_color_scheme(): string
+{
+    $scheme = (string)evo()->config('manager_color_scheme');
+    return in_array($scheme, ['light', 'dark'], true) ? $scheme : 'auto';
+}
+
+/**
  * 管理画面のテーマの CSS を読む <link> を返す（common の共通の CSS と、テーマの style.css）。
+ * 明るさを固定しているときは、ページを描く前に <html> の data-theme に入れる（対応するテーマの CSS が読む）。
  * forms.css が @layer の順番を宣言するので、共通の CSS をテーマより先に読む。
  */
 function manager_theme_stylesheets()
@@ -1684,7 +1694,10 @@ function manager_theme_stylesheets()
         'media/style/common/spacing.css',
         'media/style/common/narrow.css',
     ];
-    $links = '';
+    $scheme = manager_color_scheme();
+    $links = $scheme === 'auto'
+        ? ''
+        : '<script>document.documentElement.dataset.theme = ' . js_literal($scheme) . ";</script>\n";
     foreach ($paths as $path) {
         // data-manager-theme は、テーマを替えるときに差し替える印（user-theme.js）
         $links .= '<link rel="stylesheet" type="text/css" href="' . hsc(manager_asset($path)) . '"'

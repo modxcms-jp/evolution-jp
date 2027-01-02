@@ -1,0 +1,22 @@
+name: Manager theme build check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  manager_theme_build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # コミットしてある style.css が、テーマの src/ から作ったものと同じかを確かめる（ubuntu-latest に入っている Node を使う）
+      - name: Check built stylesheet
+        run: |
+          (cd .github/scripts/build-manager-theme && npm ci --ignore-scripts --no-audit --no-fund)
+          node .github/scripts/build-manager-theme/build.mjs Daybreak --check

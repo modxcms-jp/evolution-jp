@@ -1,5 +1,7 @@
 // ヘッダーのユーザーのメニューの「テーマ」（manager/frames/menu.php）。選ぶと、ページを読み直さずにテーマの CSS を替え、自分の設定として保存する。
 // 項目は [data-theme-choice="<テーマの名前>"]（data-theme-css に CSS の URL）。開閉とキー操作は context-menu.js。
+// 「明るさ」も同じで、<html> の data-theme を替える（auto は属性なし。OS の設定に従う）。
+// テーマは、対応する明るさを :root の --evo-color-schemes（例: light dark）で知らせる。無ければ「明るさ」を出さない。
 // ページを読んだときに 1 回だけ動く（ヘッダーの読み直しでは動き直さない）
 (function () {
     'use strict';
@@ -86,4 +88,59 @@
             }
         });
     });
+
+    const root = document.documentElement;
+    let savedScheme = root.dataset.theme || 'auto';
+
+    function showScheme(name) {
+        if (name === 'auto') {
+            delete root.dataset.theme;
+        } else {
+            root.dataset.theme = name;
+        }
+        document.querySelectorAll('[data-color-scheme-choice]')
+            .forEach(el => el.setAttribute('aria-checked', String(el.dataset.colorSchemeChoice === name)));
+        document.dispatchEvent(new CustomEvent('evo:themechange'));
+    }
+
+    function syncSchemeMenu() {
+        const item = document.querySelector('[aria-controls="evoColorSchemeMenu"]');
+        if (item) {
+            item.hidden = getComputedStyle(root).getPropertyValue('--evo-color-schemes').trim() === '';
+        }
+    }
+
+    document.addEventListener('click', function (event) {
+        const item = Evo.closest(event, '[data-color-scheme-choice]');
+        const name = item ? item.dataset.colorSchemeChoice : '';
+        if (!item || name === (root.dataset.theme || 'auto')) {
+            return;
+        }
+        const failed = item.parentElement.dataset.failed;
+        showScheme(name);
+        queue = queue.then(() => Evo.post('index.php?a=1&f=theme', {color_scheme: name}))
+            .then(response => response.json())
+            .then(function (result) {
+                if (!result.ok) {
+                    throw new Error('color scheme save');
+                }
+                savedScheme = name;
+            })
+            .catch(function () {
+                EvoContextMenu.hide('evoUserMenu');
+                EvoDialog.alert(Evo.escapeHtml(failed), '', null, {icon: 'warning'});
+                // あとから別の明るさを選んでいたら、そちらを残す
+                if ((root.dataset.theme || 'auto') === name) {
+                    showScheme(savedScheme);
+                }
+            });
+    });
+
+    // OS の明るさが変わったら、テーマの色を写している JS（shell.js）に取り直させる
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        document.dispatchEvent(new CustomEvent('evo:themechange'));
+    });
+    document.addEventListener('evo:themechange', syncSchemeMenu);
+    document.addEventListener('evo:menuready', syncSchemeMenu);
+    document.addEventListener('DOMContentLoaded', syncSchemeMenu);
 })();

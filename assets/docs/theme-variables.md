@@ -4,7 +4,7 @@
 
 共通部（`manager/media/style/common/shell.css`、`manager/media/script/evo-dialog.js`、ファイルブラウザ、日付ピッカー）は、テーマの中身を知らない。テーマが `:root` で定義する下の変数だけを頼りに色を決める。変数の名前と意味が、テーマと共通部の約束（契約）になる。
 
-色の変数のほかに、送信中の見た目を選ぶ変数（`--evo-submitting-style`）もこの文書で扱う（「送信中の見た目」の節を参照）。
+色の変数のほかに、送信中の見た目を選ぶ変数（`--evo-submitting-style`）と、対応する明るさを知らせる変数（`--evo-color-schemes`）もこの文書で扱う（「送信中の見た目」「明るさ（ライト・ダーク）」の節を参照）。
 
 余白の変数（`--space-*`）と、ブロックの縦の間の決まりは [theme-spacing.md](theme-spacing.md) を参照する。
 
@@ -50,6 +50,24 @@
 - 押したボタンが決まらない送信（見えない送信ボタンを使う Enter、スクリプトからの送信など）は、半透明だけになる
 - 同梱テーマの割り当て: `spinner` は AuroraFlow・SoftSlate、`stripes` は RubberWhite・RevoClassic、`dots` は SakuraFlow・AromaHop
 - RevoStyle は凍結のため未指定（見た目は変わらない。[theme-spacing.md](theme-spacing.md) の「対象外のテーマ」を参照）
+
+## 明るさ（ライト・ダーク）
+
+設定 `manager_color_scheme`（`auto`・`light`・`dark`。既定は `auto`。サイト・ユーザー・プロフィールで選べる）は、テーマとは別に持つ。
+
+- `manager_theme_stylesheets()` が、`light` / `dark` のときだけ `<html data-theme="light|dark">` を付ける。`auto` は属性を付けないので、テーマの CSS が `prefers-color-scheme` で決める
+- 対応するテーマは、`:root` に `--evo-color-schemes: light dark` を書く。書かないテーマでは、ユーザーのメニューに「明るさ」を出さない（設定の値は残る）
+- 対応するテーマは、配色ごとに `color-scheme` も指定する。共通の CSS と `evo-dialog.js` は、半透明の地の後ろに敷く色に、明るさに従うシステムの色（`Canvas`・`CanvasText`）を使う
+- 明るさを替えたときと、`auto` で OS の設定が変わったときは、`document` に `evo:themechange` を送る（テーマを替えたときと同じ）
+
+### daisyUI を使うテーマ（Daybreak）
+
+`Daybreak/style.css` は `Daybreak/src/` から作ったファイルで、手で直さない。作り方は `.github/scripts/build-manager-theme/build.mjs` の冒頭。
+
+- `src/schemes/`: 配色の値だけ（daisyUI のテーマの書式）。配色を足すときはここにファイルを足す
+- `src/bridge.css`: 配色を、この文書の変数へ渡す。明るさで分けない
+- `src/components.css`: 使う daisyUI の部品の一覧。クラスには `d-` が付く（`h2.tab`・`table.grid` などと名前がぶつかるため）。一覧に無いクラスは CSS に入らない
+- `src/layout.css`: 部品の並べ方（手で書く CSS）
 
 ## 書き方
 

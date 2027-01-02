@@ -1,0 +1,11 @@
+/* 部品の並べ方。daisyUI は部品の見た目だけを持つので、画面の中の並びはここに書く */
+.editor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.editor-actions > * {
+    margin: 0;
+}

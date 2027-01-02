@@ -1,0 +1,14 @@
+/* 暗い配色。daisyUI の dark をもとに、エラーの色を文字としても読める明るさにしたもの */
+@plugin "daisyui/theme" {
+    name: "dark";
+    prefersdark: true;
+    color-scheme: dark;
+    themecontroller: false;
+    --color-error: oklch(74% 0.16 20);
+    --color-error-content: oklch(20% 0.05 20);
+    /* 共通のアイコンの線は明るい地に合わせた濃い灰色なので、明るくする */
+    --icon-filter: brightness(1.35) saturate(.8);
+    --radius-selector: 0.25rem;
+    --size-field: 0.21875rem;
+    --size-selector: 0.21875rem;
+}

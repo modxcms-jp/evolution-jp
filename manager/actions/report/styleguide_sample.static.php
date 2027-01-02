@@ -19,6 +19,10 @@ if ($theme !== '') {
     // アイコンの画像（style('icons_*')）も、そのテーマのものにする
     include MODX_MANAGER_PATH . 'media/style/' . $theme . '/style.php';
 }
+$scheme = get_choicevar('scheme', array_keys(EvoSettingsForm::colorSchemes()), '');
+if ($scheme !== '') {
+    evo()->setConfig('manager_color_scheme', $scheme);
+}
 $proposal = get_boolvar('proposal');
 // 本文の文字の大きさ（見本の中だけで --font-size-base を差し替える）
 $font = get_choicevar('font', ['12', '13', '14'], '');

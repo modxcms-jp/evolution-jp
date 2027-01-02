@@ -34,6 +34,13 @@ $current = (string)evo()->config('manager_theme');
                     <?php } ?>
                 </select>
             </label>
+            <label><?= lang('color_scheme') ?>
+                <select id="styleguideScheme">
+                    <?php foreach (EvoSettingsForm::colorSchemes() as $name => $label) { ?>
+                        <option value="<?= hsc($name) ?>"<?= $name === manager_color_scheme() ? ' selected' : '' ?>><?= hsc($label) ?></option>
+                    <?php } ?>
+                </select>
+            </label>
             <label><?= lang('styleguide_font') ?>
                 <select id="styleguideFont">
                     <option value=""><?= lang('styleguide_font_theme') ?></option>
@@ -59,6 +66,7 @@ $current = (string)evo()->config('manager_theme');
 <script>
     (function () {
         const theme = document.getElementById('styleguideTheme');
+        const scheme = document.getElementById('styleguideScheme');
         const view = document.getElementById('styleguideView');
         const font = document.getElementById('styleguideFont');
         const frames = document.getElementById('styleguideFrames');
@@ -83,7 +91,8 @@ $current = (string)evo()->config('manager_theme');
                 const caption = document.createElement('figcaption');
                 caption.textContent = labels[kind];
                 const iframe = document.createElement('iframe');
-                iframe.src = 'index.php?a=202&theme=' + encodeURIComponent(theme.value) + (kind === 'proposal' ? '&proposal=1' : '')
+                iframe.src = 'index.php?a=202&theme=' + encodeURIComponent(theme.value)
+                    + '&scheme=' + encodeURIComponent(scheme.value) + (kind === 'proposal' ? '&proposal=1' : '')
                     + (font.value ? '&font=' + encodeURIComponent(font.value) : '');
                 iframe.addEventListener('load', function () {
                     fit(iframe);
@@ -96,6 +105,7 @@ $current = (string)evo()->config('manager_theme');
         }
 
         theme.addEventListener('change', render);
+        scheme.addEventListener('change', render);
         view.addEventListener('change', render);
         font.addEventListener('change', render);
         render();

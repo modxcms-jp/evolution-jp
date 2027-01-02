@@ -42,6 +42,13 @@ if (manager()->canOpenRoute(1, 'theme')) {
         );
     }
     $userMenu->addSubmenu(lang('user_theme'), $themeMenu, ['data-failed' => lang('user_theme_failed')]);
+
+    // 明るさ。対応しないテーマのあいだは、user-theme.js が項目を隠す
+    $schemeMenu = new ContextMenu('evoColorSchemeMenu', 160);
+    foreach (EvoSettingsForm::colorSchemes() as $name => $label) {
+        $schemeMenu->addChoice($label, $name === manager_color_scheme(), ['data-color-scheme-choice' => $name]);
+    }
+    $userMenu->addSubmenu(lang('color_scheme'), $schemeMenu, ['data-failed' => lang('color_scheme_failed')]);
 }
 $userMenu->addLink(lang('logout'), 'index.php?a=8', ['data-evo-post' => 'full']);
 $userMenu->addSeparator();
@@ -77,5 +84,5 @@ $headerIcon = static function (string $name): string {
         </dialog>
         <input type="hidden" id="sessTokenInput" value="<?= md5(session_id()) ?>">
         <input type="hidden" id="sessUidInput" value="<?= (int) evo()->getLoginUserID() ?>">
-        <script>EvoSidebar.sync(); EvoCommandPalette.init();</script>
+        <script>EvoSidebar.sync(); EvoCommandPalette.init(); document.dispatchEvent(new CustomEvent('evo:menuready'));</script>
     </header>

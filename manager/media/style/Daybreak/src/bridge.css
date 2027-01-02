@@ -1,0 +1,219 @@
+/*
+ * 配色（schemes/）を、管理画面の共通の CSS が読む変数（assets/docs/theme-variables.md）へ渡す。
+ * 色は配色の変数だけで書き、明るい・暗いで分けない。
+ * --color-primary・--color-success・--color-warning・--color-error は、配色と共通の CSS で同じ名前なので書かない。
+ */
+:root {
+    --evo-submitting-style: spinner;
+    --evo-color-schemes: light dark;
+
+    --font-size-base: 12px;
+    --page-padding-x: 16px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 28px;
+    --space-8: 32px;
+    --radius-sm: 2px;
+    --radius-md: var(--radius-field);
+    --radius-lg: var(--radius-box);
+    --radius-full: 50%;
+    --border-thin: var(--border);
+    --border-medium: 2px;
+    --shadow-md: 0 2px 4px rgb(0 0 0 / .1);
+    --shadow-xl: 0 8px 16px rgb(0 0 0 / .2);
+
+    /* 文字の色と地の色の間の段。暗い配色では向きがひとりでに逆になる */
+    --gray-50: color-mix(in oklab, var(--color-base-content) 3%, var(--color-base-100));
+    --gray-100: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-100));
+    --gray-200: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
+    --gray-500: color-mix(in oklab, var(--color-base-content) 62%, var(--color-base-100));
+    --gray-600: color-mix(in oklab, var(--color-base-content) 66%, var(--color-base-100));
+    --gray-700: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --gray-900: var(--color-base-content);
+
+    /* 面・文字・枠 */
+    --color-background-page: var(--color-base-200);
+    --color-surface: var(--color-base-100);
+    --color-text-primary: var(--color-base-content);
+    --color-text-muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
+    --color-text-subtle: var(--color-text-muted);
+    --color-text-inverse: var(--color-primary-content);
+    --color-border-default: color-mix(in oklab, var(--color-base-content) 20%, var(--color-base-100));
+    --color-border-light: color-mix(in oklab, var(--color-base-content) 10%, var(--color-base-100));
+    --color-link: color-mix(in oklab, var(--color-primary) 62%, var(--color-base-content));
+    --color-link-hover: color-mix(in oklab, var(--color-primary) 40%, var(--color-base-content));
+
+    /* 主な操作 */
+    --color-primary-start: var(--color-primary);
+    --color-primary-end: var(--color-primary);
+    --color-primary-hover-start: color-mix(in oklab, var(--color-primary) 90%, #000);
+    --color-primary-hover-end: var(--color-primary-hover-start);
+    --color-primary-active-start: color-mix(in oklab, var(--color-primary) 82%, #000);
+    --color-primary-active-end: var(--color-primary-active-start);
+
+    /* 控えめな操作 */
+    --color-secondary-start: transparent;
+    --color-secondary-border: var(--color-border-default);
+    --color-secondary-text: var(--color-text-muted);
+    --color-secondary-hover-start: transparent;
+    --color-secondary-hover-end: transparent;
+    --color-secondary-hover-text: var(--color-base-content);
+
+    /* 状態 */
+    --color-success-bg: color-mix(in oklab, var(--color-success) 10%, var(--color-base-100));
+    --color-success-light: color-mix(in oklab, var(--color-success) 45%, var(--color-base-100));
+    --color-error-bg: color-mix(in oklab, var(--color-error) 10%, var(--color-base-100));
+    --color-error-light: var(--color-error);
+    --color-draft-start: color-mix(in oklab, var(--color-warning) 14%, var(--color-base-100));
+    --color-draft-end: color-mix(in oklab, var(--color-warning) 22%, var(--color-base-100));
+    --color-row-highlight: var(--color-border-default);
+    --overhead-warning-color: var(--color-error);
+    --access-private-color: var(--color-error);
+    --disabled-plugin-color: var(--gray-500);
+    --label-disabled-color: var(--gray-500);
+    --resource-description-color: var(--color-text-muted);
+
+    /* 入力欄とボタン */
+    --control-radius: var(--radius-field);
+    --control-border: var(--border) solid var(--color-border-default);
+    --control-bg: var(--color-base-100);
+    --control-focus-border-color: var(--color-primary);
+    --control-focus-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 25%, transparent);
+    --button-radius: var(--radius-field);
+    --button-font-weight: 600;
+    --button-color: var(--color-base-content);
+    --button-bg: var(--color-base-200);
+    --button-border-width: var(--border);
+    --button-border-color: var(--color-border-default);
+    --button-hover-bg: color-mix(in oklab, var(--color-base-content) 9%, var(--color-base-200));
+    --button-active-bg: color-mix(in oklab, var(--color-base-content) 14%, var(--color-base-200));
+    --button-focus-ring-color: var(--color-link);
+    --readonly-bg: var(--color-base-300);
+    --mutate-field-title-color: var(--color-base-content);
+    --comment-color: var(--color-text-muted);
+
+    /* ページの見出し */
+    --page-title-padding: 8px 0;
+    --page-title-draft-bg: var(--color-draft-start);
+
+    /* ヘッダー */
+    --topnav-link-color: var(--color-base-content);
+    --topnav-link-hover-color: var(--color-base-content);
+    --topnav-link-hover-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    --topnav-item-radius: var(--radius-field);
+    --statusbar-text-color: var(--color-base-content);
+
+    /* ツリーと縦の帯 */
+    --tree-bg: var(--color-base-100);
+    --tree-pane-border: var(--border) solid var(--color-border-light);
+    --tree-node-color: var(--color-base-content);
+    --tree-node-radius: var(--radius-field);
+    --tree-published-color: var(--color-base-content);
+    --tree-unpublished-color: color-mix(in oklab, var(--color-warning) 70%, var(--color-base-content));
+    --tree-deleted-color: var(--color-error);
+    --tree-empty-color: var(--color-text-muted);
+    --tree-not-in-menu-color: var(--color-text-muted);
+    --tree-protected-color: var(--color-info);
+    --tree-button-radius: var(--radius-field);
+    --tree-button-hover-border-color: var(--color-border-default);
+    --tree-floater-border-color: var(--color-border-default);
+    --activity-bar-bg: var(--color-base-200);
+
+    /* メニュー */
+    --context-menu-border-color: var(--color-border-default);
+    --context-menu-radius: var(--radius-box);
+    --context-menu-title-bg: var(--color-base-200);
+    --context-menu-title-color: var(--color-base-content);
+    --context-menu-title-text-shadow: none;
+    --context-menu-item-radius: var(--radius-field);
+    --context-menu-item-hover-bg: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    --context-menu-item-hover-border-color: transparent;
+    --context-menu-item-disabled-color: var(--gray-500);
+    --context-menu-separator: var(--color-border-light);
+
+    /* セクション */
+    --color-section-header-text: var(--color-base-content);
+    --color-section-header-end: var(--color-base-100);
+    --color-section-bg: var(--color-base-100);
+    --section-header-border: var(--border) solid var(--color-border-light);
+    --section-header-border-bottom: none;
+    --section-header-radius: var(--radius-box) var(--radius-box) 0 0;
+    --section-body-border: var(--border) solid var(--color-border-light);
+    --section-body-radius: var(--radius-box);
+    --section-joined-body-border-top: none;
+    --section-joined-body-radius: 0 0 var(--radius-box) var(--radius-box);
+    --section-legend-shadow: none;
+
+    /* タブ（下線の型） */
+    --tab-row-border: var(--border) solid var(--color-border-default);
+    --tab-top: 0;
+    --tab-margin: 0 4px -1px 0;
+    --tab-border-width: 0 0 2px;
+    --tab-border-color: transparent;
+    --tab-radius: 0;
+    --tab-selected-bg: transparent;
+    --tab-selected-color: var(--color-base-content);
+    --tab-selected-border-color: var(--color-primary);
+    --tab-selected-font-weight: 600;
+    --tab-page-top: 0;
+    --tab-page-border: var(--border) solid var(--color-border-light);
+    --tab-page-border-top: none;
+    --tab-page-radius: 0 0 var(--radius-box) var(--radius-box);
+
+    /* 操作ボタンの帯 */
+    --actions-bg: var(--color-base-100);
+    --actions-border: var(--border) solid var(--color-border-light);
+    --actions-shadow: 0 1px 3px rgb(0 0 0 / .1);
+    --actions-radius: var(--radius-box);
+    --actions-and-color: var(--color-text-muted);
+    --actions-disabled-color: var(--gray-500);
+
+    /* 表 */
+    --color-thead-bg: var(--color-base-200);
+    --color-thead-text: var(--color-text-muted);
+    --color-grid-header-text: var(--color-text-muted);
+    --grid-border: var(--border) solid var(--color-border-light);
+    --grid-header-bg: var(--color-base-200);
+    --grid-alt-bg: var(--gray-50);
+    --grid-hover-bg: var(--gray-200);
+    --pagination-active-bg: var(--color-primary);
+    --color-pagination-active-text: var(--color-primary-content);
+    --color-pagination-active-border: var(--color-primary);
+    --color-pagination-disabled: var(--gray-500);
+
+    /* そのほか */
+    --hr-color: var(--color-border-default);
+    --list-marker-image: none;
+    --fieldset-tab-page-border-color: var(--color-border-light);
+    --searchbar-bg: var(--color-base-200);
+    --searchbar-border-color: var(--color-border-default);
+}
+
+#topMenu {
+    border-bottom: var(--border) solid var(--color-border-light);
+    background: var(--color-base-100);
+}
+
+/* ダッシュボード。枠はタブにつながるパネルの 1 つだけにし、中は見出しの下線で区切る */
+#welcomePane {
+    --section-header-border: 0;
+    --section-header-border-bottom: var(--border) solid var(--color-border-light);
+    --section-header-radius: 0;
+    --section-header-padding: 0 0 12px;
+    --section-body-border: 0;
+    --section-body-padding: 12px 0 0;
+}
+
+/* 削除など、取り消せない操作 */
+.actionButtons :is(#delete a, #deletedraft a, a[onclick^="delete"], a[data-doc-action="delete"]) {
+    color: var(--color-error);
+}
+
+/* アイコンの画像には印の class が無いので、共通の画像の置き場所で見分ける */
+img[src*="/style/common/images/"] {
+    filter: var(--icon-filter);
+}

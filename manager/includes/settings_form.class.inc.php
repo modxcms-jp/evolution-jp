@@ -317,6 +317,18 @@ final class EvoSettingsForm
     }
 
     /**
+     * 管理画面の明るさ [値 => 表示名]。効くのは、明るさに対応するテーマだけ
+     */
+    public static function colorSchemes(): array
+    {
+        return [
+            'auto' => lang('color_scheme_auto'),
+            'light' => lang('color_scheme_light'),
+            'dark' => lang('color_scheme_dark'),
+        ];
+    }
+
+    /**
      * ユーザーのロール [id => 名前]
      */
     public static function roles(): array

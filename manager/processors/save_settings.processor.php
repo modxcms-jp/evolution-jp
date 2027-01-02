@@ -61,7 +61,7 @@ if ($newManagerPath !== $managerPath) {
 }
 // 画面の枠（言語・テーマ・帯・ツリー）に効く設定を変えたときは、管理画面ごと読み直す
 $after = EvoSettingsForm::storedValues();
-foreach (['manager_language', 'manager_theme', 'manager_direction', 'modx_charset', 'manager_activity_bar',
+foreach (['manager_language', 'manager_theme', 'manager_color_scheme', 'manager_direction', 'modx_charset', 'manager_activity_bar',
              'manager_tree_narrow', 'tree_pane_open_default'] as $key) {
     if ((string)($before[$key] ?? '') !== (string)($after[$key] ?? '')) {
         header('Location: index.php?a=2&refresh=reload');
